@@ -1,0 +1,25 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#forge:ores/sulfur",
+      "required": false
+    },
+    {
+      "id": "#forge:ores/lapis",
+      "required": false
+    },
+    {
+      "id": "#forge:ores/redstone",
+      "required": false
+    },
+    {
+      "id": "#forge:ores/coal",
+      "required": false
+    },
+    {
+      "id": "#forge:ores/coralium",
+      "required": false
+    }
+  ]
+}

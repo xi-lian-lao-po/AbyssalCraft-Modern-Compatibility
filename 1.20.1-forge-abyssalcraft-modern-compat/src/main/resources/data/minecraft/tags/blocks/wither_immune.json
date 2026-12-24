@@ -1,0 +1,19 @@
+{
+  "replace": false,
+  "values": [
+    "abyssalcraft:chiseled_darkethaxiumbrick",
+    "abyssalcraft:chiseled_ethaxiumbrick",
+    "abyssalcraft:cracked_darkethaxiumbrick",
+    "abyssalcraft:cracked_ethaxiumbrick",
+    "abyssalcraft:darkethaxiumbrick",
+    "abyssalcraft:darkethaxiumbrickfence",
+    "abyssalcraft:darkethaxiumbrickslab1",
+    "abyssalcraft:darkethaxiumbrickstairs",
+    "abyssalcraft:darkethaxiumpillar",
+    "abyssalcraft:ethaxiumbrick",
+    "abyssalcraft:ethaxiumbrickslab1",
+    "abyssalcraft:ethaxiumbrickstairs",
+    "abyssalcraft:ethaxiumfence",
+    "abyssalcraft:ethaxiumpillar"
+  ]
+}

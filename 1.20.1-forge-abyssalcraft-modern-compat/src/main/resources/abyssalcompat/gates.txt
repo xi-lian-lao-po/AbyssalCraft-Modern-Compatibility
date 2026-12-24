@@ -1,0 +1,17 @@
+cobbleu upgradeKits
+ironu upgradeKits
+goldu upgradeKits
+diamondu upgradeKits
+abyssalniteu upgradeKits
+coraliumu upgradeKits
+dreadiumu upgradeKits
+ethaxiumu upgradeKits
+ironp foodstuff
+ironp_alt foodstuff
+cloth foodstuff
+mre foodstuff
+chickenp foodstuff
+porkp foodstuff
+fishp foodstuff
+beefp foodstuff
+eggp foodstuff

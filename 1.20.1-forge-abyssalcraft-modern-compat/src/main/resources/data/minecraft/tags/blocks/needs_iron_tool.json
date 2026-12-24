@@ -1,0 +1,28 @@
+{
+  "replace": false,
+  "values": [
+    "abyssalcraft:abyblock",
+    "abyssalcraft:abybrick",
+    "abyssalcraft:abybutton",
+    "abyssalcraft:abycopore",
+    "abyssalcraft:abydiaore",
+    "abyssalcraft:abyfence",
+    "abyssalcraft:abygolore",
+    "abyssalcraft:abyiroore",
+    "abyssalcraft:abynitore",
+    "abyssalcraft:abyore",
+    "abyssalcraft:abypplate",
+    "abyssalcraft:abyslab1",
+    "abyssalcraft:abyssalcobblestone",
+    "abyssalcraft:abyssalcobblestoneslab1",
+    "abyssalcraft:abyssalcobblestonestairs",
+    "abyssalcraft:abyssalcobblestonewall",
+    "abyssalcraft:abystairs",
+    "abyssalcraft:abystone",
+    "abyssalcraft:abytinore",
+    "abyssalcraft:chiseled_abybrick",
+    "abyssalcraft:coraliumore",
+    "abyssalcraft:cracked_abybrick",
+    "abyssalcraft:nitreore"
+  ]
+}

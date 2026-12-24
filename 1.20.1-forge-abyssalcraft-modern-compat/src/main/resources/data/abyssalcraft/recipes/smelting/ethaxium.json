@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "item": "abyssalcraft:ethaxium"
+  },
+  "result": "abyssalcraft:ethbrick",
+  "experience": 0.2,
+  "cookingtime": 200
+}

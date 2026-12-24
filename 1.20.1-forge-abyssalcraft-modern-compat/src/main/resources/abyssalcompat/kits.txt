@@ -1,0 +1,8 @@
+cobbleu Wood Cobblestone
+ironu Cobblestone Iron
+goldu Iron Gold
+diamondu Gold Diamond
+abyssalniteu Diamond Abyssalnite
+coraliumu Abyssalnite Coralium
+dreadiumu Coralium Dreadium
+ethaxiumu Dreadium Ethaxium

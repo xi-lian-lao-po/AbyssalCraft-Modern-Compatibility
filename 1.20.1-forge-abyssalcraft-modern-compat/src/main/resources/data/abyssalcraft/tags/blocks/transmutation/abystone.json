@@ -1,0 +1,24 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#forge:stone",
+      "required": false
+    },
+    {
+      "id": "#forge:sandstone",
+      "required": false
+    },
+    "minecraft:netherrack",
+    "minecraft:end_stone",
+    "minecraft:andesite",
+    "minecraft:granite",
+    "minecraft:diorite",
+    "minecraft:polished_andesite",
+    "minecraft:polished_granite",
+    "minecraft:polished_diorite",
+    "abyssalcraft:darkstone",
+    "abyssalcraft:dreadstone",
+    "abyssalcraft:abydreadstone"
+  ]
+}

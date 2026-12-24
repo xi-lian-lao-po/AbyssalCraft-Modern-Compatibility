@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "abyssalcraft:nugget_abyssalnite",
+    "abyssalcraft:nugget_coralium",
+    "abyssalcraft:nugget_dreadium",
+    "abyssalcraft:nugget_ethaxium"
+  ]
+}

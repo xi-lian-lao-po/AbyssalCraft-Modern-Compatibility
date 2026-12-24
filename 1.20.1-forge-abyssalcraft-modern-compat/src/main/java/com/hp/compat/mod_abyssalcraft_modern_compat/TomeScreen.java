@@ -1,0 +1,213 @@
+package com.hp.compat.mod_abyssalcraft_modern_compat;
+
+import java.util.*;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import net.minecraftforge.registries.ForgeRegistries;
+import org.lwjgl.glfw.GLFW;
+
+final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
+    private static final int RED = 0x992323, INK = 0x332116;
+    private final ResourceLocation cover;
+    private final Map<String, Map<String, List<Integer>>> index = new LinkedHashMap<>();
+    private final Map<String, Diagram> diagrams = new HashMap<>();
+    private final List<Link> links = new ArrayList<>();
+    private String group, chapter;
+    private int spread, scroll, overflow;
+    private ItemStack tooltip = ItemStack.EMPTY;
+    private Component hint;
+
+    private record Link(int x, int y, int width, Runnable click) {
+        boolean hit(double mx, double my) { return mx >= x && mx < x + width && my >= y && my < y + 13; }
+    }
+    private record Diagram(ItemStack result, ItemStack[][] inputs) {}
+
+    TomeScreen(Tome.Reader reader, Inventory player, Component title) {
+        super(reader, player, title);
+        imageWidth = 255;
+        imageHeight = 192;
+        cover = texture(Tome.BOOKS.get(reader.tier));
+        for (int i = reader.visible.nextSetBit(0); i >= 0; i = reader.visible.nextSetBit(i + 1)) {
+            var page = Tome.Pages.ALL.get(i);
+            index.computeIfAbsent(page.group(), k -> new LinkedHashMap<>())
+                    .computeIfAbsent(page.chapter(), k -> new ArrayList<>()).add(i);
+        }
+    }
+
+    private static ResourceLocation texture(String name) {
+        return ResourceLocation.fromNamespaceAndPath(Catalog.NS, "textures/gui/" + name + ".png");
+    }
+    private static ItemStack stack(String spec) {
+        if (spec.equals("-")) return ItemStack.EMPTY;
+        String[] parts = spec.split("[*]");
+        var key = ResourceLocation.parse(parts[0].contains(":") ? parts[0] : Catalog.PREFIX + parts[0]);
+        var item = ForgeRegistries.ITEMS.getValue(key);
+        if (item == null || item == Items.AIR) return ItemStack.EMPTY;
+        return new ItemStack(item, parts.length > 1 ? Integer.parseInt(parts[1]) : 1);
+    }
+
+    private Diagram resolve(String spec) {
+        var grid = new ItemStack[9][];
+        if (spec.startsWith("ench:")) {
+            var enchant = ForgeRegistries.ENCHANTMENTS.getValue(ResourceLocation.fromNamespaceAndPath(Catalog.NS, spec.substring(5)));
+            var result = enchant == null ? ItemStack.EMPTY : EnchantedBookItem.createForEnchantment(
+                    new EnchantmentInstance(enchant, spec.equals("ench:sapping") ? enchant.getMaxLevel() : 1));
+            return new Diagram(result, grid);
+        }
+        String[] items = spec.substring(spec.indexOf(':') + 1).split(",");
+        var result = stack(items[0]);
+        if (items.length == 10) {
+            for (int i = 0; i < 9; i++) grid[i] = new ItemStack[]{stack(items[i + 1])};
+        } else if (spec.startsWith("recipe:") && !result.isEmpty() && minecraft.level != null) {
+            var level = minecraft.level;
+            for (var recipe : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+                var output = recipe.getResultItem(level.registryAccess());
+                if (!ItemStack.isSameItem(output, result) || recipe.getIngredients().isEmpty()) continue;
+                int width = recipe instanceof ShapedRecipe shaped ? shaped.getWidth() : 3;
+                if (width < 1 || width > 3 || recipe.getIngredients().size() > width * 3) continue;
+                for (int i = 0; i < recipe.getIngredients().size(); i++)
+                    grid[i / width * 3 + i % width] = recipe.getIngredients().get(i).getItems();
+                result = output;
+                break;
+            }
+        }
+        return new Diagram(result, grid);
+    }
+
+    private void item(GuiGraphics g, ItemStack stack, int x, int y, int mx, int my) {
+        if (stack.isEmpty()) return;
+        g.renderItem(stack, x, y);
+        g.renderItemDecorations(font, stack, x, y);
+        if (mx >= x && mx < x + 16 && my >= y && my < y + 16) tooltip = stack;
+    }
+    private int picture(GuiGraphics g, String spec, int x, int mx, int my) {
+        if (spec.equals("-")) return 28;
+        if (spec.startsWith("img:")) {
+            g.blit(texture("necronomicon/" + spec.substring(4)), x, topPos, 0, 0, 256, 256);
+            return 100;
+        }
+        var diagram = diagrams.computeIfAbsent(spec, this::resolve);
+        if (diagram.result.isEmpty()) return 28;
+        boolean recipe = spec.startsWith("recipe:") && Arrays.stream(diagram.inputs).anyMatch(Objects::nonNull);
+        g.blit(texture(recipe ? "necronomicon/crafting" : "necronomicon/item"), x, topPos, 0, 0, 256, 256);
+        if (!recipe) {
+            item(g, diagram.result, x + 60, topPos + 28, mx, my);
+            return 50;
+        }
+        item(g, diagram.result, x + 93, topPos + 52, mx, my);
+        for (int i = 0; i < 9; i++) {
+            var alternatives = diagram.inputs[i];
+            if (alternatives == null || alternatives.length == 0) continue;
+            int choice = (int)((minecraft.level.getGameTime() / 20) % alternatives.length);
+            item(g, alternatives[choice], x + 24 + 21 * (i % 3), topPos + 31 + 21 * (i / 3), mx, my);
+        }
+        return 95;
+    }
+
+    private void link(GuiGraphics g, Component text, int x, int y, int width, Runnable action, int mx, int my) {
+        Link link = new Link(x, y, width, action);
+        boolean hover = link.hit(mx, my);
+        if (action != null) links.add(link);
+        if (hover && action != null) g.fill(x - 2, y - 1, x + width, y + 11, 0x45aa7930);
+        String label = text.getString();
+        if (font.width(label) > width) {
+            if (hover) hint = text;
+            label = font.plainSubstrByWidth(label, width - 7) + "…";
+        }
+        g.drawString(font, label, x, y, action == null ? 0x7c6c5d : hover ? RED : INK, false);
+    }
+
+    private void directory(GuiGraphics g, int mx, int my) {
+        var options = group == null ? index.keySet() : index.get(group).keySet();
+        int i = 0;
+        for (String key : options) {
+            var ids = group == null ? index.get(key).values().stream().flatMap(Collection::stream) : index.get(group).get(key).stream();
+            boolean open = ids.anyMatch(menu.unlocked::get);
+            int x = leftPos + 17 + 118 * (i / 7), y = topPos + 31 + (i % 7) * 18;
+            link(g, Component.translatable(open ? key : "necronomicon.locked"), x, y, 105, open ? () -> {
+                if (group == null) group = key;
+                else chapter = key;
+                spread = scroll = 0;
+            } : null, mx, my);
+            i++;
+        }
+    }
+    private List<Integer> pages() { return index.get(group).get(chapter); }
+    private void leaf(GuiGraphics g, int side, int mx, int my) {
+        int n = spread + side;
+        if (n >= pages().size()) return;
+        int id = pages().get(n);
+        var page = Tome.Pages.ALL.get(id);
+        int x = leftPos + 17 + 118 * side;
+        boolean open = menu.unlocked.get(id);
+        int start = open ? picture(g, page.display(), leftPos + 123 * side, mx, my) : 50;
+        List<FormattedCharSequence> lines = font.split(Component.translatable(open ? page.text() : "necronomicon.locked"), 105);
+        int limit = (162 - start) / font.lineHeight;
+        int extra = Math.max(0, lines.size() - limit);
+        overflow = Math.max(overflow, extra);
+        int offset = Math.min(extra, scroll);
+        for (int i = 0; i < limit && i + offset < lines.size(); i++)
+            g.drawString(font, lines.get(i + offset), x, topPos + start + i * font.lineHeight, INK, false);
+        String number = (offset > 0 ? "↑ " : "") + (n + 1) + (offset < extra ? " ↓" : "");
+        g.drawString(font, number, x + 50 - font.width(number) / 2, topPos + 164, RED, false);
+    }
+    private void back() {
+        if (chapter != null) chapter = null;
+        else group = null;
+        scroll = spread = 0;
+    }
+    private void turn(int delta) {
+        if (chapter == null || spread + delta < 0 || spread + delta >= pages().size()) return;
+        spread += delta;
+        scroll = 0;
+    }
+    @Override protected void renderLabels(GuiGraphics g, int x, int y) {}
+    @Override protected void renderBg(GuiGraphics g, float tick, int mx, int my) {
+        links.clear();
+        tooltip = ItemStack.EMPTY;
+        hint = null;
+        overflow = 0;
+        g.blit(cover, leftPos, topPos, 0, 0, imageWidth, imageHeight);
+        if (chapter == null) directory(g, mx, my);
+        else {
+            leaf(g, 0, mx, my);
+            leaf(g, 1, mx, my);
+            if (spread > 0) link(g, Component.literal("◀"), leftPos + 20, topPos + 164, 22, () -> turn(-2), mx, my);
+            if (spread + 2 < pages().size()) link(g, Component.literal("▶"), leftPos + 222, topPos + 164, 16, () -> turn(2), mx, my);
+        }
+        link(g, Component.translatable(group == null ? "necronomicon.index" : group), leftPos + 17, topPos + 14, 105,
+                group == null ? null : this::back, mx, my);
+        link(g, chapter == null ? title : Component.translatable(chapter), leftPos + 135, topPos + 14, 105,
+                group == null ? null : () -> { group = chapter = null; scroll = spread = 0; }, mx, my);
+    }
+    @Override public void render(GuiGraphics g, int mx, int my, float tick) {
+        renderBackground(g);
+        super.render(g, mx, my, tick);
+        if (!tooltip.isEmpty()) g.renderTooltip(font, tooltip, mx, my);
+        else if (hint != null) g.renderTooltip(font, hint, mx, my);
+    }
+    @Override public boolean mouseClicked(double x, double y, int button) {
+        if (button == 1 && group != null) { back(); return true; }
+        if (button == 0) for (Link link : links) if (link.hit(x, y)) { link.click.run(); return true; }
+        return true;
+    }
+    @Override public boolean mouseScrolled(double x, double y, double delta) {
+        if (chapter == null || delta == 0) return false;
+        if (delta < 0 && scroll < overflow) scroll = Math.min(overflow, scroll + 3);
+        else if (delta > 0 && scroll > 0) scroll = Math.max(0, scroll - 3);
+        else turn(delta < 0 ? 2 : -2);
+        return true;
+    }
+    @Override public boolean keyPressed(int key, int scan, int mods) {
+        if (key == GLFW.GLFW_KEY_BACKSPACE) { back(); return true; }
+        if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT) { turn(key == GLFW.GLFW_KEY_LEFT ? -2 : 2); return true; }
+        return super.keyPressed(key, scan, mods);
+    }
+}

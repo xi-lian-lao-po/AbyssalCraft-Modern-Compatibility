@@ -1,0 +1,11 @@
+docs/
+*迁移文档*.md
+.gradle/
+build/
+run/
+out/
+.idea/
+*.iml
+*.log
+*.jar
+!**/gradle/wrapper/gradle-wrapper.jar

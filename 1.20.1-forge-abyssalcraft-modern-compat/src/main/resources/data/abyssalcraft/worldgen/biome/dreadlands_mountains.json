@@ -1,0 +1,38 @@
+{
+  "temperature": 0.5,
+  "downfall": 0.5,
+  "has_precipitation": false,
+  "effects": {
+    "grass_color": 9502720,
+    "foliage_color": 9502720,
+    "water_color": 4159204,
+    "water_fog_color": 329011,
+    "fog_color": 3344392,
+    "sky_color": 0
+  },
+  "spawners": {},
+  "spawn_costs": {},
+  "carvers": {
+    "air": [
+      "abyssalcraft:realm_cave",
+      "abyssalcraft:realm_canyon",
+      "abyssalcraft:realm_nether_cave"
+    ]
+  },
+  "features": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      "abyssalcraft:realm_ores"
+    ],
+    [],
+    [],
+    [
+      "abyssalcraft:realm_surface"
+    ]
+  ]
+}

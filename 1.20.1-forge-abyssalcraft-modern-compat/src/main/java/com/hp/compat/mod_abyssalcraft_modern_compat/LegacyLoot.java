@@ -1,0 +1,31 @@
+package com.hp.compat.mod_abyssalcraft_modern_compat;
+
+import com.google.gson.JsonObject;
+import java.nio.charset.StandardCharsets;
+
+final class LegacyLoot {
+    static byte[] entity(JsonObject loot) {
+        loot.addProperty("type", "minecraft:entity");
+        for (var raw : loot.getAsJsonArray("pools")) {
+            var pool = raw.getAsJsonObject();
+            if (pool.has("conditions")) for (var value : pool.getAsJsonArray("conditions"))
+                qualify(value.getAsJsonObject(), "condition");
+            for (var value : pool.getAsJsonArray("entries")) {
+                var entry = value.getAsJsonObject();
+                qualify(entry, "type");
+                if (!entry.has("functions")) continue;
+                for (var function : entry.getAsJsonArray("functions")) {
+                    var op = function.getAsJsonObject();
+                    qualify(op, "function");
+                    if (op.has("count") && op.get("count").isJsonObject())
+                        op.getAsJsonObject("count").addProperty("type", "minecraft:uniform");
+                }
+            }
+        }
+        return loot.toString().getBytes(StandardCharsets.UTF_8);
+    }
+    private static void qualify(JsonObject value, String key) {
+        String id = value.get(key).getAsString();
+        if (!id.contains(":")) value.addProperty(key, "minecraft:" + id);
+    }
+}

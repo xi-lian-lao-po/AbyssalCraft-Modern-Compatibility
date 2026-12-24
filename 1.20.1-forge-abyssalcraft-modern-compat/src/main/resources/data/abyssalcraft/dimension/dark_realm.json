@@ -1,0 +1,13 @@
+{
+  "type": "abyssalcraft:dark_realm",
+  "generator": {
+    "type": "abyssalcraft:realm",
+    "biome_source": {
+      "realm": 4,
+      "biomes": [
+        "abyssalcraft:dark_realm"
+      ]
+    },
+    "carving_settings": "abyssalcraft:realm_carving"
+  }
+}

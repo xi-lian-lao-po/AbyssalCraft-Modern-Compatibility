@@ -1,0 +1,17 @@
+antibeef 0 0
+antichicken 0 0
+antipork 0 0
+antiflesh 0 0
+antispidereye 0 0
+mre 20 1
+chickenp 9 0.9
+porkp 12 1.2
+beefp 12 1.2
+fishp 8 0.9
+eggp 8 0.9
+omotholflesh 3 0.3
+friedegg 5 0.6
+anticorflesh 0 0
+anticorbone 0 0
+corflesh 2 0.1
+corbone 2 0.1

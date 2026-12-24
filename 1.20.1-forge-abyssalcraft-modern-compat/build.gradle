@@ -1,0 +1,44 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+}
+
+group = 'com.hp.compat.mod_abyssalcraft_modern_compat'
+version = project.mod_version
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+minecraft { mappings channel: 'official', version: project.minecraft_version }
+dependencies { minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}" }
+
+// 定位器由服务层加载。游戏层只编译引用它，不打包第二份相同的类。
+sourceSets {
+    bootstrap { compileClasspath = configurations.compileClasspath }
+    main { compileClasspath += sourceSets.bootstrap.output }
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.named('processResources') {
+    from(project.files('COPYING', 'COPYING.LESSER', 'NOTICE.txt')) { into 'META-INF' }
+    inputs.property('mod_version', project.mod_version)
+    filesMatching('META-INF/mods.toml') { expand(mod_version: project.mod_version) }
+}
+
+tasks.named('jar', Jar) {
+    archiveBaseName = 'game'
+    manifest { attributes('MixinConfigs': 'abyssalcraft_modern_compat.mixins.json') }
+    destinationDirectory = layout.buildDirectory.dir('internal')
+    finalizedBy 'reobfJar'
+}
+
+// 必须通过实际服务发现入口加载。仅把内层模组加入开发类路径无法测试旧包排除。
+tasks.register('compatJar', Jar) {
+    dependsOn 'reobfJar', 'bootstrapClasses'
+    archiveBaseName = "${mod_id}-${minecraft_version}-forge"
+    manifest { attributes('Automatic-Module-Name': 'com.hp.compat.mod_abyssalcraft_modern_compat.loader') }
+    from(project.files('COPYING', 'COPYING.LESSER', 'NOTICE.txt')) { into 'META-INF' }
+    from sourceSets.bootstrap.output
+    from(tasks.named('jar').flatMap { it.archiveFile }) {
+        into 'META-INF/abyssalcraft_modern_compat'
+        rename { 'game.jar' }
+    }
+}
+tasks.named('assemble') { dependsOn 'compatJar' }

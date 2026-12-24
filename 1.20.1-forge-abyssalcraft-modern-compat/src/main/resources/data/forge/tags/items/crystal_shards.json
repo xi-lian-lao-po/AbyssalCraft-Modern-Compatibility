@@ -1,0 +1,33 @@
+{
+  "replace": false,
+  "values": [
+    "abyssalcraft:crystalshard_abyssalnite",
+    "abyssalcraft:crystalshard_alumina",
+    "abyssalcraft:crystalshard_aluminium",
+    "abyssalcraft:crystalshard_beryl",
+    "abyssalcraft:crystalshard_beryllium",
+    "abyssalcraft:crystalshard_blaze",
+    "abyssalcraft:crystalshard_calcium",
+    "abyssalcraft:crystalshard_carbon",
+    "abyssalcraft:crystalshard_copper",
+    "abyssalcraft:crystalshard_coralium",
+    "abyssalcraft:crystalshard_dreadium",
+    "abyssalcraft:crystalshard_gold",
+    "abyssalcraft:crystalshard_hydrogen",
+    "abyssalcraft:crystalshard_iron",
+    "abyssalcraft:crystalshard_magnesia",
+    "abyssalcraft:crystalshard_magnesium",
+    "abyssalcraft:crystalshard_methane",
+    "abyssalcraft:crystalshard_nitrate",
+    "abyssalcraft:crystalshard_nitrogen",
+    "abyssalcraft:crystalshard_oxygen",
+    "abyssalcraft:crystalshard_phosphorus",
+    "abyssalcraft:crystalshard_potassium",
+    "abyssalcraft:crystalshard_redstone",
+    "abyssalcraft:crystalshard_silica",
+    "abyssalcraft:crystalshard_silicon",
+    "abyssalcraft:crystalshard_sulfur",
+    "abyssalcraft:crystalshard_tin",
+    "abyssalcraft:crystalshard_zinc"
+  ]
+}

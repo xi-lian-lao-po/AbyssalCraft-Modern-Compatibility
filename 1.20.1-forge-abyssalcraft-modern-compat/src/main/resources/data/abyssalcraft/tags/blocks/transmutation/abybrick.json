@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:stone_bricks",
+    "minecraft:mossy_stone_bricks",
+    "minecraft:cracked_stone_bricks",
+    "minecraft:chiseled_stone_bricks",
+    "minecraft:nether_bricks",
+    "minecraft:end_stone_bricks",
+    "minecraft:red_nether_bricks",
+    "abyssalcraft:darkstone_brick",
+    "abyssalcraft:cracked_darkstone_brick",
+    "abyssalcraft:chiseled_darkstone_brick",
+    "abyssalcraft:abydreadbrick",
+    "abyssalcraft:cracked_abydreadbrick",
+    "abyssalcraft:chiseled_abydreadbrick",
+    "abyssalcraft:dreadbrick",
+    "abyssalcraft:cracked_dreadbrick",
+    "abyssalcraft:chiseled_dreadbrick"
+  ]
+}

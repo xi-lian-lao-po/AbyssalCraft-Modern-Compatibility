@@ -1,0 +1,70 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "abyssalcraft:energydepositioner",
+          "functions": [
+            {
+              "function": "minecraft:explosion_decay"
+            },
+            {
+              "function": "minecraft:copy_nbt",
+              "source": "block_entity",
+              "ops": [
+                {
+                  "source": "ProcessingStack",
+                  "target": "ProcessingStack",
+                  "op": "replace"
+                },
+                {
+                  "source": "ProcessingTime",
+                  "target": "ProcessingTime",
+                  "op": "replace"
+                },
+                {
+                  "source": "PotEnergy",
+                  "target": "PotEnergy",
+                  "op": "replace"
+                },
+                {
+                  "source": "Tolerance",
+                  "target": "Tolerance",
+                  "op": "replace"
+                },
+                {
+                  "source": "ActiveAmplifier",
+                  "target": "ActiveAmplifier",
+                  "op": "replace"
+                },
+                {
+                  "source": "Conversion",
+                  "target": "Conversion",
+                  "op": "replace"
+                },
+                {
+                  "source": "Converted",
+                  "target": "Converted",
+                  "op": "replace"
+                },
+                {
+                  "source": "AreaOrigin",
+                  "target": "AreaOrigin",
+                  "op": "replace"
+                },
+                {
+                  "source": "AreaDimension",
+                  "target": "AreaDimension",
+                  "op": "replace"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

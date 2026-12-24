@@ -1,0 +1,10 @@
+abyssalcraft:dreadfragment 100
+abyssalcraft:dreadshard 1000
+abyssalcraft:dreadchunk 1600
+minecraft:blaze_powder 1200
+minecraft:blaze_rod 2400
+abyssalcraft:methane 10000
+abyssalcraft:carboncluster 1600
+abyssalcraft:densecarboncluster 12800
+abyssalcraft:crystal_carbon 200
+abyssalcraft:crystalcluster_carbon 1800

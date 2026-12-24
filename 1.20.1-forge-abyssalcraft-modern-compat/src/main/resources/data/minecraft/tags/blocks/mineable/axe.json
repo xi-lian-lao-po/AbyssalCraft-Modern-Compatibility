@@ -1,0 +1,19 @@
+{
+  "replace": false,
+  "values": [
+    "abyssalcraft:crate",
+    "abyssalcraft:dltbutton",
+    "abyssalcraft:dltfence",
+    "abyssalcraft:dltlog",
+    "abyssalcraft:dltlog2",
+    "abyssalcraft:dltplank",
+    "abyssalcraft:dltpplate",
+    "abyssalcraft:dltslab1",
+    "abyssalcraft:dltstairs",
+    "abyssalcraft:door_dlt",
+    "abyssalcraft:door_drt",
+    "abyssalcraft:dreadlog",
+    "abyssalcraft:dreadplanks",
+    "abyssalcraft:drtfence"
+  ]
+}

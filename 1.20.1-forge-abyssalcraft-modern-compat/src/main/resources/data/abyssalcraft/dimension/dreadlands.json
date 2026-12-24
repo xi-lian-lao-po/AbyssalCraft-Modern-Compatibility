@@ -1,0 +1,16 @@
+{
+  "type": "abyssalcraft:dreadlands",
+  "generator": {
+    "type": "abyssalcraft:realm",
+    "biome_source": {
+      "realm": 2,
+      "biomes": [
+        "abyssalcraft:dreadlands",
+        "abyssalcraft:purified_dreadlands",
+        "abyssalcraft:dreadlands_forest",
+        "abyssalcraft:dreadlands_mountains"
+      ]
+    },
+    "carving_settings": "abyssalcraft:realm_carving"
+  }
+}

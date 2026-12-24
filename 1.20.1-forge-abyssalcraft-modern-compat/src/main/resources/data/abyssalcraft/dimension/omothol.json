@@ -1,0 +1,13 @@
+{
+  "type": "abyssalcraft:omothol",
+  "generator": {
+    "type": "abyssalcraft:realm",
+    "biome_source": {
+      "realm": 3,
+      "biomes": [
+        "abyssalcraft:omothol"
+      ]
+    },
+    "carving_settings": "abyssalcraft:realm_carving"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "abyssalcraft:abyblock",
+    "abyssalcraft:corblock",
+    "abyssalcraft:dreadiumblock",
+    "abyssalcraft:ethaxiumblock"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "abyssalcraft:abyssalcobblestonewall",
+    "abyssalcraft:abyssalnitecobblestonewall",
+    "abyssalcraft:coraliumcobblestonewall",
+    "abyssalcraft:dreadstonecobblestonewall",
+    "abyssalcraft:dscwall"
+  ]
+}

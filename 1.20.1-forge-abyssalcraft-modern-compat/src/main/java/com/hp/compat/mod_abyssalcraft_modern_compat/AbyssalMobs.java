@@ -1,0 +1,96 @@
+package com.hp.compat.mod_abyssalcraft_modern_compat;
+
+import java.util.List;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.common.ForgeSpawnEggItem;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
+import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.*;
+
+final class AbyssalMobs {
+    private static final DeferredRegister<EntityType<?>> TYPES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, Catalog.NS);
+    private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, Catalog.NS);
+    private static final DeferredRegister<Item> EGGS = DeferredRegister.create(ForgeRegistries.ITEMS, Catalog.NS);
+    static final RegistryObject<EntityType<AbyssalZombie>> ZOMBIE = TYPES.register("abyssalzombie", () ->
+            EntityType.Builder.of(AbyssalZombie::new, MobCategory.MONSTER).sized(0.6F, 1.8F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "abyssalzombie"));
+    static final RegistryObject<SoundEvent> IDLE = sound("abyssalzombie.idle");
+    static final RegistryObject<SoundEvent> HIT = sound("abyssalzombie.hit");
+    static final RegistryObject<SoundEvent> DEATH = sound("abyssalzombie.death");
+    static final ResourceKey<DamageType> PIERCING = ResourceKey.create(Registries.DAMAGE_TYPE,
+            ResourceLocation.fromNamespaceAndPath(Catalog.NS, "hardcore_hit"));
+    static ForgeConfigSpec.BooleanValue hardcore, infect, dictionary;
+    static ForgeConfigSpec.DoubleValue amplifier;
+    static ForgeConfigSpec.ConfigValue<List<? extends String>> blacklist;
+
+    private static RegistryObject<SoundEvent> sound(String key) {
+        return SOUNDS.register(key, () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(Catalog.NS, key)));
+    }
+
+    static void configure(ForgeConfigSpec.Builder cfg) {
+        hardcore = cfg.define("hardcoreMode", false);
+        infect = cfg.define("shouldInfect", false);
+        dictionary = cfg.define("abyssalZombieBiomeDictSpawn", true);
+        amplifier = cfg.defineInRange("damageAmpl", 1.0, 1.0, 10.0);
+        blacklist = cfg.defineListAllowEmpty("mobItemPickupBlacklist", List.of("minecraft:rotten_flesh", "minecraft:bone",
+                "abyssalcraft:antiflesh", "abyssalcraft:corflesh", "abyssalcraft:anticorflesh"),
+                v -> v instanceof String s && ResourceLocation.tryParse(s) != null);
+    }
+
+    static void register(IEventBus bus) {
+        EGGS.register("abyssalzombie_spawn_egg", () -> new ForgeSpawnEggItem(ZOMBIE, 0x36A880, 0x052824, new Item.Properties()));
+        CoastalSpawns.register(bus);
+        TYPES.register(bus);
+        SOUNDS.register(bus);
+        EGGS.register(bus);
+        bus.addListener((BuildCreativeModeTabContentsEvent e) -> {
+            if (e.getTabKey() == CreativeModeTabs.SPAWN_EGGS) EGGS.getEntries().forEach(item -> e.accept(item.get()));
+        });
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(ZOMBIE.get(), AbyssalZombie.attributes().build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(ZOMBIE.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules,
+                SpawnPlacementRegisterEvent.Operation.REPLACE));
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, AbyssalMobs::conversion);
+    }
+
+    private static void conversion(LivingDeathEvent event) {
+        var victim = event.getEntity();
+        if (!(victim.level() instanceof ServerLevel world) || !(event.getSource().getEntity() instanceof AbyssalZombie killer)
+                || !(victim instanceof Player || victim instanceof Zombie || victim instanceof Villager)) return;
+        if (world.getDifficulty() != Difficulty.HARD && (world.getDifficulty() != Difficulty.NORMAL || killer.getRandom().nextBoolean())) return;
+        // 原实体的清理、掉落和玩家重生统一交由死亡流程处理。
+        var converted = ZOMBIE.get().create(world, null, null, victim.blockPosition(), MobSpawnType.CONVERSION, false, false);
+        if (converted == null) return;
+        converted.moveTo(victim.getX(), victim.getY(), victim.getZ(), victim.getYRot(), victim.getXRot());
+        if (victim.isBaby()) converted.setBaby(true);
+        if (world.addFreshEntity(converted)) world.levelEvent(1026, killer.blockPosition(), 0);
+    }
+
+    static void pierce(Mob attacker, Entity target, float amount) {
+        if (target instanceof Player && hardcore.get()) {
+            var holder = attacker.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(PIERCING);
+            target.hurt(new DamageSource(holder, attacker), amount * amplifier.get().floatValue());
+        }
+    }
+}

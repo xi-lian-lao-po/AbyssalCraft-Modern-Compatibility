@@ -1,0 +1,501 @@
+package com.hp.compat.mod_abyssalcraft_modern_compat;
+
+import com.google.gson.*;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import static com.hp.compat.mod_abyssalcraft_modern_compat.Catalog.*;
+
+final class LegacyPack {
+    private static final Map<String, String> OPTIONS = new HashMap<>();
+    static {
+        for (String row : lines("gates")) {
+            String[] pair = row.split(" ");
+            OPTIONS.put(pair[0], pair[1]);
+        }
+    }
+    private static JsonObject parse(byte[] bytes) {
+        return JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject();
+    }
+    private static byte[] encode(JsonObject data) {
+        return data.toString().getBytes(StandardCharsets.UTF_8);
+    }
+    static Set<String> paths(boolean client) {
+        var paths = new HashSet<String>();
+        for (String id : RECIPES) paths.add("recipes/" + id + ".json");
+        paths.add("loot_tables/entities/abyssal_zombie.json");
+        if (client) paths.addAll(lines("client"));
+        return Set.copyOf(paths);
+    }
+
+    static Map<String, Map<String, byte[]>> server(Map<String, byte[]> input) {
+        var output = new HashMap<String, byte[]>();
+        for (String id : RECIPES) {
+            String path = "recipes/" + id + ".json";
+            var recipe = parse(input.get(path));
+            String type = recipe.get("type").getAsString();
+            if (type.startsWith("forge:ore_")) recipe.addProperty("type", type.replace("forge:ore_", "minecraft:crafting_"));
+            if (recipe.has("ingredients")) convert(recipe.get("ingredients"));
+            if (recipe.has("key")) recipe.getAsJsonObject("key").entrySet().forEach(key -> convert(key.getValue()));
+            convert(recipe.get("result"));
+            if (id.startsWith("crystalbag_") && !id.equals("crystalbag_small"))
+                recipe.addProperty("type", PREFIX + "bag_upgrade");
+            if (id.startsWith("necronomicon_") || id.equals("abyssalnomicon"))
+                recipe.addProperty("type", PREFIX + "tome_upgrade");
+            if (OPTIONS.containsKey(id)) {
+                var condition = new JsonObject();
+                condition.addProperty("type", PREFIX + "module");
+                condition.addProperty("option", OPTIONS.get(id));
+                var conditions = new JsonArray();
+                conditions.add(condition);
+                recipe.add("conditions", conditions);
+            }
+            output.put(path, encode(recipe));
+        }
+        String zombieLoot = "loot_tables/entities/abyssal_zombie.json";
+        output.put("loot_tables/entities/abyssalzombie.json", LegacyLoot.entity(parse(input.get(zombieLoot))));
+        return Map.of(NS, Map.copyOf(output));
+    }
+
+    private static void convert(JsonElement node) {
+        if (node.isJsonArray()) {
+            node.getAsJsonArray().forEach(LegacyPack::convert);
+            return;
+        }
+        var item = node.getAsJsonObject();
+        String raw = item.get("item").getAsString();
+        if (item.has("type") && item.get("type").getAsString().equals("minecraft:item_nbt"))
+            item.addProperty("type", "forge:nbt");
+        int meta = item.has("data") ? item.remove("data").getAsInt() : 0;
+        if (raw.equals("#PLANKWOOD")) {
+            item.remove("item");
+            item.addProperty("tag", "minecraft:planks");
+        } else if (raw.startsWith("#")) {
+            String tag = switch (raw) {
+                case "#CHESTWOOD" -> "chests/wooden";
+                case "#DYECYAN", "#DYEYELLOW", "#DYEGRAY", "#DYEPURPLE", "#DYEBLUE", "#DYEORANGE", "#DYEBLACK" ->
+                        "dyes/" + raw.substring(4).toLowerCase(Locale.ROOT);
+                case "#INGOTIRON" -> "ingots/iron";
+                case "#INGOTCOPPER" -> "ingots/copper";
+                case "#INGOTTIN" -> "ingots/tin";
+                case "#STICKWOOD" -> "rods/wooden";
+                case "#DUSTSULFUR" -> "dusts/sulfur";
+                case "#DUSTSALTPETER" -> "dusts/saltpeter";
+                default -> throw new IllegalArgumentException("Unmapped dictionary key " + raw);
+            };
+            item.remove("item");
+            item.addProperty("tag", "forge:" + tag);
+        } else if (raw.startsWith(PREFIX)) {
+            String old = raw.substring(PREFIX.length());
+            String mapped = LEGACY.get(old + "/" + meta);
+            if (mapped == null && (meta != 0 && meta != 32767 || !ITEMS.contains(old)))
+                throw new IllegalArgumentException("Unknown recipe variant " + raw + "/" + meta);
+            item.addProperty("item", PREFIX + (mapped == null ? old : mapped));
+        } else if (raw.equals("minecraft:coal") && meta == 1) {
+            item.addProperty("item", "minecraft:charcoal");
+        } else if (raw.equals("minecraft:stone_slab") && meta == 0) {
+            item.addProperty("item", "minecraft:smooth_stone_slab");
+        } else if (raw.equals("minecraft:bow") && meta == 32767) {
+            item.addProperty("item", raw);
+        } else if (raw.equals("minecraft:cooked_fish") && meta == 0) {
+            item.addProperty("item", "minecraft:cooked_cod");
+        } else if (raw.equals("minecraft:web") && meta == 0) {
+            item.addProperty("item", "minecraft:cobweb");
+        } else if (raw.equals("minecraft:wool") && meta == 0) {
+            item.addProperty("item", "minecraft:white_wool");
+        } else if (!raw.startsWith("minecraft:") || meta != 0) {
+            throw new IllegalArgumentException("Unknown recipe input " + raw + "/" + meta);
+        }
+    }
+
+    static int[] colors(Map<String, byte[]> input) {
+        var colors = parse(input.get("clientvars.json")).getAsJsonArray("crystalColors");
+        if (colors.size() != lines("elements").size()) throw new IllegalArgumentException("Invalid crystal palette");
+        int[] result = new int[colors.size()];
+        for (int i = 0; i < result.length; i++) result[i] = Integer.decode(colors.get(i).getAsString());
+        return result;
+    }
+
+    private static byte[] katana(byte[] source) {
+        var root = parse(source);
+        var model = new JsonObject();
+        model.addProperty("loader", "forge:obj");
+        model.addProperty("model", PREFIX + "models/item/dreadkatana.obj");
+        model.addProperty("flip_v", root.getAsJsonObject("defaults").getAsJsonObject("custom").get("flip-v").getAsBoolean());
+        var textures = new JsonObject();
+        textures.addProperty("particle", PREFIX + "model/katana");
+        model.add("textures", textures);
+        var transforms = root.getAsJsonObject("variants").getAsJsonArray("inventory").get(0)
+                .getAsJsonObject().getAsJsonObject("transform");
+        var display = new JsonObject();
+        for (var pair : transforms.entrySet()) {
+            var current = pair.getValue().getAsJsonObject();
+            var view = new JsonObject();
+            var rotation = new JsonArray();
+            var offset = new JsonArray();
+            var scale = new JsonArray();
+            int index = 0;
+            for (String axis : List.of("x", "y", "z")) {
+                rotation.add(current.getAsJsonArray("rotation").get(index).getAsJsonObject().get(axis));
+                offset.add(16 * current.getAsJsonArray("translation").get(index).getAsFloat());
+                scale.add(current.get("scale").getAsFloat());
+                index++;
+            }
+            view.add("rotation", rotation);
+            view.add("translation", offset);
+            view.add("scale", scale);
+            display.add(pair.getKey(), view);
+        }
+        model.add("display", display);
+        return encode(model);
+    }
+
+    private static String modern(String path) {
+        if (path.startsWith("textures/model/") || path.contains(":model/")) return path;
+        return path.replace("items/", "item/").replace("blocks/", "block/");
+    }
+
+    static Map<String, Map<String, byte[]>> client(Map<String, byte[]> input) {
+        Map<String, byte[]> files = new HashMap<>();
+        var oldSounds = parse(input.get("sounds.json"));
+        var sounds = new JsonObject();
+        for (String name : List.of("abyssalzombie.idle", "abyssalzombie.hit", "abyssalzombie.death")) {
+            var entry = oldSounds.getAsJsonObject(name);
+            entry.remove("category");
+            sounds.add(name, entry);
+            for (var sound : entry.getAsJsonArray("sounds")) {
+                String key = "sounds/" + sound.getAsString().substring(PREFIX.length()) + ".ogg";
+                files.put(key, Objects.requireNonNull(input.get(key), key));
+            }
+        }
+        files.put("sounds.json", encode(sounds));
+        var egg = new JsonObject();
+        egg.addProperty("parent", "minecraft:item/template_spawn_egg");
+        files.put("models/item/abyssalzombie_spawn_egg.json", encode(egg));
+        for (var entry : input.entrySet()) {
+            String path = entry.getKey();
+            if (path.startsWith("textures/")) files.put(modern(path), entry.getValue());
+            if (path.endsWith(".obj") || path.endsWith(".mtl")) {
+                files.put(path, entry.getValue());
+            } else if (path.startsWith("models/")) {
+                var model = parse(entry.getValue());
+                if (path.equals("models/block/dltleaves.json") || path.equals("models/block/dreadleaves.json"))
+                    model.addProperty("render_type", "minecraft:cutout_mipped");
+                if (path.equals("models/block/dltsapling.json") || path.equals("models/block/dreadsapling.json")
+                        || path.equals("models/block/dltlog_bark_2.json")) model.addProperty("render_type", "minecraft:cutout");
+                if (model.has("parent") && model.get("parent").getAsString().equals("block/grass"))
+                    model.addProperty("parent", "minecraft:block/cube_bottom_top");
+                if (path.equals("models/block/energydepositioner.json") || path.equals("models/block/statetransformer.json") || path.equals("models/block/stonetablet.json"))
+                    model.addProperty("render_type", "minecraft:cutout");
+                if (model.has("textures")) {
+                    var textures = model.getAsJsonObject("textures");
+                    for (var tex : textures.entrySet()) tex.setValue(new JsonPrimitive(modern(tex.getValue().getAsString())));
+                }
+                files.put(path, encode(model));
+            }
+        }
+        files.put("models/item/dreadkatana.json", katana(input.get("blockstates/dreadkatana.json")));
+        for (String id : ITEMS) {
+            if (id.equals("cwater") || id.equals("antiwater")) {
+                var model = new JsonObject();
+                var textures = new JsonObject();
+                textures.addProperty("particle", PREFIX + "block/" + (id.equals("cwater") ? "cwater" : "anti") + "_still");
+                model.add("textures", textures);
+                files.put("models/block/" + id + ".json", encode(model));
+                var normal = new JsonObject();
+                normal.addProperty("model", PREFIX + "block/" + id);
+                var variants = new JsonObject();
+                variants.add("", normal);
+                var state = new JsonObject();
+                state.add("variants", variants);
+                files.put("blockstates/" + id + ".json", encode(state));
+                var bucket = new JsonObject();
+                bucket.addProperty("parent", "forge:item/bucket");
+                bucket.addProperty("loader", "forge:fluid_container");
+                bucket.addProperty("fluid", PREFIX + (id.equals("cwater") ? "liquidcoralium" : "liquidantimatter"));
+                files.put("models/item/" + id + ".json", encode(bucket));
+                continue;
+            }
+            if (GatewayRoute.PORTALS.contains(id)) {
+                var state = new JsonObject();
+                var variants = new JsonObject();
+                for (String axis : List.of("x", "z")) {
+                    String name = id + (axis.equals("x") ? "_ns" : "_ew");
+                    String path = "models/block/" + name + ".json";
+                    var model = parse(files.get(path));
+                    model.addProperty("render_type", "minecraft:translucent");
+                    files.put(path, encode(model));
+                    var ref = new JsonObject();
+                    ref.addProperty("model", PREFIX + "block/" + name);
+                    variants.add("axis=" + axis, ref);
+                }
+                state.add("variants", variants);
+                files.put("blockstates/" + id + ".json", encode(state));
+                continue;
+            }
+            if (id.equals("shoggothblock")) {
+                var state = new JsonObject();
+                var variants = new JsonObject();
+                for (int layer = 1; layer <= 8; layer++) {
+                    var model = new JsonObject();
+                    model.addProperty("parent", "minecraft:block/" + (layer == 8 ? "cube_all" : "snow_height" + layer * 2));
+                    var texture = new JsonObject();
+                    texture.addProperty(layer == 8 ? "all" : "texture", PREFIX + "block/shoggothooze");
+                    texture.addProperty("particle", PREFIX + "block/shoggothooze");
+                    model.add("textures", texture);
+                    String name = layer == 8 ? id : id + "_" + layer;
+                    files.put("models/block/" + name + ".json", encode(model));
+                    var ref = new JsonObject();
+                    ref.addProperty("model", PREFIX + "block/" + name);
+                    variants.add("layers=" + layer, ref);
+                }
+                state.add("variants", variants);
+                files.put("blockstates/shoggothblock.json", encode(state));
+                continue;
+            }
+            if (POWER.containsKey(id)) {
+                String path = "models/block/" + id + ".json";
+                if (POWER.get(id).kind().equals("relay")) {
+                    var model = parse(files.get("models/block/energyrelay.json"));
+                    var icon = parse(files.get("models/item/" + id + ".json"));
+                    if (icon.has("textures")) {
+                        String side = icon.getAsJsonObject("textures").get("0").getAsString();
+                        model.getAsJsonObject("textures").addProperty("0", side);
+                        model.getAsJsonObject("textures").addProperty("particle", side);
+                    }
+                    model.addProperty("render_type", "minecraft:cutout");
+                    files.put(path, encode(model));
+                    var variants = new JsonObject();
+                    var state = new JsonObject();
+                    int index = 0;
+                    for (String direction : List.of("north", "east", "south", "west", "down", "up")) {
+                        var part = new JsonObject();
+                        part.addProperty("model", PREFIX + "block/" + id);
+                        if (index < 4) part.addProperty("y", 90 * index);
+                        else part.addProperty("x", index == 4 ? 90 : 270);
+                        variants.add("facing=" + direction, part);
+                        index++;
+                    }
+                    state.add("variants", variants);
+                    files.put("blockstates/" + id + ".json", encode(state));
+                    continue;
+                }
+                var model = parse(files.get(path));
+                model.addProperty("render_type", "minecraft:cutout");
+                files.put(path, encode(model));
+            }
+            if (id.equals("statetransformer")) {
+                var state = new JsonObject();
+                var parts = new JsonArray();
+                int rotation = 180;
+                for (String direction : List.of("north", "east", "south", "west")) {
+                    for (String name : List.of("statetransformer", "stonetablet")) {
+                        var condition = new JsonObject();
+                        condition.addProperty("facing", direction);
+                        if (name.equals("stonetablet")) condition.addProperty("tablet", "true");
+                        var model = new JsonObject();
+                        model.addProperty("model", PREFIX + "block/" + name);
+                        model.addProperty("y", rotation);
+                        var part = new JsonObject();
+                        part.add("when", condition);
+                        part.add("apply", model);
+                        parts.add(part);
+                    }
+                    rotation = (rotation + 90) % 360;
+                }
+                state.add("multipart", parts);
+                files.put("blockstates/statetransformer.json", encode(state));
+                continue;
+            }
+            if (id.equals("crystallizer")) {
+                var state = new JsonObject();
+                var variants = new JsonObject();
+                int rotation = 0;
+                for (String direction : List.of("north", "east", "south", "west")) {
+                    for (boolean lit : List.of(false, true)) {
+                        var entry = new JsonObject();
+                        entry.addProperty("model", PREFIX + "block/crystallizer" + (lit ? "_on" : ""));
+                        entry.addProperty("y", rotation);
+                        variants.add("facing=" + direction + ",lit=" + lit, entry);
+                    }
+                    rotation += 90;
+                }
+                state.add("variants", variants);
+                files.put("blockstates/crystallizer.json", encode(state));
+                continue;
+            }
+            if (id.equals("engraver") || decorativeStatue(id) || activeStatue(id)) {
+                String mesh = decorativeStatue(id) ? id.substring("decorative".length()) : id;
+                var model = new JsonObject();
+                model.addProperty("parent", "minecraft:block/block");
+                model.addProperty("loader", "forge:obj");
+                model.addProperty("model", PREFIX + "models/block/" + mesh + ".obj");
+                model.addProperty("flip_v", true);
+                var textures = new JsonObject();
+                textures.addProperty("particle", PREFIX + "model/blocks/" + mesh);
+                model.add("textures", textures);
+                files.put("models/block/" + id + ".json", encode(model));
+                files.put("models/item/" + id + ".json", encode(model));
+                var state = new JsonObject();
+                var variants = new JsonObject();
+                int rotation = mesh.equals("nyarlathotepstatue") ? 90 : 0;
+                for (String direction : List.of("north", "east", "south", "west")) {
+                    var entry = new JsonObject();
+                    entry.addProperty("model", PREFIX + "block/" + id);
+                    entry.addProperty("y", rotation);
+                    variants.add("facing=" + direction, entry);
+                    rotation = (rotation + 90) % 360;
+                }
+                state.add("variants", variants);
+                files.put("blockstates/" + id + ".json", encode(state));
+                continue;
+            }
+            if (BUILDINGS.containsKey(id)) {
+                BuildingPack.emit(files, id, BUILDINGS.get(id));
+                continue;
+            }
+            var crystal = CRYSTALS.get(id);
+            String base = crystal == null ? id : crystal.kind();
+            if (id.contains("charm_") && !id.startsWith("ritualcharm_")) base = id.substring(0, id.lastIndexOf('_'));
+            String itemPath = "models/item/" + base + ".json";
+            byte[] item = Objects.requireNonNull(files.get(itemPath), itemPath);
+            files.put("models/item/" + id + ".json", item);
+            if (BLOCKS.contains(id)) {
+                // 旧 Forge 的四个圆石变种只在方块状态内指定纹理，物品使用同材质完整立方体。
+                String path = "models/block/" + base + ".json";
+                if (id.equals("wastelandsthorn") || id.equals("luminousthistle")) {
+                    var thorn = new JsonObject();
+                    thorn.addProperty("parent", "minecraft:block/cross");
+                    thorn.addProperty("render_type", "minecraft:cutout");
+                    var texture = new JsonObject();
+                    texture.addProperty("cross", PREFIX + "block/" + id);
+                    thorn.add("textures", texture);
+                    files.put(path, encode(thorn));
+                }
+                files.putIfAbsent(path, item);
+                var normal = new JsonObject();
+                normal.addProperty("model", PREFIX + "block/" + base);
+                var variants = new JsonObject();
+                if (id.equals("dreadgrass") || id.equals("fusedabyssalsand")) {
+                    var rotations = new JsonArray();
+                    for (int angle = 0; angle < 360; angle += 90) {
+                        var rotated = normal.deepCopy();
+                        rotated.addProperty("y", angle);
+                        rotations.add(rotated);
+                    }
+                    if (id.equals("dreadgrass")) {
+                        variants.add("snowy=false", rotations);
+                        var snow = new JsonObject();
+                        snow.addProperty("model", PREFIX + "block/dreadgrass_snowed");
+                        variants.add("snowy=true", snow);
+                    } else variants.add("", rotations);
+                } else variants.add("", normal);
+                var state = new JsonObject();
+                state.add("variants", variants);
+                files.put("blockstates/" + id + ".json", encode(state));
+            }
+        }
+        // 旧版状态栏使用 18 像素图标，按索引从本地原包的状态图集中读取。
+        try {
+            var sheet = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(input.get("textures/misc/potionfx.png")));
+            int x = 0;
+            for (String effect : List.of("cplague", "dplague", "antimatter")) {
+                var buffer = new java.io.ByteArrayOutputStream();
+                javax.imageio.ImageIO.write(sheet.getSubimage(x, 198, 18, 18), "png", buffer);
+                files.put("textures/mob_effect/" + effect + ".png", buffer.toByteArray());
+                x += 18;
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        var english = language(input.get("lang/en_us.lang"));
+        for (String path : input.keySet()) {
+            if (!path.endsWith(".lang")) continue;
+            Map<String, String> keys = new HashMap<>(english);
+            keys.putAll(language(input.get(path)));
+            var translations = new JsonObject();
+            for (String fluid : List.of("fluid.liquidcoralium", "fluid.liquidantimatter"))
+                translations.addProperty(fluid, keys.get(fluid));
+            for (int i = 1; i <= 4; i++) translations.addProperty("tooltip.portalplacer." + i, keys.get("tooltip.portalplacer." + i));
+            for (int i = 1; i <= 2; i++) translations.addProperty("message.portalplacer.error." + i, keys.get("message.portalplacer.error." + i));
+            translations.addProperty("entity.abyssalcraft.powerstonetracker", keys.get("item.powerstonetracker.name"));
+            String zombie = keys.get("entity.abyssalcraft.abyssalzombie.name");
+            translations.addProperty("entity.abyssalcraft.abyssalzombie", zombie);
+            translations.addProperty("item.abyssalcraft.abyssalzombie_spawn_egg",
+                    path.startsWith("lang/zh_") ? zombie + "刷怪蛋" : zombie + " Spawn Egg");
+            for (String key : keys.keySet()) if (key.startsWith("subtitle.abyssalcraft.abyssalzombie."))
+                translations.addProperty(key, keys.get(key));
+            translations.addProperty("entity.abyssalcraft.primedodbcore", keys.get("entity.abyssalcraft.Primed ODB Core.name"));
+            keys.forEach((key, value) -> {
+                if (key.startsWith("necronomicon.")) translations.addProperty(key, value.replace("\\n", "\n"));
+            });
+            String[] regions = {"darklands", "darklands_forest", "darklands_plains", "darklands_hills", "darklands_mountains",
+                    "abyssal_wastelands", "dreadlands", "purified_dreadlands", "dreadlands_forest", "dreadlands_mountains", "omothol", "dark_realm"};
+            String[] names = path.equals("lang/zh_cn.lang")
+                    ? new String[]{"黑暗之地", "黑暗之地森林", "黑暗之地平原", "黑暗之地高地", "黑暗之地山脉",
+                    "深渊荒原", "恐惧之地", "净化的恐惧之地", "恐惧之地森林", "恐惧之地山脉", "奥穆索", "黑暗领域"}
+                    : new String[]{"Darklands", "Darklands Forest", "Darklands Plains", "Darklands Highland", "Darklands Mountains",
+                    "Abyssal Wastelands", "Dreadlands", "Purified Dreadlands", "Dreadlands Forest", "Dreadlands Mountains", "Omothol", "Dark Realm"};
+            for (int i = 0; i < regions.length; i++) translations.addProperty("biome.abyssalcraft." + regions[i], names[i]);
+            TRANSLATIONS.forEach((id, key) -> {
+                String name = Objects.requireNonNull(keys.get(key), key);
+                if (decorativeStatue(id)) name = keys.get("decorativestatue.prefix").replace("%1$s", name).replace("%s", name);
+                translations.addProperty(translation(id), name);
+            });
+            CRYSTALS.forEach((id, c) -> {
+                String name = Objects.requireNonNull(keys.get("item.crystal." + c.element() + ".name"));
+                if (!c.kind().equals("crystal")) name = keys.get(c.kind() + ".postfix").replace("%1$s", name).replace("%s", name);
+                translations.addProperty(translation(id), name);
+            });
+            for (String effect : List.of("Cplague", "Dplague", "Antimatter")) {
+                translations.addProperty("effect.abyssalcraft." + effect.toLowerCase(Locale.ROOT), keys.get("potion." + effect));
+                for (String container : List.of("potion", "splash_potion", "lingering_potion", "tipped_arrow")) {
+                    String name = container + ".effect." + effect;
+                    translations.addProperty("item.minecraft." + name, keys.get(name));
+                }
+            }
+            for (String damage : List.of("coralium", "dread", "antimatter", "shadow", "shoggoth_acid")) {
+                for (String suffix : List.of("", ".player")) {
+                    String key = "death.attack." + damage + suffix;
+                    translations.addProperty(key, keys.get(key));
+                }
+            }
+            for (String key : List.of("ac.amplifier.range", "ac.amplifier.duration", "ac.amplifier.power", "ac.text.deity", "ac.text.none",
+                    "ac.text.amplifier", "container.abyssalcraft.energydepositioner", "container.abyssalcraft.rendingpedestal", "container.abyssalcraft.energycontainer", "container.abyssalcraft.tieredenergycontainer",
+                    "container.abyssalcraft.statetransformer", "gui.abyssalcraft.statetransformer.insert",
+                    "gui.abyssalcraft.statetransformer.extract", "tooltip.stonetablet.cursed", "tooltip.stonetablet.contents",
+                    "tooltip.decorativestatue", "container.abyssalcraft.crystallizer", "container.abyssalcraft.engraver", "tooltip.crystalbag", "container.abyssalcraft.crate", "tooltip.corb", "tooltip.oc", "tooltip.gatekeeperessence.1",
+                    "tooltip.gatekeeperessence.2", "tooltip.corbow.1", "tooltip.corbow.2"))
+                translations.addProperty(key, Objects.requireNonNull(keys.get(key), key).replace("%d", "%s").replace("%1$d", "%1$s"));
+            translations.addProperty("tooltip.abyssalcraft.antidote", path.startsWith("lang/zh_") ? "剩余 %s 次" : "%s uses left");
+            translations.addProperty("tooltip.abyssalcraft.cloth", path.startsWith("lang/zh_") ? "已使用 %s / 20 次" : "Uses: %s / 20");
+            translations.addProperty("tooltip.abyssalcraft.upgrade", "%s → %s");
+            for (String effect : List.of("coralium", "dread", "light_pierce", "iron_wall", "sapping", "multi_rend")) {
+                String key = "enchantment.abyssalcraft." + effect;
+                translations.addProperty(key, Objects.requireNonNull(keys.get(key)));
+                translations.addProperty(key + ".desc", Objects.requireNonNull(keys.get(key + ".desc")));
+            }
+            for (String energy : List.of("abyssal", "dread", "omothol", "shadow")) {
+                String key = "tooltip.drainstaff.energy." + energy;
+                translations.addProperty(key, Objects.requireNonNull(keys.get(key)));
+            }
+            for (String tab : TABS) translations.addProperty("itemGroup." + tab, keys.get("itemGroup." + tab));
+            translations.addProperty("tooltip.abyssalcraft.crystal", keys.get("tooltip.crystal"));
+            translations.addProperty("tooltip.abyssalcraft.gems", path.startsWith("lang/zh_") ? "%s 颗宝石" : "%s Gems");
+            files.put(path.replace(".lang", ".json"), encode(translations));
+        }
+        return Map.of(NS, Map.copyOf(files));
+    }
+
+    private static String translation(String id) {
+        return (BLOCKS.contains(id) ? "block." : "item.") + NS + "." + id;
+    }
+    private static Map<String, String> language(byte[] data) {
+        Map<String, String> result = new HashMap<>();
+        new String(data, StandardCharsets.UTF_8).replace("\uFEFF", "").lines().forEach(line -> {
+            int separator = line.indexOf('=');
+            if (separator > 0 && !line.startsWith("#") && separator < line.length() - 1)
+                result.put(line.substring(0, separator), line.substring(separator + 1));
+        });
+        return result;
+    }
+}

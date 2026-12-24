@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "item": "abyssalcraft:abybrick"
+  },
+  "result": "abyssalcraft:cracked_abybrick",
+  "experience": 0.1,
+  "cookingtime": 200
+}

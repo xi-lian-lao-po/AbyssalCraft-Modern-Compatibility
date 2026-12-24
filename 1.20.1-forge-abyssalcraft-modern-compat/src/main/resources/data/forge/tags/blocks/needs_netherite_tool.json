@@ -1,0 +1,30 @@
+{
+  "replace": false,
+  "values": [
+    "abyssalcraft:abydreadbrick",
+    "abyssalcraft:abydreadbrickfence",
+    "abyssalcraft:abydreadbrickslab1",
+    "abyssalcraft:abydreadbrickstairs",
+    "abyssalcraft:abydreadore",
+    "abyssalcraft:abydreadstone",
+    "abyssalcraft:abylcorore",
+    "abyssalcraft:abyssalnitecobblestone",
+    "abyssalcraft:abyssalnitecobblestoneslab1",
+    "abyssalcraft:abyssalnitecobblestonestairs",
+    "abyssalcraft:abyssalnitecobblestonewall",
+    "abyssalcraft:chiseled_abydreadbrick",
+    "abyssalcraft:chiseled_dreadbrick",
+    "abyssalcraft:cracked_abydreadbrick",
+    "abyssalcraft:cracked_dreadbrick",
+    "abyssalcraft:dreadbrick",
+    "abyssalcraft:dreadbrickfence",
+    "abyssalcraft:dreadbrickslab1",
+    "abyssalcraft:dreadbrickstairs",
+    "abyssalcraft:dreadore",
+    "abyssalcraft:dreadstone",
+    "abyssalcraft:dreadstonecobblestone",
+    "abyssalcraft:dreadstonecobblestoneslab1",
+    "abyssalcraft:dreadstonecobblestonestairs",
+    "abyssalcraft:dreadstonecobblestonewall"
+  ]
+}

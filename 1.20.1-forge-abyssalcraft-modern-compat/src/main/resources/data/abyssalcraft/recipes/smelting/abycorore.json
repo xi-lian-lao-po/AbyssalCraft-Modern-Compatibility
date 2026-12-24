@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "item": "abyssalcraft:abycorore"
+  },
+  "result": "abyssalcraft:coralium",
+  "experience": 3,
+  "cookingtime": 200
+}

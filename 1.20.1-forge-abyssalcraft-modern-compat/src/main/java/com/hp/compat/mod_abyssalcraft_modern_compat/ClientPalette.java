@@ -1,0 +1,90 @@
+package com.hp.compat.mod_abyssalcraft_modern_compat;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.client.event.RegisterColorHandlersEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+
+final class ClientPalette {
+    static void register(IEventBus bus, int[] colors) {
+        bus.addListener(RealmSky::register);
+        bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerEntityRenderer(AbyssalMobs.ZOMBIE.get(), AbyssalZombieRenderer::new));
+        bus.addListener((net.minecraftforge.client.event.RegisterParticleProvidersEvent event) ->
+                event.registerSpriteSet(Storage.STREAM.get(), EnergyMote.Provider::new));
+        bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerBlockEntityRenderer(Storage.ENERGY.get(), EnergyPedestalRenderer::new));
+        bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerEntityRenderer(OblivionCore.TYPE.get(), CoreRenderer::new));
+        bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerEntityRenderer(PowerstoneTracker.TYPE.get(), context ->
+                        new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(context, 1, true)));
+        bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerEntityRenderer(CoralArrow.TYPE.get(), context ->
+                        new net.minecraft.client.renderer.entity.ArrowRenderer<CoralArrow>(context) {
+                            private static final ResourceLocation SKIN = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "textures/model/corarrow.png");
+                            @Override public ResourceLocation getTextureLocation(CoralArrow entity) { return SKIN; }
+                        }));
+        bus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(() -> {
+            for (var family : java.util.List.of(AbyssalFluids.CORAL, AbyssalFluids.ANTI)) {
+                var translucent = net.minecraft.client.renderer.RenderType.translucent();
+                net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(family.source.get(), translucent);
+                net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(family.moving.get(), translucent);
+            }
+            net.minecraft.client.gui.screens.MenuScreens.register(Storage.CRYSTALLIZING.get(), CrystallizerScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(Storage.ENGRAVING.get(), EngraverScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(Storage.BAG.get(), CrystalBagScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(Storage.TOME.get(), TomeScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(Storage.TRANSFORMING.get(), TransformerScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(Storage.ENERGY_MENU.get(), EnergyScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(Storage.DEPOSITION.get(), DepositionScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(Storage.RENDING_MENU.get(), EnergyScreen::new);
+            ItemProperties.register(Materials.items.get("stonetablet").get(), ResourceLocation.parse("cursed"),
+                    (stack, world, owner, seed) -> StoneTablet.cursed(stack) ? 1 : 0);
+            var bow = Materials.items.get("corbow").get();
+            ItemProperties.register(bow, ResourceLocation.parse("pulling"), (stack, world, owner, seed) ->
+                    owner != null && owner.isUsingItem() && owner.getUseItem() == stack ? 1 : 0);
+            ItemProperties.register(bow, ResourceLocation.parse("pull"), (stack, world, owner, seed) ->
+                    owner != null && owner.getUseItem().is(bow) ? (stack.getUseDuration() - owner.getUseItemRemainingTicks()) / 20F : 0F);
+            for (String name : java.util.List.of("coralium_antidote", "dread_antidote"))
+                ItemProperties.register(Materials.items.get(name).get(), ResourceLocation.parse("content"),
+                        (stack, level, entity, seed) -> Antidote.appearance(stack));
+        }));
+        MinecraftForge.EVENT_BUS.addListener(ClientPalette::helmet);
+        bus.addListener((RegisterColorHandlersEvent.Item event) -> Catalog.CRYSTALS.forEach((id, crystal) ->
+                event.register((stack, layer) -> colors[crystal.index()], Materials.items.get(id).get())));
+        bus.addListener((RegisterColorHandlersEvent.Block event) -> Catalog.CRYSTALS.forEach((id, crystal) -> {
+            if (Catalog.BLOCKS.contains(id)) event.register((state, world, pos, layer) ->
+                    colors[crystal.index()], Materials.blocks.get(id).get());
+        }));
+    }
+
+    private static final ResourceLocation BLUR = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "textures/misc/coraliumblur.png");
+
+    private static void helmet(RenderGuiOverlayEvent.Post event) {
+        if (event.getOverlay() != VanillaGuiOverlay.HELMET.type()) return;
+        var client = Minecraft.getInstance();
+        if (client.player == null || !client.options.getCameraType().isFirstPerson() ||
+                Outfit.wearing(client.player, EquipmentSlot.HEAD) != Outfit.DEPTHS) return;
+        var graphics = event.getGuiGraphics();
+        int w = graphics.guiWidth(), h = graphics.guiHeight();
+        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
+        com.mojang.blaze3d.systems.RenderSystem.depthMask(false);
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        try {
+            graphics.setColor(1, 1, 1, ModuleOption.overlay.get().floatValue());
+            graphics.blit(BLUR, 0, 0, -90, 0F, 0F, w, h, w, h);
+        } finally {
+            graphics.setColor(1, 1, 1, 1);
+            com.mojang.blaze3d.systems.RenderSystem.depthMask(true);
+            com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
+            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        }
+    }
+}

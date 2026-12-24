@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "item": "abyssalcraft:abydreadore"
+  },
+  "result": "abyssalcraft:abyingot",
+  "experience": 3,
+  "cookingtime": 200
+}

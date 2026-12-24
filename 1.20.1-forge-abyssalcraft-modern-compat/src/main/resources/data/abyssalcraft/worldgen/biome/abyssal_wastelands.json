@@ -1,0 +1,52 @@
+{
+  "temperature": 0.5,
+  "downfall": 0.5,
+  "has_precipitation": false,
+  "effects": {
+    "grass_color": 4485929,
+    "foliage_color": 4485929,
+    "water_color": 2424707,
+    "water_fog_color": 329011,
+    "fog_color": 65535,
+    "sky_color": 0
+  },
+  "spawners": {
+    "monster": [
+      {
+        "type": "minecraft:zombie",
+        "minCount": 1,
+        "maxCount": 5,
+        "weight": 50
+      },
+      {
+        "type": "abyssalcraft:abyssalzombie",
+        "weight": 60,
+        "minCount": 1,
+        "maxCount": 5
+      }
+    ]
+  },
+  "spawn_costs": {},
+  "carvers": {
+    "air": [
+      "abyssalcraft:realm_cave",
+      "abyssalcraft:realm_canyon"
+    ]
+  },
+  "features": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      "abyssalcraft:realm_ores"
+    ],
+    [],
+    [],
+    [
+      "abyssalcraft:realm_surface"
+    ]
+  ]
+}

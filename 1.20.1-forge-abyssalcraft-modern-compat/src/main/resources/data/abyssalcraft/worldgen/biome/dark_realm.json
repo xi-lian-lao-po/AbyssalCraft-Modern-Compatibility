@@ -1,0 +1,22 @@
+{
+  "temperature": 0.5,
+  "downfall": 0.5,
+  "has_precipitation": false,
+  "effects": {
+    "grass_color": 1521500,
+    "foliage_color": 1521500,
+    "water_color": 14745518,
+    "water_fog_color": 329011,
+    "fog_color": 0,
+    "sky_color": 0
+  },
+  "spawners": {},
+  "spawn_costs": {},
+  "carvers": {
+    "air": [
+      "abyssalcraft:realm_cave",
+      "abyssalcraft:realm_canyon"
+    ]
+  },
+  "features": []
+}

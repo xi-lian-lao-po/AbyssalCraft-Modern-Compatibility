@@ -1,0 +1,79 @@
+package com.hp.compat.mod_abyssalcraft_modern_compat;
+
+import java.util.*;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.alchemy.*;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TagsUpdatedEvent;
+import net.minecraftforge.registries.ForgeRegistries;
+
+final class CrystalRecipes {
+    record Products(Item first, int amount, Item second, int extra, float experience) {}
+    private static final Map<Item, Integer> FUELS = new IdentityHashMap<>();
+    private static final Table MODERN = new Table(), CLASSIC = new Table();
+    private static final TagKey<Item> CRYSTALS = tag("abyssalcraft:bag_crystals");
+
+    private static Item item(String name) {
+        if (name.equals("-")) return Items.AIR;
+        var key = ResourceLocation.parse(name);
+        if (!ForgeRegistries.ITEMS.containsKey(key)) throw new IllegalArgumentException("Unregistered crystallizer item: " + name);
+        return ForgeRegistries.ITEMS.getValue(key);
+    }
+    private static TagKey<Item> tag(String name) { return TagKey.create(Registries.ITEM, ResourceLocation.parse(name)); }
+    static void prepare() {
+        for (String line : Catalog.lines("crystallizer_fuels")) {
+            var v = line.split(" ");
+            FUELS.put(item(v[0]), Integer.parseInt(v[1]));
+        }
+        for (String line : Catalog.lines("crystallization")) {
+            String[] v = line.split(" ");
+            Products outputs = new Products(item(v[2]), Integer.parseInt(v[3]), item(v[4]),
+                    Integer.parseInt(v[5]), Float.parseFloat(v[6]));
+            if (!v[0].equals("classic")) MODERN.add(v[1], outputs);
+            if (!v[0].equals("rework")) CLASSIC.add(v[1], outputs);
+        }
+        MinecraftForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> {
+            if (event.shouldUpdateStaticData()) {
+                MODERN.resolved.clear();
+                CLASSIC.resolved.clear();
+            }
+        });
+    }
+    static int fuel(ItemStack stack) {
+        if (stack.isEmpty()) return 0;
+        // 经典模式的原始事件最后一次赋值覆盖各类水晶的早期赋值。
+        if (!ModuleOption.enabled("crystalRework") && stack.is(CRYSTALS)) return 1000;
+        return FUELS.getOrDefault(stack.getItem(), 0);
+    }
+    private static Table current() { return ModuleOption.enabled("crystalRework") ? MODERN : CLASSIC; }
+    static Products get(ItemStack stack) {
+        if (stack.isEmpty()) return null;
+        var table = current();
+        if (stack.is(Items.POTION)) return PotionUtils.getPotion(stack) == Potions.WATER ? table.water : null;
+        var item = stack.getItem();
+        var direct = table.direct.get(item);
+        if (direct != null) return direct;
+        // 仅在首次看到一个物品时扫描标签。数据包重载后刷新匹配结果。
+        return table.resolved.computeIfAbsent(item, ignored -> {
+            for (var entry : table.tagged.entrySet()) if (stack.is(entry.getKey())) return Optional.of(entry.getValue());
+            return Optional.empty();
+        }).orElse(null);
+    }
+    static float experience(ItemStack stack) { return current().xp.getOrDefault(stack.getItem(), 0F); }
+    private static final class Table {
+        private final Map<Item, Products> direct = new IdentityHashMap<>();
+        private final Map<TagKey<Item>, Products> tagged = new LinkedHashMap<>();
+        private final Map<Item, Optional<Products>> resolved = new java.util.concurrent.ConcurrentHashMap<>();
+        private final Map<Item, Float> xp = new IdentityHashMap<>();
+        private Products water;
+        void add(String input, Products outputs) {
+            if (input.equals("water_potion")) water = outputs;
+            else if (input.startsWith("#")) tagged.put(tag(input.substring(1)), outputs);
+            else direct.put(item(input), outputs);
+            xp.putIfAbsent(outputs.first, outputs.experience);
+        }
+    }
+}

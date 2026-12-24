@@ -1,0 +1,13 @@
+{
+  "type": "abyssalcraft:abyssal_wasteland",
+  "generator": {
+    "type": "abyssalcraft:realm",
+    "biome_source": {
+      "realm": 1,
+      "biomes": [
+        "abyssalcraft:abyssal_wastelands"
+      ]
+    },
+    "carving_settings": "abyssalcraft:realm_carving"
+  }
+}
