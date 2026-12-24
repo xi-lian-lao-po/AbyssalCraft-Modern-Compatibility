@@ -68,6 +68,7 @@ final class Afflictions extends MobEffect {
             mix(d.get(), Items.REDSTONE, dl.get());
             mix(d.get(), Items.GLOWSTONE_DUST, ds.get());
         }));
+        registerPurgeRules(MinecraftForge.EVENT_BUS);
         MinecraftForge.EVENT_BUS.addListener(Afflictions::onAttack);
         MinecraftForge.EVENT_BUS.addListener(Afflictions::onHurt);
         MinecraftForge.EVENT_BUS.addListener(Afflictions::onDeath);
@@ -136,6 +137,44 @@ final class Afflictions extends MobEffect {
                     && this == ANTI.get() && alive && entity.isDeadOrDying()) Antimatter.convert(entity);
         }
         if (dread && entity instanceof Player p) p.causeFoodExhaustion(0.025F * (amplifier + 2));
+    }
+
+    private static void registerPurgeRules(IEventBus bus) {
+        bus.addListener((net.minecraftforge.event.entity.living.BabyEntitySpawnEvent event) -> {
+            if (purged(event.getParentA())) event.setCanceled(true);
+        });
+        bus.addListener((net.minecraftforge.event.entity.living.AnimalTameEvent event) -> {
+            if (event.getTamer() != null && purged(event.getTamer())) event.setCanceled(true);
+        });
+        bus.addListener((net.minecraftforge.event.entity.player.BonemealEvent event) -> {
+            var level = event.getLevel();
+            if (!level.getBiome(event.getPos()).is(PURGED)) return;
+            if (!level.isClientSide && event.getBlock().getBlock() instanceof net.minecraft.world.level.block.BonemealableBlock
+                    && event.getStack().isStackable()) event.getStack().shrink(1);
+            event.setCanceled(true);
+        });
+        bus.addListener((net.minecraftforge.event.level.BlockEvent.BlockToolModificationEvent event) -> {
+            if (event.getToolAction() != net.minecraftforge.common.ToolActions.HOE_TILL) return;
+            var context = event.getContext();
+            var level = context.getLevel();
+            if (level.getBiome(event.getPos()).is(PURGED)) {
+                if (!level.isClientSide && !event.isSimulated() && event.getPlayer() != null)
+                    event.getHeldItemStack().hurtAndBreak(1, event.getPlayer(), p -> p.broadcastBreakEvent(context.getHand()));
+                event.setCanceled(true);
+            } else if (event.getState().is(Vegetation.block("dreadgrass")) || event.getState().is(Vegetation.block("dreadlandsdirt"))) {
+                event.setFinalState(net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState());
+            }
+        });
+        bus.addListener((net.minecraftforge.event.entity.player.PlayerSleepInBedEvent event) -> {
+            if (event.getOptionalPos().filter(p -> event.getEntity().level().getBiome(p).is(PURGED)).isPresent())
+                event.setResult(Player.BedSleepingProblem.NOT_POSSIBLE_HERE);
+        });
+        bus.addListener((net.minecraftforge.event.entity.player.PlayerSetSpawnEvent event) -> {
+            var server = event.getEntity().getServer();
+            if (server == null || event.getNewSpawn() == null) return;
+            var level = server.getLevel(event.getSpawnLevel());
+            if (level != null && level.getBiome(event.getNewSpawn()).is(PURGED)) event.setCanceled(true);
+        });
     }
 
     private static boolean purged(LivingEntity entity) {

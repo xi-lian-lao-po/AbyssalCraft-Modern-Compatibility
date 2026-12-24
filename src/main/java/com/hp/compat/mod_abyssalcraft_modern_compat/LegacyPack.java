@@ -68,8 +68,19 @@ final class LegacyPack {
     private static byte[] encode(JsonObject data) {
         return data.toString().getBytes(StandardCharsets.UTF_8);
     }
+    private static final List<String> ADVANCEMENTS = List.of(
+            "advancements/dreadium.json",
+            "advancements/ethaxium.json",
+            "advancements/mine_abyssal_coralium.json",
+            "advancements/mine_abyssal_ores.json",
+            "advancements/mine_abyssalnite.json",
+            "advancements/mine_coralium.json",
+            "advancements/mine_dreadlands_ores.json",
+            "advancements/root.json",
+            "advancements/shadow_gems.json");
+
     static Set<String> paths(boolean client) {
-        var paths = new HashSet<String>();
+        var paths = new HashSet<String>(ADVANCEMENTS);
         for (String id : RECIPES) paths.add("recipes/" + id + ".json");
         for (String name : MOB_LOOT.values()) paths.add("loot_tables/entities/" + name + ".json");
         paths.add("loot_tables/entities/abyssal_zombie.json");
@@ -87,6 +98,21 @@ final class LegacyPack {
 
     static Map<String, Map<String, byte[]>> server(Map<String, byte[]> input) {
         var output = new HashMap<String, byte[]>();
+        for (String path : ADVANCEMENTS) {
+            var advancement = parse(input.get(path));
+            var display = advancement.getAsJsonObject("display");
+            if (display.has("background")) display.addProperty("background", modern(display.get("background").getAsString()));
+            for (var criterion : advancement.getAsJsonObject("criteria").entrySet()) {
+                var conditions = criterion.getValue().getAsJsonObject().getAsJsonObject("conditions");
+                for (var predicate : conditions.getAsJsonArray("items")) {
+                    var item = predicate.getAsJsonObject();
+                    var alternatives = new JsonArray();
+                    alternatives.add(item.remove("item"));
+                    item.add("items", alternatives);
+                }
+            }
+            output.put(path, encode(advancement));
+        }
         for (String id : RECIPES) {
             String path = "recipes/" + id + ".json";
             var recipe = parse(input.get(path));
@@ -664,7 +690,7 @@ final class LegacyPack {
                     "tooltip.gatekeeperessence.2", "tooltip.corbow.1", "tooltip.corbow.2"))
                 translations.addProperty(key, Objects.requireNonNull(keys.get(key), key).replace("%d", "%s").replace("%1$d", "%1$s"));
             keys.forEach((k, v) -> {
-                if (k.startsWith("ac.spell.") || k.startsWith("ac.structure.") || k.startsWith("ac.amplifier.") || k.startsWith("message.ritual.") || k.startsWith("ac.ritual.") || k.startsWith("message.dreadaltar") || k.startsWith("message.asorah.") || k.startsWith("message.chagaroth.") || k.startsWith("message.sacthoth.") || k.startsWith("key.configurator_") || k.startsWith("tooltip.configurator.") ||
+                if (k.startsWith("advancements.abyssalcraft.") || k.startsWith("ac.spell.") || k.startsWith("ac.structure.") || k.startsWith("ac.amplifier.") || k.startsWith("message.ritual.") || k.startsWith("ac.ritual.") || k.startsWith("message.dreadaltar") || k.startsWith("message.asorah.") || k.startsWith("message.chagaroth.") || k.startsWith("message.sacthoth.") || k.startsWith("key.configurator_") || k.startsWith("tooltip.configurator.") ||
                         k.startsWith("message.configurator.") || k.startsWith("message.spiritaltar."))
                     translations.addProperty(k, v);
             });

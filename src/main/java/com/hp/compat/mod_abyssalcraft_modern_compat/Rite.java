@@ -128,8 +128,13 @@ record Rite(String id, String kind, int tier, String dimension, int cost, boolea
                 if (mob == null) return;
                 mob.moveTo(pos.getX(), pos.getY() + 1, pos.getZ());
                 mob.finalizeSpawn(world, world.getCurrentDifficultyAt(pos.above()), MobSpawnType.MOB_SUMMONED, null, null);
-                if (world.addFreshEntity(mob)) for (var nearby : world.getEntitiesOfClass(ServerPlayer.class, mob.getBoundingBox().inflate(5)))
-                    net.minecraft.advancements.CriteriaTriggers.SUMMONED_ENTITY.trigger(nearby, mob);
+                if (world.addFreshEntity(mob)) {
+                    for (var nearby : world.getEntitiesOfClass(ServerPlayer.class, mob.getBoundingBox().inflate(5)))
+                        net.minecraft.advancements.CriteriaTriggers.SUMMONED_ENTITY.trigger(nearby, mob);
+                    if (id.equals("summonSacthoth")) Sacthoth.announce(world);
+                    else if (Sacthoth.dialogs.get()) for (var listener : world.players())
+                        listener.displayClientMessage(Component.literal("Asorah: ").append(Component.translatable("message.asorah.spawn")), false);
+                }
             }
             case "PotionAoE" -> {
                 var effect = switch (id) {

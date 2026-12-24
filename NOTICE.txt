@@ -93,3 +93,6 @@ Ported the three places of power, structure links, safe energy generation and in
 
 2026-12-24  HP
 Adapted scrolls, spell registrations, spellbook inventory, casting, mining, spell effects and Necronomicon diagrams, with server-side targeting and held-book validation.
+
+2026-12-24  HP
+Adapted advancement loading, knowledge override, purge restrictions, tilling and ritual dialogue from the AbyssalCraft 1.11.3 gameplay rules.
