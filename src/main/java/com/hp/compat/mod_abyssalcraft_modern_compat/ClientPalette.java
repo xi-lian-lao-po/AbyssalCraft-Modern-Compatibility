@@ -23,6 +23,8 @@ final class ClientPalette {
                 event.registerEntityRenderer(AbyssalMobs.REMNANT.get(), RemnantRenderer::new));
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerEntityRenderer(AbyssalMobs.MINION.get(), RemnantRenderer.GuardRenderer::new));
+        bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerEntityRenderer(AbyssalMobs.GHOUL.get(), GhoulRenderer::new));
         bus.addListener((net.minecraftforge.client.event.RegisterParticleProvidersEvent event) ->
                 event.registerSpriteSet(Storage.STREAM.get(), EnergyMote.Provider::new));
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->

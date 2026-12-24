@@ -1,9 +1,7 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import java.time.LocalDate;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.*;
 import net.minecraft.sounds.*;
@@ -18,12 +16,10 @@ import net.minecraft.world.entity.monster.*;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.*;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
-final class AbyssalZombie extends Monster {
+final class AbyssalZombie extends ArmedUndead {
     private static final EntityDataAccessor<Boolean> CHILD = SynchedEntityData.defineId(AbyssalZombie.class, EntityDataSerializers.BOOLEAN);
     private static final AttributeModifier SPEED = new AttributeModifier(UUID.fromString("b9766b59-9566-4402-bc1f-2ee2a276d836"),
             "Baby speed boost", 0.5, AttributeModifier.Operation.MULTIPLY_BASE);
@@ -76,13 +72,7 @@ final class AbyssalZombie extends Monster {
         }
     }
 
-    @Override public boolean canBreatheUnderwater() { return true; }
-    @Override public MobType getMobType() { return MobType.UNDEAD; }
     @Override public int getArmorValue() { return Math.min(20, super.getArmorValue() + 2); }
-    @Override public boolean wantsToPickUp(ItemStack stack) {
-        return super.wantsToPickUp(stack) && !AbyssalMobs.blacklist.get().contains(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
-    }
-
     @Override public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putBoolean("IsBaby", isBaby());
@@ -126,11 +116,6 @@ final class AbyssalZombie extends Monster {
         return hit;
     }
 
-    private void equip(EquipmentSlot slot, Item item) {
-        if (item != null && getItemBySlot(slot).isEmpty())
-            setItemSlot(slot, EnchantmentHelper.enchantItem(random, new ItemStack(item), 5 + random.nextInt(18) / 10, false));
-    }
-
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType type,
             SpawnGroupData group, CompoundTag tag) {
         if (initialized) return group;
@@ -139,30 +124,12 @@ final class AbyssalZombie extends Monster {
         if (data == null) data = new Group(Zombie.getSpawnAsBabyOdds(random));
         if (data instanceof Group g) setBaby(g.baby());
         boolean hardcore = AbyssalMobs.hardcore.get();
-        setCanPickUpLoot(hardcore || random.nextFloat() < 0.55F * difficulty.getSpecialMultiplier());
         if (hardcore) {
             getAttribute(Attributes.MAX_HEALTH).setBaseValue(50);
             getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(12);
             setHealth(getMaxHealth());
-            int tier = random.nextInt(4);
-            for (int i = 0; i < 3; i++) if (random.nextFloat() < 0.095F) tier++;
-            tier = Math.max(2, Math.min(4, tier));
-            for (var slot : EquipmentSlot.values()) if (slot.getType() == EquipmentSlot.Type.ARMOR)
-                equip(slot, Mob.getEquipmentForSlot(slot, tier));
-            equip(EquipmentSlot.MAINHAND, tier == 2 ? Items.STONE_SWORD : tier == 3 ? Items.IRON_SWORD : Items.DIAMOND_SWORD);
-        } else {
-            populateDefaultEquipmentSlots(random, difficulty);
-            populateDefaultEquipmentEnchantments(random, difficulty);
         }
-        var today = LocalDate.now();
-        if (today.getMonthValue() == 10 && today.getDayOfMonth() == 31) {
-            if (getItemBySlot(EquipmentSlot.HEAD).isEmpty() && random.nextFloat() < 0.25F) {
-                setItemSlot(EquipmentSlot.HEAD, new ItemStack(random.nextFloat() < 0.1F ? Blocks.JACK_O_LANTERN : Blocks.PUMPKIN));
-                setDropChance(EquipmentSlot.HEAD, 0);
-            }
-            var attack = getAttribute(Attributes.ATTACK_DAMAGE);
-            if (!attack.hasModifier(HOLIDAY)) attack.addPermanentModifier(HOLIDAY);
-        }
+        outfit(difficulty, HOLIDAY);
         return data;
     }
 

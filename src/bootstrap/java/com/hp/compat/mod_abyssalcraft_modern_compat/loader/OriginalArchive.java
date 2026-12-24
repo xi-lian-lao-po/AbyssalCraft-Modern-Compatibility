@@ -86,7 +86,7 @@ public final class OriginalArchive {
         var pending = new HashMap<String, String>();
         if (models != null) {
             for (String name : java.util.List.of("ModelRemnant", "ModelGatekeeperMinion", "ModelShadowCreature",
-                    "ModelShadowMonster", "ModelShadowBeast"))
+                    "ModelShadowMonster", "ModelShadowBeast", "ModelDG", "ModelDGArmor"))
                 pending.put("com/shinoow/abyssalcraft/client/model/entity/" + name + ".class", name);
         }
         if (houses != null) houses.accept(readHouse(snapshot));
@@ -114,7 +114,7 @@ public final class OriginalArchive {
                 if (!allowed.contains(path)) continue;
                 if (path.contains("..") || path.startsWith("/") || (!path.matches("[a-z0-9_./-]+[.](png|mcmeta|json|lang)")
                         && !path.matches("structures/(chagarothlair|omothol|shoggothlair|temple)/[a-z0-9_]+[.]nbt")
-                        && !path.matches("sounds/(remnant/(scream|yes|no)|shadow/(death|hurt[1-3])|chants/(cthulhu_1|yog_sothoth_(1|2_1)|hastur_(1|2_1)|sleeping_1|cthugha_1))[.]ogg")
+                        && !path.matches("sounds/(remnant/(scream|yes|no)|ghoul/(normal/idle[1-5]|hurt[1-5]|death)|shadow/(death|hurt[1-3])|chants/(cthulhu_1|yog_sothoth_(1|2_1)|hastur_(1|2_1)|sleeping_1|cthugha_1))[.]ogg")
                         && !path.matches("sounds/abyzombie/(idle[1-5]|hurt[1-5]|death)[.]ogg")
                         && !path.matches("models/block/(engraver|cthulhustatue|hasturstatue|jzaharstatue|azathothstatue|nyarlathotepstatue|yogsothothstatue|shubniggurathstatue)[.](obj|mtl)")
                         && !path.equals("models/item/dreadkatana.obj") && !path.equals("models/item/dreadkatana.mtl")))

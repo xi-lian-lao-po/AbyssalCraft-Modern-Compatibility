@@ -13,6 +13,8 @@ record MobShape(int width, int height, Map<String, Part> parts) {
 
     static void initialize(String name, byte[] bytes) {
         var shape = switch (name) {
+            case "ModelDG" -> decode(bytes, name, 34, 16);
+            case "ModelDGArmor" -> decode(bytes, name, 1, 0);
             case "ModelRemnant" -> decode(bytes, name, 30, 22);
             case "ModelGatekeeperMinion" -> decode(bytes, name, 27, 15);
             case "ModelShadowCreature" -> decode(bytes, name, 13, 0);
@@ -28,8 +30,12 @@ record MobShape(int width, int height, Map<String, Part> parts) {
         new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         if (!node.name.equals("com/shinoow/abyssalcraft/client/model/entity/" + name))
             throw new IllegalArgumentException(node.name);
-        var ctor = node.methods.stream().filter(m -> m.name.equals("<init>") && m.desc.equals("()V")).findFirst().orElseThrow();
-        int width = 0, height = 0;
+        boolean armor = name.equals("ModelDGArmor");
+        boolean expanded = name.equals("ModelDG") || armor;
+        String signature = expanded ? "(F)V" : "()V";
+        var ctor = node.methods.stream().filter(m -> m.name.equals("<init>") && m.desc.equals(signature)).findFirst().orElseThrow();
+        int width = armor ? get("ModelDG").width() : 0;
+        int height = armor ? get("ModelDG").height() : 0;
         var uv = new LinkedHashMap<String, float[]>();
         var boxes = new HashMap<String, float[]>();
         var pivots = new HashMap<String, float[]>();
@@ -48,9 +54,14 @@ record MobShape(int width, int height, Map<String, Part> parts) {
             if (call.owner.equals(node.name) && call.name.equals("setRotation")) {
                 var x = prev.getPrevious().getPrevious();
                 if (x.getOpcode() == FSUB) {
-                    // 仆从的前臂以绝对角度减去上臂初始角，只接受已识别的两个父子组合。
+                    // 原模型用绝对角减去上臂初始角，只接受各自的前臂和上臂组合。
                     String arm = part(call, 7), parent = part(call, 4);
-                    if (!name.equals("ModelGatekeeperMinion") || !(arm.equals("leftarm2") || arm.equals("rightarm2"))
+                    boolean valid = switch (name) {
+                        case "ModelGatekeeperMinion" -> arm.equals("leftarm2") || arm.equals("rightarm2");
+                        case "ModelDG" -> arm.equals("larm2") || arm.equals("rarm2");
+                        default -> false;
+                    };
+                    if (!valid
                             || !parent.equals(arm.replace('2', '1')) || !rotations.containsKey(parent)
                             || !(x.getPrevious() instanceof FieldInsnNode axis) || axis.getOpcode() != GETFIELD
                             || !axis.owner.equals(RENDERER) || !axis.name.equals("field_78795_f"))
@@ -61,10 +72,19 @@ record MobShape(int width, int height, Map<String, Part> parts) {
             }
             if (!call.owner.equals(RENDERER)) continue;
             switch (call.name) {
+                case "func_78790_a" -> {
+                    if (!expanded || !(prev instanceof VarInsnNode v) || v.getOpcode() != FLOAD || v.var != 1)
+                        throw new IllegalArgumentException("Unexpected cube inflation in " + name);
+                    boxes.put(part(call, 7), args(prev, 6));
+                }
                 case "func_78789_a" -> boxes.put(part(call, 6), args(call, 6));
                 case "func_78793_a" -> pivots.put(part(call, 3), args(call, 3));
                 case "func_78792_a" -> parents.put(part(call, 0), part(call, 2));
             }
+        }
+        if (expanded) {
+            if (rotations.size() != (armor ? 0 : 14)) throw new IllegalArgumentException("Unexpected pose " + name);
+            for (String id : uv.keySet()) rotations.putIfAbsent(id, new float[3]);
         }
         if (width <= 0 || height <= 0 || uv.size() != expected || parents.size() != edges
                 || !uv.keySet().equals(boxes.keySet()) || !uv.keySet().equals(pivots.keySet())
@@ -72,6 +92,7 @@ record MobShape(int width, int height, Map<String, Part> parts) {
         var parts = new LinkedHashMap<String, Part>();
         uv.forEach((id, tex) -> parts.put(id, new Part((int)tex[0], (int)tex[1], boxes.get(id),
                 pivots.get(id), rotations.get(id), parents.get(id))));
+        if (armor) parts.putAll(get("ModelDG").parts());
         return new MobShape(width, height, Collections.unmodifiableMap(parts));
     }
 

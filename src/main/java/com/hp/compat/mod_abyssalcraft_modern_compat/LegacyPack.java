@@ -27,6 +27,7 @@ final class LegacyPack {
         for (String name : RemnantData.NAMES) paths.add("loot_tables/entities/" + name + ".json");
         paths.add("loot_tables/entities/minion_of_the_gatekeeper.json");
         for (String name : List.of("creature", "monster", "beast")) paths.add("loot_tables/entities/shadow_" + name + ".json");
+        paths.add("loot_tables/entities/omothol_ghoul.json");
         if (client) paths.addAll(lines("client"));
         return Set.copyOf(paths);
     }
@@ -65,6 +66,8 @@ final class LegacyPack {
             String path = "loot_tables/entities/" + name + ".json";
             output.put(path, LegacyLoot.entity(parse(input.get(path))));
         }
+        output.put("loot_tables/entities/omotholghoul.json",
+                LegacyLoot.entity(parse(input.get("loot_tables/entities/omothol_ghoul.json"))));
         output.put("loot_tables/entities/jzaharminion.json",
                 LegacyLoot.entity(parse(input.get("loot_tables/entities/minion_of_the_gatekeeper.json"))));
         for (String name : List.of("creature", "monster", "beast"))
@@ -177,7 +180,7 @@ final class LegacyPack {
         var sounds = new JsonObject();
         var soundNames = new ArrayList<>(List.of("abyssalzombie.idle", "abyssalzombie.hit", "abyssalzombie.death"));
         soundNames.addAll(RemnantData.SOUNDS);
-        soundNames.add("shadow.hit");
+        soundNames.addAll(List.of("shadow.hit", "ghoul.normal.idle", "ghoul.hit", "ghoul.death"));
         for (String name : soundNames) {
             var entry = oldSounds.getAsJsonObject(name);
             entry.remove("category");
@@ -193,7 +196,7 @@ final class LegacyPack {
         files.put("models/item/abyssalzombie_spawn_egg.json", encode(egg));
         files.put("models/item/remnant_spawn_egg.json", encode(egg));
         files.put("models/item/jzaharminion_spawn_egg.json", encode(egg));
-        for (String mob : List.of("shadowcreature", "shadowmonster", "shadowbeast"))
+        for (String mob : List.of("shadowcreature", "shadowmonster", "shadowbeast", "omotholghoul"))
             files.put("models/item/" + mob + "_spawn_egg.json", encode(egg));
         for (var entry : input.entrySet()) {
             String path = entry.getKey();
@@ -446,7 +449,7 @@ final class LegacyPack {
             translations.addProperty("entity.abyssalcraft.abyssalzombie", zombie);
             translations.addProperty("item.abyssalcraft.abyssalzombie_spawn_egg",
                     path.startsWith("lang/zh_") ? zombie + "刷怪蛋" : zombie + " Spawn Egg");
-            for (String mob : List.of("shadowcreature", "shadowmonster", "shadowbeast")) {
+            for (String mob : List.of("shadowcreature", "shadowmonster", "shadowbeast", "omotholghoul")) {
                 String entity = "entity.abyssalcraft." + mob;
                 String display = Objects.requireNonNull(keys.get(entity + ".name"));
                 translations.addProperty(entity, display);
@@ -463,7 +466,7 @@ final class LegacyPack {
                     path.startsWith("lang/zh_") ? citizen + "刷怪蛋" : citizen + " Spawn Egg");
             for (String key : keys.keySet()) if (key.startsWith("subtitle.abyssalcraft.abyssalzombie.")
                     || key.startsWith("subtitle.abyssalcraft.remnant.") || key.startsWith("subtitle.abyssalcraft.shadow.")
-                    || key.startsWith("message.remnant."))
+                    || key.startsWith("subtitle.abyssalcraft.ghoul.") || key.startsWith("message.remnant."))
                 translations.addProperty(key, keys.get(key));
             translations.addProperty("entity.abyssalcraft.primedodbcore", keys.get("entity.abyssalcraft.Primed ODB Core.name"));
             keys.forEach((key, value) -> {

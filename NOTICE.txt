@@ -36,3 +36,6 @@ Adapted Remnant professions and trading, city residents, the Gatekeeper minion a
 
 2026-12-24  HP
 Adapted Shadow Creature, Shadow Monster and Shadow Beast, their spawn groups, brightness-dependent appearance, combat and loot. Added a shared in-memory geometry reader for the five listed local models.
+
+2026-12-24  HP
+Adapted Omothol Ghoul spawning, equipment, attacks, status effects, rendering and armor layers. The body and armor geometry is decoded in memory from the verified local archive.

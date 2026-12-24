@@ -1,0 +1,52 @@
+package com.hp.compat.mod_abyssalcraft_modern_compat;
+
+import java.time.LocalDate;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.*;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+
+abstract class ArmedUndead extends Monster {
+    protected ArmedUndead(EntityType<? extends Monster> type, Level level) { super(type, level); }
+
+    @Override public boolean canBreatheUnderwater() { return true; }
+    @Override public MobType getMobType() { return MobType.UNDEAD; }
+    @Override public boolean wantsToPickUp(ItemStack stack) {
+        return super.wantsToPickUp(stack) && !AbyssalMobs.blacklist.get().contains(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+    }
+
+    private void equip(EquipmentSlot slot, Item item) {
+        if (item != null && (slot == EquipmentSlot.MAINHAND || getItemBySlot(slot).isEmpty()))
+            setItemSlot(slot, EnchantmentHelper.enchantItem(random, new ItemStack(item), 5 + random.nextInt(18) / 10, false));
+    }
+
+    protected void outfit(DifficultyInstance difficulty, AttributeModifier holiday) {
+        boolean hardcore = AbyssalMobs.hardcore.get();
+        setCanPickUpLoot(hardcore || random.nextFloat() < 0.55F * difficulty.getSpecialMultiplier());
+        if (hardcore) {
+            int tier = random.nextInt(4);
+            for (int i = 0; i < 3; i++) if (random.nextFloat() < 0.095F) tier++;
+            tier = Math.max(2, Math.min(4, tier));
+            for (var slot : EquipmentSlot.values()) if (slot.getType() == EquipmentSlot.Type.ARMOR)
+                equip(slot, Mob.getEquipmentForSlot(slot, tier));
+            equip(EquipmentSlot.MAINHAND, tier == 2 ? Items.STONE_SWORD : tier == 3 ? Items.IRON_SWORD : Items.DIAMOND_SWORD);
+        } else {
+            populateDefaultEquipmentSlots(random, difficulty);
+            populateDefaultEquipmentEnchantments(random, difficulty);
+        }
+        var today = LocalDate.now();
+        if (today.getMonthValue() == 10 && today.getDayOfMonth() == 31) {
+            if (getItemBySlot(EquipmentSlot.HEAD).isEmpty() && random.nextFloat() < 0.25F) {
+                setItemSlot(EquipmentSlot.HEAD, new ItemStack(random.nextFloat() < 0.1F ? Blocks.JACK_O_LANTERN : Blocks.CARVED_PUMPKIN));
+                setDropChance(EquipmentSlot.HEAD, 0);
+            }
+            var attack = getAttribute(Attributes.ATTACK_DAMAGE);
+            if (!attack.hasModifier(holiday)) attack.addPermanentModifier(holiday);
+        }
+    }
+}

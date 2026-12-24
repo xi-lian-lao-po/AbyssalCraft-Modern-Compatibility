@@ -21,22 +21,24 @@ final class RemnantRenderer extends MobRenderer<Remnant, RemnantRenderer.Model<R
 
     @Override public ResourceLocation getTextureLocation(Remnant entity) { return SKINS.get(entity.profession()); }
 
-    static ModelPart bake(String name) {
+    static ModelPart bake(String name) { return bake(name, CubeDeformation.NONE); }
+
+    static ModelPart bake(String name, CubeDeformation size) {
         var data = MobShape.get(name);
         var mesh = new MeshDefinition();
-        add(data, mesh.getRoot(), null);
+        add(data, mesh.getRoot(), null, size);
         return LayerDefinition.create(mesh, data.width(), data.height()).bakeRoot();
     }
 
-    private static void add(MobShape data, PartDefinition parent, String name) {
+    private static void add(MobShape data, PartDefinition parent, String name, CubeDeformation size) {
         data.parts().forEach((id, shape) -> {
             if (!Objects.equals(name, shape.parent())) return;
             var b = shape.box();
             var p = shape.pivot();
             var r = shape.angles();
-            var cube = CubeListBuilder.create().texOffs(shape.u(), shape.v()).addBox(b[0], b[1], b[2], b[3], b[4], b[5]);
+            var cube = CubeListBuilder.create().texOffs(shape.u(), shape.v()).addBox(b[0], b[1], b[2], b[3], b[4], b[5], size);
             var child = parent.addOrReplaceChild(id, cube, PartPose.offsetAndRotation(p[0], p[1], p[2], r[0], r[1], r[2]));
-            add(data, child, id);
+            add(data, child, id, size);
         });
     }
 

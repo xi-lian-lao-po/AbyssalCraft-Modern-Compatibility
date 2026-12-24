@@ -38,6 +38,11 @@ final class AbyssalMobs {
     static final RegistryObject<EntityType<GatekeeperMinion>> MINION = TYPES.register("jzaharminion", () ->
             EntityType.Builder.of(GatekeeperMinion::new, MobCategory.MONSTER).sized(0.8F, 2.7F)
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "jzaharminion"));
+    static final RegistryObject<EntityType<OmotholGhoul>> GHOUL = TYPES.register("omotholghoul", () ->
+            EntityType.Builder.of(OmotholGhoul::new, MobCategory.MONSTER).sized(1.3F, 3.7F).fireImmune()
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "omotholghoul"));
+    static final RegistryObject<SoundEvent> GHOUL_IDLE = sound("ghoul.normal.idle"),
+            GHOUL_HIT = sound("ghoul.hit"), GHOUL_DEATH = sound("ghoul.death");
     static final RegistryObject<EntityType<Remnant>> REMNANT = TYPES.register("remnant", () ->
             EntityType.Builder.of(Remnant::new, MobCategory.MONSTER).sized(0.6F, 1.95F)
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "remnant"));
@@ -63,6 +68,7 @@ final class AbyssalMobs {
         hardcore = cfg.define("hardcoreMode", false);
         GatekeeperMinion.configure(cfg);
         ShadowMob.configure(cfg);
+        OmotholGhoul.configure(cfg);
         infect = cfg.define("shouldInfect", false);
         dictionary = cfg.define("abyssalZombieBiomeDictSpawn", true);
         amplifier = cfg.defineInRange("damageAmpl", 1.0, 1.0, 10.0);
@@ -88,6 +94,11 @@ final class AbyssalMobs {
         bus.addListener((SpawnPlacementRegisterEvent event) -> SHADOWS.values().forEach(type ->
                 event.register(type.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                         Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE)));
+        EGGS.register("omotholghoul_spawn_egg", () -> new ForgeSpawnEggItem(GHOUL, 0x133133, 0x342122, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(GHOUL.get(), OmotholGhoul.attributes().build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(GHOUL.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules,
+                SpawnPlacementRegisterEvent.Operation.REPLACE));
         CoastalSpawns.register(bus);
         TYPES.register(bus);
         SOUNDS.register(bus);

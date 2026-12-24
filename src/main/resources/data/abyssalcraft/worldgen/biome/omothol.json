@@ -19,6 +19,12 @@
         "maxCount": 4
       },
       {
+        "type": "abyssalcraft:omotholghoul",
+        "weight": 50,
+        "minCount": 1,
+        "maxCount": 2
+      },
+      {
         "type": "abyssalcraft:jzaharminion",
         "weight": 3,
         "minCount": 1,
