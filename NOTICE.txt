@@ -78,3 +78,6 @@ Adapted AbyssalCraft 1.11.3 EntityJzahar, EntityBlackHole, EntityImplosion, Enti
 
 2026-12-24  HP
 Adapted AbyssalCraft 1.11.3 MapGenDreadlandsMine, StructureDreadlandsMineStart and StructureDreadlandsMinePieces. Original piece geometry and the chest loot table are read from the verified installation.
+
+2026-12-24  HP
+Adapted AbyssalCraft 1.11.3 MapGenAbyStronghold and StructureAbyStrongholdPieces. Placement data is parsed from the verified local JAR. Added local conversions for the two stronghold loot tables.

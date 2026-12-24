@@ -22,6 +22,8 @@ record ModuleOption(String option) implements ICondition {
     static void configure(ForgeConfigSpec.Builder builder) {
         for (String name : List.of("foodstuff", "upgradeKits", "crystalRework", "smeltingRecipes", "armorPotionEffects", "nightVisionEverywhere", "plagueEnchantments"))
             FLAGS.put(name, builder.define(name, true));
+        for (String key : List.of("abyssal_stone_brick_slab", "abyssal_stone_brick_stairs", "abyssal_cobblestone_stairs"))
+            FLAGS.put(key, builder.define(key, true));
         Afflictions.configure(builder);
         FLAGS.put("ethaxium_brick_stairs", builder.define("ethaxium_brick_stairs", true));
         FLAGS.put("noPotionClouds", builder.define("noPotionClouds", false));

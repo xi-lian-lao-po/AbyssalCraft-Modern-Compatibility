@@ -28,6 +28,10 @@ final class OmotholTemple extends Structure {
     static final RegistryObject<StructurePieceType> MINE_PART = PIECES.register("dreadlands_mine_network",
             () -> (StructurePieceType.ContextlessType) DreadMine.Network::new);
 
+    static final RegistryObject<StructureType<AbyssStronghold>> STRONGHOLD = TYPES.register("abyssal_stronghold", () -> () -> AbyssStronghold.CODEC);
+    static final RegistryObject<StructurePieceType> STRONGHOLD_PART = PIECES.register("abyssal_stronghold_network",
+            () -> (StructurePieceType.ContextlessType) AbyssStronghold.Network::new);
+
     static void register(IEventBus bus) {
         TYPES.register(bus);
         PIECES.register(bus);

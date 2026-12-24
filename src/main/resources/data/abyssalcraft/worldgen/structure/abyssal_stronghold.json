@@ -1,0 +1,8 @@
+{
+  "type": "abyssalcraft:abyssal_stronghold",
+  "biomes": [
+    "abyssalcraft:abyssal_wastelands"
+  ],
+  "spawn_overrides": {},
+  "step": "strongholds"
+}

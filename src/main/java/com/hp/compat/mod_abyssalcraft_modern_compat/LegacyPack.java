@@ -74,6 +74,8 @@ final class LegacyPack {
         for (String name : MOB_LOOT.values()) paths.add("loot_tables/entities/" + name + ".json");
         paths.add("loot_tables/entities/abyssal_zombie.json");
         paths.add("loot_tables/chests/mineshaft.json");
+        paths.add("loot_tables/chests/stronghold_corridor.json");
+        paths.add("loot_tables/chests/stronghold_crossing.json");
         for (String name : CityLoot.TABLES) paths.add(CityLoot.path(name));
         for (String name : RemnantData.NAMES) paths.add("loot_tables/entities/" + name + ".json");
         for (String name : List.of("creature", "monster", "beast")) paths.add("loot_tables/entities/shadow_" + name + ".json");
@@ -118,7 +120,10 @@ final class LegacyPack {
                 LegacyLoot.entity(parse(input.get("loot_tables/entities/" + source + ".json")))));
         String zombieLoot = "loot_tables/entities/abyssal_zombie.json";
         output.put("loot_tables/entities/abyssalzombie.json", LegacyLoot.entity(parse(input.get(zombieLoot))));
-        output.put("loot_tables/chests/mineshaft.json", CityLoot.convert(parse(input.get("loot_tables/chests/mineshaft.json"))));
+        for (String chest : List.of("mineshaft", "stronghold_corridor", "stronghold_crossing")) {
+            String path = "loot_tables/chests/" + chest + ".json";
+            output.put(path, CityLoot.convert(parse(input.get(path))));
+        }
         for (String name : CityLoot.TABLES) {
             String path = CityLoot.path(name);
             output.put(path, CityLoot.convert(parse(input.get(path))));
