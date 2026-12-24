@@ -618,6 +618,12 @@ final class LegacyPack {
             translations.addProperty("house.abyssalcraft.inverted", chinese ? "反转小屋，还是没有门窗。" : "Inverted house, still missing its door and windows.");
             translations.addProperty("house.abyssalcraft.small", chinese ? "一间没有门窗的小屋。" : "A little house without a door or windows.");
             translations.addProperty("house.abyssalcraft.blocked", chinese ? "建筑范围内有受保护或未加载的位置。" : "The building area contains protected or unloaded positions.");
+            boolean zhSpells = path.startsWith("lang/zh_");
+            translations.addProperty("necronomicon.inscribe", zhSpells ? "铭刻法术" : "Inscribe spells");
+            translations.addProperty("necronomicon.spellindex", zhSpells ? "法术一览" : "Spell list");
+            translations.addProperty("necronomicon.spellcost", zhSpells ? "每次消耗 %s PE" : "%s PE per cast");
+            translations.addProperty("necronomicon.charged", zhSpells ? "蓄力施法" : "Charged cast");
+            translations.addProperty("necronomicon.instant", zhSpells ? "瞬发" : "Instant cast");
             translations.addProperty("biome.abyssalcraft.purged", path.equals("lang/zh_cn.lang") ? "肃清之地" : "Purged");
             String[] regions = {"darklands", "darklands_forest", "darklands_plains", "darklands_hills", "darklands_mountains",
                     "abyssal_wastelands", "dreadlands", "purified_dreadlands", "dreadlands_forest", "dreadlands_mountains", "omothol", "dark_realm"};
@@ -658,7 +664,7 @@ final class LegacyPack {
                     "tooltip.gatekeeperessence.2", "tooltip.corbow.1", "tooltip.corbow.2"))
                 translations.addProperty(key, Objects.requireNonNull(keys.get(key), key).replace("%d", "%s").replace("%1$d", "%1$s"));
             keys.forEach((k, v) -> {
-                if (k.startsWith("ac.structure.") || k.startsWith("ac.amplifier.") || k.startsWith("message.ritual.") || k.startsWith("ac.ritual.") || k.startsWith("message.dreadaltar") || k.startsWith("message.asorah.") || k.startsWith("message.chagaroth.") || k.startsWith("message.sacthoth.") || k.startsWith("key.configurator_") || k.startsWith("tooltip.configurator.") ||
+                if (k.startsWith("ac.spell.") || k.startsWith("ac.structure.") || k.startsWith("ac.amplifier.") || k.startsWith("message.ritual.") || k.startsWith("ac.ritual.") || k.startsWith("message.dreadaltar") || k.startsWith("message.asorah.") || k.startsWith("message.chagaroth.") || k.startsWith("message.sacthoth.") || k.startsWith("key.configurator_") || k.startsWith("tooltip.configurator.") ||
                         k.startsWith("message.configurator.") || k.startsWith("message.spiritaltar."))
                     translations.addProperty(k, v);
             });

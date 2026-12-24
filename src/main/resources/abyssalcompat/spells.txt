@@ -1,0 +1,13 @@
+entropy entropy_spell 0 0 3 0 1515368 minecraft:coal,abyssalcraft:darkstone_cobble
+lifedrain life_drain_spell 0 100 0 1 10486788 minecraft:apple
+mining mining_spell 0 500 0 1 12868357 minecraft:wooden_pickaxe,minecraft:stone_pickaxe,minecraft:iron_pickaxe,minecraft:golden_pickaxe,minecraft:diamond_pickaxe
+graspofcthulhu grasp_of_cthulhu_spell 0 20 1 0 2859693 minecraft:cod
+invisibility invisibility_spell 0 500 0 1 11448759 minecraft:glass_bottle
+detachment detachment_spell 0 100 2 1 4603818 minecraft:iron_ingot
+stealvigor steal_vigor_spell 0 500 0 1 14368061 minecraft:beef
+sirenssong sirens_song_spell 0 1000 1 1 1871579 minecraft:wheat
+undeathtodust undeath_to_dust_spell 0 1000 2 1 1710876 minecraft:bone
+oozeremoval ooze_removal_spell 0 100 0 1 0 abyssalcraft:cloth
+teleporthostiles teleport_hostile_spell 0 10000 3 1 3220092 minecraft:sugar
+floating floating_spell 3 15 0 0 16777215 minecraft:feather,minecraft:feather
+teleportHome teleport_home_spell 0 1000 2 1 353791 #minecraft:beds

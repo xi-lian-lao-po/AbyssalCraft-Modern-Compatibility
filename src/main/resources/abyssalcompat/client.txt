@@ -801,6 +801,7 @@ textures/gui/container/energydepositioner.png
 textures/gui/container/engraver.png
 textures/gui/container/materializer.png
 textures/gui/container/rendingpedestal.png
+textures/gui/container/spellcraft_test.png
 textures/gui/container/statetransformer.png
 textures/gui/container/transmutator.png
 textures/gui/necronomicon.png
@@ -865,6 +866,7 @@ textures/gui/necronomicon/shub-offspring.png
 textures/gui/necronomicon/skeleton-goliath.png
 textures/gui/necronomicon/spawn-of-chagaroth.png
 textures/gui/necronomicon/spectral-dragon.png
+textures/gui/necronomicon/spell.png
 textures/gui/necronomicon/transport/transport_1.png
 textures/gui/necronomicon/transport/transport_2.png
 textures/gui/necronomicon/transport/transport_3.png

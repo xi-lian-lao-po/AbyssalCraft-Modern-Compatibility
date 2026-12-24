@@ -28,6 +28,7 @@ record ModuleOption(String option) implements ICondition {
                 "darkstone_brick_slab", "darkstone_cobblestone_slab", "darkstone_brick_stairs",
                 "darkstone_cobblestone_stairs", "darkstone_cobblestone_wall", "dreadstone_brick_stairs"))
             FLAGS.put(key, builder.define(key, true));
+        for (var spell : Scroll.Spell.ALL) FLAGS.put(spell.option(), builder.define(spell.option(), true));
         Afflictions.configure(builder);
         FLAGS.put("ethaxium_brick_stairs", builder.define("ethaxium_brick_stairs", true));
         FLAGS.put("noPotionClouds", builder.define("noPotionClouds", false));

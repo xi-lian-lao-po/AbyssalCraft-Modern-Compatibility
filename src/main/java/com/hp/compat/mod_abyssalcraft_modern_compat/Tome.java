@@ -92,6 +92,10 @@ final class Tome extends Item implements PotentialItem.Transporter {
             for (var site : PowerSite.Shape.values()) for (int side = 0; side < 2; side++)
                 pages.add(new Page("necronomicon.potentialenergy", "necronomicon.information.structures",
                         "ac.structure." + site.key() + ".description", 0, "site:" + site.key(), "-", "-"));
+            pages.add(new Page("necronomicon.spells", "necronomicon.inscribe", "necronomicon.inscribe", 0, "-", "-", "-"));
+            for (var spell : Scroll.Spell.ALL) for (int side = 0; side < 2; side++)
+                pages.add(new Page("necronomicon.spells", "necronomicon.spellindex", spell.key(), spell.tier(),
+                        "spell:" + spell.id(), "-", spell.option()));
             return List.copyOf(pages);
         }
     }
@@ -117,6 +121,12 @@ final class Tome extends Item implements PotentialItem.Transporter {
             return player.isAlive() && (player.level().isClientSide || player.getItemInHand(hand) == original);
         }
         @Override public ItemStack quickMoveStack(Player player, int slot) { return ItemStack.EMPTY; }
+        @Override public boolean clickMenuButton(Player player, int id) {
+            if (id != 0 || !stillValid(player) || !(player instanceof ServerPlayer server) || !(original.getItem() instanceof Tome)) return false;
+            NetworkHooks.openScreen(server, new SimpleMenuProvider((next, inv, user) -> new SpellMenu(next, inv, hand),
+                    Component.translatable("necronomicon.inscribe")), data -> data.writeEnum(hand));
+            return true;
+        }
         @Override public void clicked(int slot, int button, ClickType type, Player player) {}
     }
 }

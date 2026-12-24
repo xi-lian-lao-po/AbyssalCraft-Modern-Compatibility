@@ -90,3 +90,6 @@ Adapted AbyssalCraft ritual formation, pedestal inventory, recipe definitions, r
 
 2026-12-24  HP
 Ported the three places of power, structure links, safe energy generation and in-memory shrine diagrams. Original 3D preview data is read from the verified source archive without loading its classes.
+
+2026-12-24  HP
+Adapted scrolls, spell registrations, spellbook inventory, casting, mining, spell effects and Necronomicon diagrams, with server-side targeting and held-book validation.

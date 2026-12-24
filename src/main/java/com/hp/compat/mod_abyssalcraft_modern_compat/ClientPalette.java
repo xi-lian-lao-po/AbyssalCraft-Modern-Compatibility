@@ -68,6 +68,7 @@ final class ClientPalette {
             net.minecraft.client.gui.screens.MenuScreens.register(Storage.ENGRAVING.get(), EngraverScreen::new);
             net.minecraft.client.gui.screens.MenuScreens.register(Storage.BAG.get(), CrystalBagScreen::new);
             net.minecraft.client.gui.screens.MenuScreens.register(Storage.TOME.get(), TomeScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(Storage.INSCRIBE.get(), SpellScreen::new);
             net.minecraft.client.gui.screens.MenuScreens.register(Storage.TRANSFORMING.get(), TransformerScreen::new);
             net.minecraft.client.gui.screens.MenuScreens.register(Storage.ENERGY_MENU.get(), EnergyScreen::new);
             net.minecraft.client.gui.screens.MenuScreens.register(Storage.DEPOSITION.get(), DepositionScreen::new);
@@ -128,6 +129,10 @@ final class ClientPalette {
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerEntityRenderer(AbyssalMobs.SPIRIT.get(), net.minecraft.client.renderer.entity.ItemEntityRenderer::new));
         MinecraftForge.EVENT_BUS.addListener(ClientPalette::helmet);
+        bus.addListener((RegisterColorHandlersEvent.Item event) -> {
+            for (String id : Scroll.TYPES.subList(0, 4))
+                event.register((stack, layer) -> layer == 1 ? Scroll.color(stack) : 0xffffff, Materials.items.get(id).get());
+        });
         bus.addListener((RegisterColorHandlersEvent.Item event) -> Catalog.CRYSTALS.forEach((id, crystal) ->
                 event.register((stack, layer) -> colors[crystal.index()], Materials.items.get(id).get())));
         bus.addListener((RegisterColorHandlersEvent.Block event) -> Catalog.CRYSTALS.forEach((id, crystal) -> {

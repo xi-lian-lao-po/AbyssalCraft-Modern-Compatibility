@@ -103,6 +103,7 @@ final class Storage {
             () -> new MenuType<>((id, inventory) -> new DepositionMenu(id, inventory, new SimpleContainer(2), new SimpleContainerData(2)),
                     net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
 
+    static final RegistryObject<MenuType<SpellMenu>> INSCRIBE = MENUS.register("spellbook", () -> IForgeMenuType.create(SpellMenu::new));
     static final RegistryObject<MenuType<Tome.Reader>> TOME = MENUS.register("necronomicon",
             () -> IForgeMenuType.create(Tome.Reader::new));
 

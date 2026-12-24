@@ -36,6 +36,7 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
         cover = texture(Tome.BOOKS.get(reader.tier));
         for (int i = reader.visible.nextSetBit(0); i >= 0; i = reader.visible.nextSetBit(i + 1)) {
             var page = Tome.Pages.ALL.get(i);
+            if (page.display().startsWith("spell:") && !reader.unlocked.get(i)) continue;
             index.computeIfAbsent(page.group(), k -> new LinkedHashMap<>())
                     .computeIfAbsent(page.chapter(), k -> new ArrayList<>()).add(i);
         }
@@ -134,6 +135,7 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
             int x = leftPos + 17 + 118 * (i / 7), y = topPos + 31 + (i % 7) * 18;
             link(g, Component.translatable(open ? key : "necronomicon.locked"), x, y, 105, open ? () -> {
                 if (group == null) group = key;
+                else if (key.equals("necronomicon.inscribe")) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, 0);
                 else chapter = key;
                 spread = scroll = 0;
             } : null, mx, my);
@@ -141,6 +143,23 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
         }
     }
     private List<Integer> pages() { return index.get(group).get(chapter); }
+    private static final int[] GLYPH_X = {58, 83, 72, 45, 33}, GLYPH_Y = {41, 62, 91, 91, 62};
+    private void spell(GuiGraphics g, String key, int mx, int my) {
+        var spell = Scroll.Spell.ALL.stream().filter(s -> s.key().equals(key)).findFirst().orElseThrow();
+        g.blit(texture("necronomicon/spell"), leftPos, topPos, 0, 0, 256, 256);
+        var materials = spell.materials();
+        for (int i = 0; i < materials.size(); i++) item(g, offering(materials.get(i)), leftPos + GLYPH_X[i], topPos + GLYPH_Y[i], mx, my);
+        int n = spell.quality() + (int)((minecraft.level.getGameTime() / 20) % (Scroll.TYPES.size() - spell.quality()));
+        item(g, offering(Scroll.TYPES.get(n)), leftPos + 58, topPos + 66, mx, my);
+        link(g, spell.expense(), leftPos + 17, topPos + 125, 105, null, mx, my);
+        link(g, spell.type(), leftPos + 17, topPos + 139, 105, null, mx, my);
+        var lines = font.split(Component.translatable(key + ".desc"), 105);
+        int limit = 128 / font.lineHeight;
+        overflow = Math.max(0, lines.size() - limit);
+        for (int i = 0; i < limit && i + scroll < lines.size(); i++)
+            g.drawString(font, lines.get(i + scroll), leftPos + 135, topPos + 30 + i * font.lineHeight, INK, false);
+        g.drawString(font, (spread / 2 + 1) + " / " + pages().size() / 2, leftPos + 104, topPos + 164, RED, false);
+    }
     private final Map<String, SiteDiagram> sites = new HashMap<>();
     private record SiteDiagram(int w, int h, int d, List<SiteCell> cells) {}
     private record SiteCell(int x, int y, int z, net.minecraft.world.level.block.state.BlockState state) {}
@@ -264,6 +283,10 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
         var page = Tome.Pages.ALL.get(id);
         int x = leftPos + 17 + 118 * side;
         boolean open = menu.unlocked.get(id);
+        if (open && page.display().startsWith("spell:")) {
+            if (side == 0) spell(g, page.text(), mx, my);
+            return;
+        }
         if (open && page.display().startsWith("site:")) {
             if (side == 0) site(g, page.display().substring(5), mx, my);
             return;
@@ -308,7 +331,7 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
             if (spread + 2 < pages().size()) link(g, Component.literal("▶"), leftPos + 222, topPos + 164, 16, () -> turn(2), mx, my);
         }
         var current = chapter == null ? null : Tome.Pages.ALL.get(pages().get(spread));
-        String heading = current != null && current.display().startsWith("rite:") ? current.text()
+        String heading = current != null && (current.display().startsWith("rite:") || current.display().startsWith("spell:")) ? current.text()
                 : group == null ? "necronomicon.index" : group;
         link(g, Component.translatable(heading), leftPos + 17, topPos + 14, 105,
                 group == null ? null : this::back, mx, my);

@@ -93,6 +93,8 @@ final class Materials {
                             out.accept(entry.get());
                             if (entry.get() instanceof EnergyBlock.Portable portable) out.accept(portable.full());
                             if (entry.get() instanceof Tome tome) out.accept(tome.full());
+                            if (entry.get() instanceof Scroll scroll && scroll.quality >= 3)
+                                for (var spell : Scroll.Spell.ALL) if (spell.enabled()) out.accept(spell.write(new ItemStack(scroll)));
                             if (entry.get() instanceof GatekeeperStaff staff) out.accept(staff.rendingStack());
                             if (entry.get() instanceof DimensionalCage cage) out.accept(cage.full());
                             if (entry.get() instanceof StoneTablet tablet) {
@@ -195,6 +197,7 @@ final class Materials {
         if (Catalog.POWER.containsKey(id)) return new EnergyBlock.Portable((EnergyBlock)blocks.get(id).get());
         if (GatewayRoute.KEYS.contains(id)) return new GatewayKey(GatewayRoute.KEYS.indexOf(id));
         if (id.equals("powerstonetracker")) return new PowerstoneTracker();
+        if (Scroll.TYPES.contains(id)) return new Scroll(id);
         if (Tome.BOOKS.contains(id)) return new Tome(Tome.BOOKS.indexOf(id));
         if (id.equals("stonetablet")) return new StoneTablet();
         if (id.startsWith("drainstaff")) return new RendingStaff(switch (id) {
