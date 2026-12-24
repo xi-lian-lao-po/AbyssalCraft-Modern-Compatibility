@@ -81,3 +81,6 @@ Adapted AbyssalCraft 1.11.3 MapGenDreadlandsMine, StructureDreadlandsMineStart a
 
 2026-12-24  HP
 Adapted AbyssalCraft 1.11.3 MapGenAbyStronghold and StructureAbyStrongholdPieces. Placement data is parsed from the verified local JAR. Added local conversions for the two stronghold loot tables.
+
+2026-12-24  HP
+Adapted AbyssalCraft 1.11.3 DarklandsStructureGenerator, AChouse1/2, ACscion1/2 and six overworld shrine and ritual ground generators. Original placement data is read locally.

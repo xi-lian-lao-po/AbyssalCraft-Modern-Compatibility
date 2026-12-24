@@ -28,6 +28,7 @@ final class HouseTrigger extends Block {
         MonolithGoal.initialize(input.monolith());
         MineTemplates.initialize(input.mines());
         StrongholdTemplates.initialize(input.strongholds());
+        DarklandsLayouts.initialize(input.ruins());
     }
 
     HouseTrigger() { super(Properties.of().strength(1F, Float.MAX_VALUE).sound(SoundType.WOOD).noOcclusion()); }

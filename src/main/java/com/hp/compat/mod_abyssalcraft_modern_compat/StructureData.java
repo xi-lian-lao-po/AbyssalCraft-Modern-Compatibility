@@ -28,7 +28,7 @@ final class StructureData {
         cells.put(new Cell(x, y, z), state);
     }
 
-    private static ListTag xyz(int x, int y, int z) {
+    static ListTag xyz(int x, int y, int z) {
         var xyz = new ListTag();
         xyz.add(IntTag.valueOf(x));
         xyz.add(IntTag.valueOf(y));

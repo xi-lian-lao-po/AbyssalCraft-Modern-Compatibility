@@ -49,6 +49,7 @@ final class SurfaceOres extends Feature<NoneFeatureConfiguration> {
         FEATURES.register("dreadlands_tree", () -> new BranchingTree(true));
         FEATURES.register("darklands_stone", () -> new DarklandsFeatures(false));
         FEATURES.register("darklands_trees", () -> new DarklandsFeatures(true));
+        FEATURES.register("darklands_ruins", DarklandsRuins::new);
         FEATURES.register("realm_ores", () -> new RealmFeatures(false));
         FEATURES.register("realm_surface", () -> new RealmFeatures(true));
         FEATURES.register("shoggoth_lair", ShoggothLair::new);
@@ -56,6 +57,7 @@ final class SurfaceOres extends Feature<NoneFeatureConfiguration> {
         FEATURES.register(bus);
         ModuleOption.configure(CONFIG);
         DarklandsPlacement.configure(CONFIG);
+        DarklandsRuins.configure(CONFIG);
         RealmFeatures.configure(CONFIG);
         AbyssalMobs.configure(CONFIG);
         GatekeeperForce.configure(CONFIG);

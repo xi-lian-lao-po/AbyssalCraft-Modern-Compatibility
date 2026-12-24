@@ -12,20 +12,20 @@ final class HouseReader {
     private static final String SOURCE = "com/shinoow/abyssalcraft/";
     record Houses(Template full, Template plain, Template cottage, Template inverted) {}
 
-    private static ClassNode fields(byte[] bytes, String expected) {
+    static ClassNode fields(byte[] bytes, String expected) {
         var data = new ClassNode();
         new ClassReader(bytes).accept(data, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         if (!data.name.equals(SOURCE + expected)) throw new IllegalArgumentException(data.name);
         return data;
     }
 
-    private static AbstractInsnNode[] method(ClassNode owner, String name) {
+    static AbstractInsnNode[] method(ClassNode owner, String name) {
         var list = owner.methods.stream().filter(m -> m.name.equals(name)).findFirst().orElseThrow().instructions;
         return Arrays.stream(list.toArray()).filter(node -> node.getOpcode() >= 0 || node instanceof LabelNode)
                 .toArray(AbstractInsnNode[]::new);
     }
 
-    private static int literal(AbstractInsnNode node) {
+    static int literal(AbstractInsnNode node) {
         if (node.getOpcode() >= ICONST_M1 && node.getOpcode() <= ICONST_5) return node.getOpcode() - ICONST_0;
         if (node instanceof IntInsnNode i && (i.getOpcode() == BIPUSH || i.getOpcode() == SIPUSH)) return i.operand;
         throw new IllegalArgumentException("Unexpected integer in house placement");

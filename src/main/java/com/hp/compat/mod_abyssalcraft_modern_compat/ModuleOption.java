@@ -24,6 +24,9 @@ record ModuleOption(String option) implements ICondition {
             FLAGS.put(name, builder.define(name, true));
         for (String key : List.of("abyssal_stone_brick_slab", "abyssal_stone_brick_stairs", "abyssal_cobblestone_stairs"))
             FLAGS.put(key, builder.define(key, true));
+        for (String key : List.of("darkstone_brick_slab", "darkstone_cobblestone_slab", "darkstone_brick_stairs",
+                "darkstone_cobblestone_stairs", "darkstone_cobblestone_wall", "dreadstone_brick_stairs"))
+            FLAGS.put(key, builder.define(key, true));
         Afflictions.configure(builder);
         FLAGS.put("ethaxium_brick_stairs", builder.define("ethaxium_brick_stairs", true));
         FLAGS.put("noPotionClouds", builder.define("noPotionClouds", false));
