@@ -36,16 +36,17 @@ final class CoralSwamp extends Feature<NoneFeatureConfiguration> {
         }
         if (SurfaceOres.LAKES.get()) {
             var corner = new BlockPos(origin.getX() + random.nextInt(16), random.nextInt(60), origin.getZ() + random.nextInt(16));
-            if (random.nextInt(10) == 0) placed |= lake(level, random, corner);
+            if (random.nextInt(10) == 0) placed |= lake(level, random, corner, "antiwater");
         }
         return placed;
     }
 
-    private static boolean lake(WorldGenLevel level, RandomSource random, BlockPos corner) {
+    static boolean lake(WorldGenLevel level, RandomSource random, BlockPos corner, String fill) {
         while (corner.getY() > 5 && level.isEmptyBlock(corner)) corner = corner.below();
         if (corner.getY() <= 4) return false;
         corner = corner.below(4);
-        var liquid = Vegetation.block("antiwater");
+        var liquid = Vegetation.block(fill);
+        boolean wasteland = !fill.equals("antiwater");
         boolean[] cavity = new boolean[2048];
         int lobes = 4 + random.nextInt(4);
         for (int n = 0; n < lobes; n++) {
@@ -67,7 +68,7 @@ final class CoralSwamp extends Feature<NoneFeatureConfiguration> {
                     || z < 15 && cavity[i + 8] || z > 0 && cavity[i - 8]
                     || y < 7 && cavity[i + 1] || y > 0 && cavity[i - 1])) continue;
             var state = level.getBlockState(corner.offset(x, y, z));
-            if (y >= 4 ? !state.getFluidState().isEmpty() : !state.isSolid() && !state.is(liquid)) return false;
+            if (y >= 4 ? !state.getFluidState().isEmpty() : !state.isSolid() && (wasteland || !state.is(liquid))) return false;
         }
         for (int i = 0; i < cavity.length; i++) if (cavity[i]) {
             var pos = corner.offset(i >> 7, i & 7, i >> 3 & 15);
@@ -75,7 +76,10 @@ final class CoralSwamp extends Feature<NoneFeatureConfiguration> {
         }
         for (int i = 0; i < cavity.length; i++) if (cavity[i] && (i & 7) >= 4) {
             var pos = corner.offset(i >> 7, i & 7, i >> 3 & 15);
-            if (level.getBlockState(pos.below()).is(Blocks.DIRT) && level.canSeeSky(pos))
+            if (wasteland) {
+                if (corner.getY() <= 32 && level.getBlockState(pos.below()).is(Vegetation.block("abystone")) && level.canSeeSky(pos))
+                    level.setBlock(pos.below(), Vegetation.block("abylcorore").defaultBlockState(), 2);
+            } else if (level.getBlockState(pos.below()).is(Blocks.DIRT) && level.canSeeSky(pos))
                 level.setBlock(pos.below(), (level.getBiome(pos.below()).is(net.minecraft.world.level.biome.Biomes.MUSHROOM_FIELDS)
                         ? Blocks.MYCELIUM : Blocks.GRASS_BLOCK).defaultBlockState(), 2);
         }

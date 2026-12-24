@@ -108,3 +108,6 @@ Restored tiered machine recipe browsers and scroll subtype illustrations in the 
 
 2026-12-24  HP
 Adapted the optional JEI categories, transfer rules and deity-specific disruption selection for modern Forge.
+
+2026-12-24  HP
+Adapted wasteland lake generation, chained pillars and small ruins from the original world generation behavior, and restored ritual offering particles.

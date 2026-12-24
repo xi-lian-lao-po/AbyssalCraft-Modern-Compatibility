@@ -29,6 +29,7 @@ final class HouseTrigger extends Block {
         MineTemplates.initialize(input.mines());
         StrongholdTemplates.initialize(input.strongholds());
         DarklandsLayouts.initialize(input.ruins());
+        WastelandRuins.initialize(input.ruins());
         SitePreview.initialize(input.sites());
     }
 

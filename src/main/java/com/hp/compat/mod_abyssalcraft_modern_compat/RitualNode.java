@@ -200,7 +200,7 @@ final class RitualNode extends BlockEntity {
             case "ITEM", "ITEM_SMOKE_COMBO", "SMOKE" -> {
                 String type = target.rite.particle();
                 if (type.equals("ITEM") || !type.equals("SMOKE") && level.random.nextBoolean())
-                    level.addParticle(particle, x, y - .1, z, vx * .2, .15, vz * .2);
+                    OfferingParticle.emit(offering, x, y - .1, z, vx * .2, vz * .2);
                 else level.addParticle(ParticleTypes.LARGE_SMOKE, x, y, z, vx * .5, 0, vz * .5);
             }
             case "SMOKE_PILLARS" -> level.addParticle(ParticleTypes.LARGE_SMOKE, x, y - .05, z, 0, .15, 0);
@@ -215,7 +215,7 @@ final class RitualNode extends BlockEntity {
                     level.addParticle(Storage.STREAM.get(), x + dx * i / 15, y, z + dz * i / 15, dx * .1, .15, dz * .1);
             }
         }
-        level.addParticle(ParticleTypes.SOUL_FIRE_FLAME, x, y, z, 0, 0, 0);
+        level.addParticle(Storage.BLUE_FLAME.get(), x, y, z, 0, 0, 0);
         level.addParticle(ParticleTypes.SMOKE, x, y, z, 0, 0, 0);
     }
 }

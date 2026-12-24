@@ -41,6 +41,11 @@ final class ShoggothLair extends Feature<NoneFeatureConfiguration> {
         var level = world.getLevel();
         String key = level.dimension().location().toString();
         int realm = GatewayRoute.WORLDS.indexOf(key);
+        boolean terrain = realm == 1 && RealmFeatures.wasteland(ctx);
+        return lair(ctx, world, level, key, realm) || terrain;
+    }
+
+    private boolean lair(FeaturePlaceContext<NoneFeatureConfiguration> ctx, WorldGenLevel world, ServerLevel level, String key, int realm) {
         if (realm != 3 && !enabled.get()) return false;
         if (realm <= 0 && (!world.dimensionType().natural() || blocked(key))) return false;
         var random = ctx.random();

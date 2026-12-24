@@ -17,10 +17,27 @@ final class RealmFeatures extends Feature<NoneFeatureConfiguration> {
     private final boolean surface;
 
     static void configure(ForgeConfigSpec.Builder spec) {
-        for (String option : new String[]{"LiquifiedCoraliumOre", "AbyssalCoraliumOre", "AbyssalNitreOre",
+        for (String option : new String[]{"CoraliumLake", "AbyssalWastelandPillars", "AbyssalWastelandRuins", "LiquifiedCoraliumOre", "AbyssalCoraliumOre", "AbyssalNitreOre",
                 "AbyssalIronOre", "AbyssalCopperOre", "AbyssalGoldOre", "AbyssalDiamondOre", "PearlescentCoraliumOre",
                 "AbyssalTinOre", "DreadedAbyssalniteOre", "DreadlandsAbyssalniteOre", "DreadlandsStalagmite"})
             enabled.put(option, spec.define("generate" + option, true));
+    }
+
+    // 原版两种湖从中心减去八格开始向下找地面，悬链与遗迹则直接使用中心。
+    static boolean wasteland(FeaturePlaceContext<?> ctx) {
+        var level = ctx.level();
+        var origin = ctx.origin();
+        var rng = ctx.random();
+        boolean placed = false;
+        if (enabled.get("CoraliumLake").get() && rng.nextInt(6) == 0)
+            placed = CoralSwamp.lake(level, rng, origin.offset(rng.nextInt(16), rng.nextInt(128), rng.nextInt(16)), "cwater");
+        if (rng.nextFloat() < .15F)
+            placed |= CoralSwamp.lake(level, rng, origin.offset(rng.nextInt(16), rng.nextInt(128), rng.nextInt(16)), "abystone");
+        if (enabled.get("AbyssalWastelandPillars").get())
+            placed |= WastelandRuins.chains(level, origin.offset(8 + rng.nextInt(16), 0, 8 + rng.nextInt(16)), rng);
+        if (enabled.get("AbyssalWastelandRuins").get())
+            placed |= WastelandRuins.small(level, origin.offset(8 + rng.nextInt(16), 0, 8 + rng.nextInt(16)), rng);
+        return placed;
     }
 
     RealmFeatures(boolean surface) {

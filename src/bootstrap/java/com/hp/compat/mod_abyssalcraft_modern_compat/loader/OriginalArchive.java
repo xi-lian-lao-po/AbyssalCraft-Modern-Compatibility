@@ -59,6 +59,7 @@ public final class OriginalArchive {
         var siteNames = java.util.Set.of("BasicStructure", "TotemPoleStructure", "ArchwayStructure");
         String siteRoot = "com/shinoow/abyssalcraft/common/structures/pe/";
         Map<String, byte[]> sites = new HashMap<>();
+        String wasteRoot = "com/shinoow/abyssalcraft/common/structures/abyss/";
         String ruinRoot = "com/shinoow/abyssalcraft/common/structures/overworld/";
         var names = java.util.Set.of("AChouse1", "AChouse2", "ACscion1", "ACscion2", "StructureRitualGrounds",
                 "StructureCircularShrine", "StructureCircularShrineColumns", "StructureRitualGroundsColumns",
@@ -80,6 +81,11 @@ public final class OriginalArchive {
                         byte[] bytes = zip.readNBytes(32769);
                         if (bytes.length > 32768 || sites.put(name, bytes) != null) throw new IOException("Invalid shrine " + name);
                     }
+                }
+                if (entry.getName().equals(wasteRoot + "Abyruin.class") || entry.getName().equals(wasteRoot + "Chains.class")) {
+                    String name = entry.getName().substring(wasteRoot.length(), entry.getName().length() - 6);
+                    byte[] bytes = zip.readNBytes(32769);
+                    if (bytes.length > 32768 || ruins.put(name,bytes) != null) throw new IOException("Invalid wasteland ruin " + name);
                 }
                 if (entry.getName().startsWith(ruinRoot) && entry.getName().endsWith(".class")) {
                     String name = entry.getName().substring(ruinRoot.length(), entry.getName().length() - 6);
@@ -104,7 +110,7 @@ public final class OriginalArchive {
                             throw new IOException("Invalid mine piece " + suffix);
                     }
                 }
-                if (building != null && trigger != null && monolith != null && mines.size() == 4 && strongholds.size() == components.size() && ruins.size() == names.size() && sites.size() == siteNames.size()) break;
+                if (building != null && trigger != null && monolith != null && mines.size() == 4 && strongholds.size() == components.size() && ruins.size() == names.size() + 2 && sites.size() == siteNames.size()) break;
             }
         }
         if (building == null || trigger == null || building.length > 262144 || trigger.length > 32768 || monolith == null || monolith.length > 16384)
@@ -112,7 +118,7 @@ public final class OriginalArchive {
         if (mines.size() != 4) throw new IOException("Missing mineshaft layout");
         if (strongholds.size() != components.size()) throw new IOException("Missing stronghold layout");
         if (sites.size() != siteNames.size()) throw new IOException("Missing shrines");
-        if (ruins.size() != names.size()) throw new IOException("Missing ruins");
+        if (ruins.size() != names.size() + 2) throw new IOException("Missing ruins");
         return new HouseData(building, trigger, monolith, Map.copyOf(mines), Map.copyOf(strongholds), Map.copyOf(ruins), Map.copyOf(sites));
     }
 

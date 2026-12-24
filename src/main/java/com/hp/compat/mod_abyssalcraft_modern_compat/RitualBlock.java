@@ -138,7 +138,7 @@ final class RitualBlock extends BaseEntityBlock {
         for (double x = pos.getX() + .25; x < pos.getX() + 1; x += .5)
             for (double z = pos.getZ() + .25; z < pos.getZ() + 1; z += .5) {
                 level.addParticle(ParticleTypes.SMOKE, x, pos.getY() + 1.05, z, 0, 0, 0);
-                level.addParticle(active ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME, x, pos.getY() + 1.05, z, 0, 0, 0);
+                level.addParticle(active ? Storage.BLUE_FLAME.get() : ParticleTypes.FLAME, x, pos.getY() + 1.05, z, 0, 0, 0);
             }
     }
 }
