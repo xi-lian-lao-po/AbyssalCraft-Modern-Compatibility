@@ -428,6 +428,11 @@ final class LegacyPack {
             keys.forEach((key, value) -> {
                 if (key.startsWith("necronomicon.")) translations.addProperty(key, value.replace("\\n", "\n"));
             });
+            boolean chinese = path.startsWith("lang/zh_");
+            translations.addProperty("house.abyssalcraft.aborted", chinese ? "测试建筑未触发。" : "Structure test did not trigger.");
+            translations.addProperty("house.abyssalcraft.inverted", chinese ? "反转小屋，还是没有门窗。" : "Inverted house, still missing its door and windows.");
+            translations.addProperty("house.abyssalcraft.small", chinese ? "一间没有门窗的小屋。" : "A little house without a door or windows.");
+            translations.addProperty("house.abyssalcraft.blocked", chinese ? "建筑范围内有受保护或未加载的位置。" : "The building area contains protected or unloaded positions.");
             String[] regions = {"darklands", "darklands_forest", "darklands_plains", "darklands_hills", "darklands_mountains",
                     "abyssal_wastelands", "dreadlands", "purified_dreadlands", "dreadlands_forest", "dreadlands_mountains", "omothol", "dark_realm"};
             String[] names = path.equals("lang/zh_cn.lang")

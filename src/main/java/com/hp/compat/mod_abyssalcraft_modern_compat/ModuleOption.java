@@ -23,6 +23,7 @@ record ModuleOption(String option) implements ICondition {
         for (String name : List.of("foodstuff", "upgradeKits", "crystalRework", "smeltingRecipes", "armorPotionEffects", "nightVisionEverywhere", "plagueEnchantments"))
             FLAGS.put(name, builder.define(name, true));
         Afflictions.configure(builder);
+        FLAGS.put("ethaxium_brick_stairs", builder.define("ethaxium_brick_stairs", true));
         FLAGS.put("noPotionClouds", builder.define("noPotionClouds", false));
         overlay = builder.defineInRange("depthsHelmetOverlayOpacity", 1.0D, 0.5D, 1.0D);
     }

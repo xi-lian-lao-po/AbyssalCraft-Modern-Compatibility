@@ -4,7 +4,7 @@
 
 - 开发环境为 Java 17、Forge 47.4.23，源码位于 [src](src)。
 - 本地资源来自玩家单独下载的 [AbyssalCraft 1.12.2 正式版 1.11.3](https://www.curseforge.com/minecraft/mc-mods/abyssalcraft/files/7253998)。预定安装位置为双端的 `mods/AbyssalCraft-1.12.2-1.11.3.jar`。兼容层只读取校验通过的原包。
-- 工程不包含原作贴图、模型、音频或原包。修改说明与许可见工程内 `NOTICE.txt`、`COPYING.LESSER`、`COPYING`。发布时需另行提供对应源码。
+- 工程不包含原作贴图、模型、音频、建筑模板或原包。结构读取器从本地原包读取结构 NBT，并从住宅相关类文件中静态提取放置数据。模板只在内存中转换和缓存，不加载或执行原作类。修改说明与许可见工程内 `NOTICE.txt`、`COPYING.LESSER`、`COPYING`。发布时需另行提供对应源码。
 - 在仓库根目录执行 `.\gradlew.bat compileJava bootstrapClasses processResources` 检查编译与资源。完整迁移后再做双端验收。
 
 ## 许可与来源

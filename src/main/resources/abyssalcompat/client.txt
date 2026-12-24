@@ -26,6 +26,7 @@ models/block/abystone.json
 models/block/abytinore.json
 models/block/azathothstatue.mtl
 models/block/azathothstatue.obj
+models/block/chagarothspawner.json
 models/block/coraliumore.json
 models/block/coraliumstone.json
 models/block/corblock.json
@@ -45,6 +46,7 @@ models/block/dltlog_bark_2.json
 models/block/dltsapling.json
 models/block/dreadgrass.json
 models/block/dreadgrass_snowed.json
+models/block/dreadguardspawner.json
 models/block/dreadiumblock.json
 models/block/dreadleaves.json
 models/block/dreadlog_bark.json
@@ -60,10 +62,13 @@ models/block/energypedestal.json
 models/block/energyrelay.json
 models/block/engraver.mtl
 models/block/engraver.obj
+models/block/engraver_on.json
 models/block/ethaxium.json
 models/block/ethaxiumblock.json
+models/block/gatekeeperminionspawner.json
 models/block/hasturstatue.mtl
 models/block/hasturstatue.obj
+models/block/jzaharspawner.json
 models/block/jzaharstatue.mtl
 models/block/jzaharstatue.obj
 models/block/monolithstone.json
@@ -77,6 +82,7 @@ models/block/omotholstone.json
 models/block/psdl.json
 models/block/rendingpedestal.json
 models/block/sacrificialaltar.json
+models/block/shoggothbiomass.json
 models/block/shubniggurathstatue.mtl
 models/block/shubniggurathstatue.obj
 models/block/statetransformer.json
@@ -153,6 +159,7 @@ models/item/ccluster6.json
 models/item/ccluster7.json
 models/item/ccluster8.json
 models/item/ccluster9.json
+models/item/chagarothspawner.json
 models/item/charcoal.json
 models/item/chickenp.json
 models/item/cingot.json
@@ -243,6 +250,7 @@ models/item/dreadchunk.json
 models/item/dreadcloth.json
 models/item/dreadfragment.json
 models/item/dreadgrass.json
+models/item/dreadguardspawner.json
 models/item/dreadhilt.json
 models/item/dreadiumaxe.json
 models/item/dreadiumblock.json
@@ -282,6 +290,7 @@ models/item/energycontainer.json
 models/item/energydepositioner.json
 models/item/energypedestal.json
 models/item/energyrelay.json
+models/item/engraver_on.json
 models/item/engraving_azathoth.json
 models/item/engraving_blank.json
 models/item/engraving_cthulhu.json
@@ -312,6 +321,7 @@ models/item/fishp.json
 models/item/friedegg.json
 models/item/fusedabyssalsand.json
 models/item/gatekeeperessence.json
+models/item/gatekeeperminionspawner.json
 models/item/gatewaykey.json
 models/item/gatewaykeydl.json
 models/item/gatewaykeyjzh.json
@@ -322,6 +332,7 @@ models/item/ironp.json
 models/item/ironu.json
 models/item/jzaharcharm.json
 models/item/jzaharcoin.json
+models/item/jzaharspawner.json
 models/item/lifecrystal.json
 models/item/luminousthistle.json
 models/item/methane.json
@@ -360,6 +371,7 @@ models/item/sacrificialaltar.json
 models/item/shadowfragment.json
 models/item/shadowgem.json
 models/item/shadowshard.json
+models/item/shoggothbiomass.json
 models/item/shoggothblock.json
 models/item/shoggothflesh_abyssalwasteland.json
 models/item/shoggothflesh_darkrealm.json
@@ -536,6 +548,7 @@ textures/blocks/psdl.png
 textures/blocks/ritualaltar/parts2.png
 textures/blocks/ritualpedestal/overlay2.png
 textures/blocks/ritualpedestal/overlay3.png
+textures/blocks/shoggothbiomass.png
 textures/blocks/shoggothooze.png
 textures/blocks/statetransformer.png
 textures/blocks/statetransformer_front.png

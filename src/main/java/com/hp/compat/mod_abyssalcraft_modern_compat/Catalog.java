@@ -26,6 +26,8 @@ final class Catalog {
                     boolean wood, int level, String side, String top) {}
     static final Map<String, Building> BUILDINGS = new LinkedHashMap<>();
     static final List<String> RECIPES = lines("recipes");
+    static final List<String> ENCOUNTERS = List.of("chagarothspawner", "dreadguardspawner",
+            "gatekeeperminionspawner", "jzaharspawner", "shoggothbiomass");
     static final Set<String> BLOCKS = new LinkedHashSet<>();
     static final Set<String> ITEMS = new LinkedHashSet<>();
     static final List<String> TABS = List.of("acblocks", "acitems", "actools", "acctools", "acfood", "accrystals", "accoins", "acdblocks");
@@ -54,6 +56,8 @@ final class Catalog {
         BLOCKS.addAll(BUILDINGS.keySet());
         BLOCKS.add("crate");
         BLOCKS.add("engraver");
+        BLOCKS.add("engraver_on");
+        BLOCKS.addAll(ENCOUNTERS);
         BLOCKS.add("crystallizer");
         BLOCKS.add("statetransformer");
         BLOCKS.add("energydepositioner");

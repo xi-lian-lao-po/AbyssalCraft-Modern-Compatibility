@@ -64,6 +64,9 @@ final class Storage {
             () -> new MenuType<>((id, inventory) -> new EnergyMenu(id, inventory, new SimpleContainer(6), new SimpleContainerData(12)),
                     net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
 
+    static final RegistryObject<BlockEntityType<EncounterBlock.Trigger>> ENCOUNTER = TILES.register("encounter",
+            () -> BlockEntityType.Builder.of(EncounterBlock.Trigger::new, Catalog.ENCOUNTERS.stream()
+                    .map(Vegetation::block).toArray(Block[]::new)).build(null));
     static final RegistryObject<BlockEntityType<Statue.Source>> STATUE = TILES.register("statue",
             () -> BlockEntityType.Builder.of(Statue.Source::new, Catalog.BLOCKS.stream().filter(Catalog::activeStatue)
                     .map(id -> Materials.blocks.get(id).get()).toArray(Block[]::new)).build(null));

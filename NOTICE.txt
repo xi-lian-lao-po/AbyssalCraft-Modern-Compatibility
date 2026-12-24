@@ -21,3 +21,6 @@ Adapted Necronomicon book tiers, page metadata, knowledge gates, altar charging,
 
 2026-12-24  HP
 Adapted portal routing, frame placement, travel cooldowns, return positioning and portal spawns. Integrated two fluid families using modern Forge fluid types, buckets, interaction tags and local texture references.
+
+2026-12-24  HP
+Adapted realm terrain, biome layers, ore generation, sky rendering and the Abyssal Zombie. Added read-only structure data conversion, house placement and encounter triggers. Templates are built in memory from the player's verified archive. The original classes are never loaded or executed.

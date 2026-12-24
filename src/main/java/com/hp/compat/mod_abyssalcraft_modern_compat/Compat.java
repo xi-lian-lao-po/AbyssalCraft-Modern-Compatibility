@@ -22,8 +22,8 @@ public final class Compat {
         try {
             var bus = context.getModEventBus();
             boolean client = FMLEnvironment.dist.isClient();
-            var input = OriginalArchive.open(mods, LegacyPack.paths(client));
-            var data = LegacyPack.server(input);
+            var input = OriginalArchive.open(mods, LegacyParts.paths(client), HouseTrigger::initialize);
+            var data = LegacyParts.server(input);
             var assets = client ? LegacyPack.client(input) : null;
             ModuleOption.register(bus);
             Materials.register(bus);

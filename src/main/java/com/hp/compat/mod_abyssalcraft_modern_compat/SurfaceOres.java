@@ -53,6 +53,7 @@ final class SurfaceOres extends Feature<NoneFeatureConfiguration> {
         DarklandsPlacement.configure(CONFIG);
         RealmFeatures.configure(CONFIG);
         AbyssalMobs.configure(CONFIG);
+        EncounterBlock.configure(CONFIG);
         spec = CONFIG.build();
         context.registerConfig(ModConfig.Type.COMMON, spec);
     }

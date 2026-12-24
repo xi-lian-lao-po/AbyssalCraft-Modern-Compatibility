@@ -48,9 +48,34 @@ public final class OriginalArchive {
         return snapshot;
     }
 
+    public record HouseData(byte[] building, byte[] trigger) {}
+
+    // 结构数据使用校验后的快照。结构类的字节只交给静态数据解析器，不进入资源包和游戏类路径。
+    private static HouseData readHouse(byte[] snapshot) throws IOException {
+        byte[] building = null, trigger = null;
+        try (var zip = new ZipInputStream(new ByteArrayInputStream(snapshot))) {
+            for (ZipEntry entry; (entry = zip.getNextEntry()) != null;) {
+                switch (entry.getName()) {
+                    case "com/shinoow/abyssalcraft/common/structures/StructureHouse.class" -> building = zip.readNBytes(262145);
+                    case "com/shinoow/abyssalcraft/common/blocks/BlockHouse.class" -> trigger = zip.readNBytes(32769);
+                }
+                if (building != null && trigger != null) break;
+            }
+        }
+        if (building == null || trigger == null || building.length > 262144 || trigger.length > 32768)
+            throw new IOException("Invalid original house structure data");
+        return new HouseData(building, trigger);
+    }
+
     // 1.12.2 的配方也存放在 assets，下游仅接收本期明确列出的路径。
     public static Map<String, byte[]> open(Path mods, java.util.Set<String> allowed) throws IOException {
+        return open(mods, allowed, null);
+    }
+
+    public static Map<String, byte[]> open(Path mods, java.util.Set<String> allowed,
+            java.util.function.Consumer<HouseData> houses) throws IOException {
         byte[] snapshot = verify(mods);
+        if (houses != null) houses.accept(readHouse(snapshot));
         String root = "assets/abyssalcraft/";
         var entries = new HashMap<String, byte[]>();
         long total = 0;
@@ -60,6 +85,7 @@ public final class OriginalArchive {
                 String path = entry.getName().substring(root.length());
                 if (!allowed.contains(path)) continue;
                 if (path.contains("..") || path.startsWith("/") || (!path.matches("[a-z0-9_./-]+[.](png|mcmeta|json|lang)")
+                        && !path.matches("structures/(chagarothlair|omothol|shoggothlair|temple)/[a-z0-9_]+[.]nbt")
                         && !path.matches("sounds/abyzombie/(idle[1-5]|hurt[1-5]|death)[.]ogg")
                         && !path.matches("models/block/(engraver|cthulhustatue|hasturstatue|jzaharstatue|azathothstatue|nyarlathotepstatue|yogsothothstatue|shubniggurathstatue)[.](obj|mtl)")
                         && !path.equals("models/item/dreadkatana.obj") && !path.equals("models/item/dreadkatana.mtl")))
