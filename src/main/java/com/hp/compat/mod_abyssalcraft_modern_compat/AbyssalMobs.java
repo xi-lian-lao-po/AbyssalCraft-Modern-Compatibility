@@ -38,6 +38,11 @@ final class AbyssalMobs {
     static final RegistryObject<EntityType<GatekeeperMinion>> MINION = TYPES.register("jzaharminion", () ->
             EntityType.Builder.of(GatekeeperMinion::new, MobCategory.MONSTER).sized(0.8F, 2.7F)
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "jzaharminion"));
+    static final RegistryObject<EntityType<DepthsGhoul>> DEPTHS = TYPES.register("depthsghoul", () ->
+            EntityType.Builder.of(DepthsGhoul::new, MobCategory.MONSTER).sized(1, 3)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "depthsghoul"));
+    static final RegistryObject<SoundEvent> PETE = sound("ghoul.pete.idle"), WILSON = sound("ghoul.wilson.idle"),
+            ORANGE = sound("ghoul.orange.idle");
     static final RegistryObject<EntityType<OmotholGhoul>> GHOUL = TYPES.register("omotholghoul", () ->
             EntityType.Builder.of(OmotholGhoul::new, MobCategory.MONSTER).sized(1.3F, 3.7F).fireImmune()
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "omotholghoul"));
@@ -56,7 +61,7 @@ final class AbyssalMobs {
     static final RegistryObject<SoundEvent> DEATH = sound("abyssalzombie.death");
     static final ResourceKey<DamageType> PIERCING = ResourceKey.create(Registries.DAMAGE_TYPE,
             ResourceLocation.fromNamespaceAndPath(Catalog.NS, "hardcore_hit"));
-    static ForgeConfigSpec.BooleanValue hardcore, infect, dictionary;
+    static ForgeConfigSpec.BooleanValue hardcore, infect, dictionary, ghoulDictionary;
     static ForgeConfigSpec.DoubleValue amplifier;
     static ForgeConfigSpec.ConfigValue<List<? extends String>> blacklist;
 
@@ -70,6 +75,7 @@ final class AbyssalMobs {
         ShadowMob.configure(cfg);
         OmotholGhoul.configure(cfg);
         infect = cfg.define("shouldInfect", false);
+        ghoulDictionary = cfg.define("depthsGhoulBiomeDictSpawn", true);
         dictionary = cfg.define("abyssalZombieBiomeDictSpawn", true);
         amplifier = cfg.defineInRange("damageAmpl", 1.0, 1.0, 10.0);
         blacklist = cfg.defineListAllowEmpty("mobItemPickupBlacklist", List.of("minecraft:rotten_flesh", "minecraft:bone",
@@ -97,6 +103,11 @@ final class AbyssalMobs {
         EGGS.register("omotholghoul_spawn_egg", () -> new ForgeSpawnEggItem(GHOUL, 0x133133, 0x342122, new Item.Properties()));
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(GHOUL.get(), OmotholGhoul.attributes().build()));
         bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(GHOUL.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules,
+                SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("depthsghoul_spawn_egg", () -> new ForgeSpawnEggItem(DEPTHS, 0x36A880, 0x012626, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(DEPTHS.get(), DepthsGhoul.attributes().build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(DEPTHS.get(), SpawnPlacements.Type.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules,
                 SpawnPlacementRegisterEvent.Operation.REPLACE));
         CoastalSpawns.register(bus);

@@ -80,7 +80,7 @@ final class Materials {
         if (id.equals("engraver_on") || Catalog.ENCOUNTERS.contains(id) && !id.equals("shoggothbiomass")) return "";
         if (id.startsWith("scroll_")) return "acspells";
         if (Catalog.CRYSTALS.containsKey(id)) return "accrystals";
-        if (id.equals("psdl") || id.equals("energydepositioner") || Catalog.POWER.containsKey(id) || Catalog.PLANTS.contains(id) || id.equals("statetransformer") || Catalog.decorativeStatue(id) || Catalog.activeStatue(id) || id.equals("monolithpillar") || id.equals("crate") || id.equals("engraver") || id.equals("crystallizer")) return "acdblocks";
+        if (Catalog.GHOUL_HEADS.contains(id) || id.equals("psdl") || id.equals("energydepositioner") || Catalog.POWER.containsKey(id) || Catalog.PLANTS.contains(id) || id.equals("statetransformer") || Catalog.decorativeStatue(id) || Catalog.activeStatue(id) || id.equals("monolithpillar") || id.equals("crate") || id.equals("engraver") || id.equals("crystallizer")) return "acdblocks";
         if (Catalog.BLOCKS.contains(id)) return "acblocks";
         if (GatewayRoute.KEYS.contains(id) || tiers.containsKey(id)) return "actools";
         return Equipment.group(id);
@@ -112,6 +112,7 @@ final class Materials {
         if (id.equals("odbcore")) return new OblivionCore();
         if (id.equals("crate")) return new Storage.Crate();
         if (id.equals("engraver_on")) return new HouseTrigger();
+        if (Catalog.GHOUL_HEADS.contains(id)) return new GhoulHead(Catalog.GHOUL_HEADS.indexOf(id));
         if (Catalog.ENCOUNTERS.contains(id)) return new EncounterBlock(id);
         if (id.equals("engraver")) return new Engraver();
         if (Catalog.activeStatue(id)) return new Statue(id);

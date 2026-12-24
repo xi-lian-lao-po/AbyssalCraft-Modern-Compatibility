@@ -2,6 +2,8 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.blockentity.*;
 import java.util.*;
 import net.minecraft.client.model.*;
 import net.minecraft.client.model.geom.ModelPart;
@@ -15,8 +17,34 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.item.*;
 
-final class GhoulRenderer extends MobRenderer<OmotholGhoul, GhoulRenderer.Model> {
+final class GhoulRenderer extends MobRenderer<ArmedUndead, GhoulRenderer.Model> {
     private static final ResourceLocation SKIN = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "textures/model/omothol_ghoul.png");
+
+    private static final List<ResourceLocation> SKINS = Catalog.GHOUL_VARIANTS.stream().map(name ->
+            ResourceLocation.fromNamespaceAndPath(Catalog.NS, "textures/model/" + name + ".png")).toList();
+
+    static final class Head implements BlockEntityRenderer<GhoulHead.Tile> {
+        private final ModelPart root = RemnantRenderer.bake("ModelDGhead");
+        Head(BlockEntityRendererProvider.Context context) {
+            // 原摆件以零俯仰渲染下颚和牙齿，头骨保留构造时的倾角。
+            for (String id : MobShape.get("ModelDGhead").parts().keySet()) {
+                var part = root.getChild(id);
+                part.yRot = 0;
+                if (!id.equals("Head")) part.xRot = 0;
+            }
+        }
+        @Override public void render(GhoulHead.Tile tile, float partial, PoseStack pose, MultiBufferSource buffers,
+                int light, int overlay) {
+            var state = tile.getBlockState();
+            if (!(state.getBlock() instanceof GhoulHead head)) return;
+            pose.pushPose();
+            pose.translate(0.5, 1.5, 0.5);
+            pose.mulPose(Axis.ZP.rotationDegrees(180));
+            pose.mulPose(Axis.YP.rotationDegrees(state.getValue(GhoulHead.FACING).get2DDataValue() * 90));
+            root.render(pose, buffers.getBuffer(RenderType.entityCutout(SKINS.get(head.variant))), light, overlay);
+            pose.popPose();
+        }
+    }
 
     GhoulRenderer(EntityRendererProvider.Context context) {
         super(context, new Model(), 0.8F);
@@ -25,10 +53,20 @@ final class GhoulRenderer extends MobRenderer<OmotholGhoul, GhoulRenderer.Model>
         addLayer(new CustomHeadLayer<>(this, context.getModelSet(), context.getItemInHandRenderer()));
     }
 
-    @Override public ResourceLocation getTextureLocation(OmotholGhoul entity) { return SKIN; }
-    @Override protected void scale(OmotholGhoul entity, PoseStack stack, float tick) { stack.scale(1.2F, 1.2F, 1.2F); }
+    @Override public ResourceLocation getTextureLocation(ArmedUndead entity) {
+        return entity instanceof DepthsGhoul ghoul ? SKINS.get(ghoul.variant()) : SKIN;
+    }
+    @Override protected void scale(ArmedUndead entity, PoseStack stack, float tick) {
+        if (entity instanceof OmotholGhoul) stack.scale(1.2F, 1.2F, 1.2F);
+    }
 
-    static final class Model extends HierarchicalModel<OmotholGhoul> implements HeadedModel, ArmedModel {
+    private static void childScale(PoseStack pose, boolean head) {
+        float scale = head ? 0.75F : 0.5F;
+        pose.scale(scale, scale, scale);
+        pose.translate(0, (head ? 21 : 24) / 16F, 0);
+    }
+
+    static final class Model extends HierarchicalModel<ArmedUndead> implements HeadedModel, ArmedModel {
         private final ModelPart root = RemnantRenderer.bake("ModelDG");
         private final ModelPart head = root.getChild("Head"), left = root.getChild("larm1"), right = root.getChild("rarm1");
         private final ModelPart leftLeg = root.getChild("lleg"), rightLeg = root.getChild("rleg");
@@ -37,13 +75,39 @@ final class GhoulRenderer extends MobRenderer<OmotholGhoul, GhoulRenderer.Model>
         @Override public ModelPart root() { return root; }
         @Override public ModelPart getHead() { return head; }
         @Override public void translateToHand(HumanoidArm hand, PoseStack stack) {
+            if (young) {
+                // 抵消通用手持层的幼体变换，再使用原食尸鬼的偏移和倾角。
+                stack.scale(2, 2, 2);
+                stack.translate(0, -0.125F, 0);
+                stack.mulPose(Axis.XP.rotationDegrees(20));
+                stack.scale(0.5F, 0.5F, 0.5F);
+            }
             (hand == HumanoidArm.LEFT ? left : right).translateAndRotate(stack);
-            stack.translate(-0.08F, 0.55F, -0.16F);
-            stack.mulPose(Axis.XP.rotationDegrees(-45));
+            if (young) stack.translate(-0.05F, 0.65F, 0);
+            else stack.translate(-0.08F, 0.55F, -0.16F);
+            stack.mulPose(Axis.XP.rotationDegrees(young ? -70 : -45));
             if (crouching) stack.translate(0, 0.2F, 0);
         }
 
-        @Override public void setupAnim(OmotholGhoul mob, float stride, float weight, float age, float yaw, float pitch) {
+        @Override public void renderToBuffer(PoseStack pose, VertexConsumer buffer, int light, int overlay,
+                float red, float green, float blue, float alpha) {
+            if (!young) {
+                root.render(pose, buffer, light, overlay, red, green, blue, alpha);
+                return;
+            }
+            pose.pushPose();
+            childScale(pose, true);
+            head.render(pose, buffer, light, overlay, red, green, blue, alpha);
+            pose.popPose();
+            pose.pushPose();
+            childScale(pose, false);
+            head.visible = false;
+            root.render(pose, buffer, light, overlay, red, green, blue, alpha);
+            head.visible = true;
+            pose.popPose();
+        }
+
+        @Override public void setupAnim(ArmedUndead mob, float stride, float weight, float age, float yaw, float pitch) {
             crouching = mob.isCrouching();
             head.xRot = pitch * Mth.DEG_TO_RAD;
             head.yRot = yaw * Mth.DEG_TO_RAD;
@@ -64,7 +128,7 @@ final class GhoulRenderer extends MobRenderer<OmotholGhoul, GhoulRenderer.Model>
         }
     }
 
-    private static final class Armor extends RenderLayer<OmotholGhoul, Model> {
+    private static final class Armor extends RenderLayer<ArmedUndead, Model> {
         private static final Map<EquipmentSlot, List<String>> PARTS = Map.of(
                 EquipmentSlot.HEAD, List.of("Head"),
                 EquipmentSlot.CHEST, List.of("chestplate", "Spine3", "rarm1", "larm1"),
@@ -93,7 +157,7 @@ final class GhoulRenderer extends MobRenderer<OmotholGhoul, GhoulRenderer.Model>
                     ResourceLocation.fromNamespaceAndPath(Catalog.NS, "textures/armor/ghoul/" + key + ".png")));
         }
 
-        @Override public void render(PoseStack pose, MultiBufferSource buffers, int light, OmotholGhoul entity, float stride,
+        @Override public void render(PoseStack pose, MultiBufferSource buffers, int light, ArmedUndead entity, float stride,
                 float weight, float partial, float age, float yaw, float pitch) {
             for (var slot : ORDER) {
                 var stack = entity.getItemBySlot(slot);
@@ -103,6 +167,8 @@ final class GhoulRenderer extends MobRenderer<OmotholGhoul, GhoulRenderer.Model>
                 String texture = material(item) + (inner ? "_2" : "_1");
                 boolean dyed = item instanceof DyeableLeatherItem;
                 int color = item instanceof DyeableLeatherItem leather ? leather.getColor(stack) : 0xffffff;
+                pose.pushPose();
+                if (entity.isBaby()) childScale(pose, slot == EquipmentSlot.HEAD);
                 for (String name : PARTS.get(slot)) {
                     var part = armor.getChild(name);
                     // 胸甲为护甲独有部件，头部和前臂子节点跟随各自的父部件。
@@ -114,6 +180,7 @@ final class GhoulRenderer extends MobRenderer<OmotholGhoul, GhoulRenderer.Model>
                     if (stack.hasFoil()) part.render(pose, buffers.getBuffer(RenderType.armorEntityGlint()),
                             light, OverlayTexture.NO_OVERLAY);
                 }
+                pose.popPose();
             }
         }
     }

@@ -39,3 +39,6 @@ Adapted Shadow Creature, Shadow Monster and Shadow Beast, their spawn groups, br
 
 2026-12-24  HP
 Adapted Omothol Ghoul spawning, equipment, attacks, status effects, rendering and armor layers. The body and armor geometry is decoded in memory from the verified local archive.
+
+2026-12-24  HP
+Adapted Depths Ghoul variants, child poses, head trophies and the shared coral undead behavior. Added the corresponding local loot and skin mappings.

@@ -407,3 +407,7 @@ scroll_moderate item.scroll.moderate.name
 scroll_greater item.scroll.greater.name
 scroll_unique_anti item.unique_scroll.antimatter.name
 scroll_unique_oblivion item.unique_scroll.oblivion.name
+dghead tile.dghead.name
+phead tile.phead.name
+whead tile.whead.name
+ohead tile.ohead.name

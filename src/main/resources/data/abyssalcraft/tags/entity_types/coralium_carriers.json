@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "abyssalcraft:abyssalzombie"
+    "abyssalcraft:abyssalzombie",
+    "abyssalcraft:depthsghoul"
   ]
 }

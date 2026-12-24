@@ -39,6 +39,7 @@ models/block/cthulhustatue.mtl
 models/block/cthulhustatue.obj
 models/block/darkstone.json
 models/block/darkstone_cobble.json
+models/block/dghead.json
 models/block/dltleaves.json
 models/block/dltlog_2.json
 models/block/dltlog_bark.json
@@ -76,9 +77,11 @@ models/block/nitreore.json
 models/block/nyarlathotepstatue.mtl
 models/block/nyarlathotepstatue.obj
 models/block/odbcore.json
+models/block/ohead.json
 models/block/omotholportal_ew.json
 models/block/omotholportal_ns.json
 models/block/omotholstone.json
+models/block/phead.json
 models/block/psdl.json
 models/block/rendingpedestal.json
 models/block/sacrificialaltar.json
@@ -103,6 +106,7 @@ models/block/tieredsacrificialaltar_0.json
 models/block/tieredsacrificialaltar_1.json
 models/block/tieredsacrificialaltar_2.json
 models/block/tieredsacrificialaltar_3.json
+models/block/whead.json
 models/block/yogsothothstatue.mtl
 models/block/yogsothothstatue.obj
 models/item/aaxe.json
@@ -224,6 +228,7 @@ models/item/depthsboots.json
 models/item/depthshelmet.json
 models/item/depthslegs.json
 models/item/depthsplate.json
+models/item/dghead.json
 models/item/dhelmet.json
 models/item/dhoe.json
 models/item/diamondu.json
@@ -353,11 +358,13 @@ models/item/nyarlathotepcoin.json
 models/item/oblivionshard.json
 models/item/oc.json
 models/item/odbcore.json
+models/item/ohead.json
 models/item/omotholflesh.json
 models/item/omotholportal.json
 models/item/omotholstone.json
 models/item/omtenergyrelay.json
 models/item/owenergyrelay.json
+models/item/phead.json
 models/item/platec.json
 models/item/porkp.json
 models/item/powerstonetracker.json
@@ -416,6 +423,7 @@ models/item/tieredsacrificialaltar_3.json
 models/item/tiningot.json
 models/item/transmutationgem.json
 models/item/wastelandsthorn.json
+models/item/whead.json
 models/item/yogsothothcharm.json
 models/item/yogsothothcoin.json
 sounds.json
@@ -448,6 +456,15 @@ sounds/ghoul/normal/idle2.ogg
 sounds/ghoul/normal/idle3.ogg
 sounds/ghoul/normal/idle4.ogg
 sounds/ghoul/normal/idle5.ogg
+sounds/ghoul/orange/idle1.ogg
+sounds/ghoul/orange/idle2.ogg
+sounds/ghoul/orange/idle3.ogg
+sounds/ghoul/pete/idle1.ogg
+sounds/ghoul/pete/idle2.ogg
+sounds/ghoul/pete/idle3.ogg
+sounds/ghoul/wilson/idle1.ogg
+sounds/ghoul/wilson/idle2.ogg
+sounds/ghoul/wilson/idle3.ogg
 sounds/remnant/no.ogg
 sounds/remnant/scream.ogg
 sounds/remnant/yes.ogg
@@ -558,6 +575,7 @@ textures/blocks/debp.png
 textures/blocks/debp_top.png
 textures/blocks/dg.png
 textures/blocks/dg.png.mcmeta
+textures/blocks/dghead.png
 textures/blocks/dlt_l.png
 textures/blocks/dltplank.png
 textures/blocks/dlts.png
@@ -608,7 +626,9 @@ textures/blocks/no.png
 textures/blocks/odbcsides.png
 textures/blocks/og.png
 textures/blocks/og.png.mcmeta
+textures/blocks/ohead.png
 textures/blocks/os.png
+textures/blocks/phead.png
 textures/blocks/psdl.png
 textures/blocks/ritualaltar/parts2.png
 textures/blocks/ritualpedestal/overlay2.png
@@ -618,6 +638,7 @@ textures/blocks/shoggothooze.png
 textures/blocks/statetransformer.png
 textures/blocks/statetransformer_front.png
 textures/blocks/wastelandsthorn.png
+textures/blocks/whead.png
 textures/environment/abyssal_wasteland_sky.png
 textures/environment/dreadlands_sky.png
 textures/environment/omothol_sky.png
@@ -930,6 +951,10 @@ textures/model/blocks/nyarlathotepstatue.png
 textures/model/blocks/shubniggurathstatue.png
 textures/model/blocks/yogsothothstatue.png
 textures/model/corarrow.png
+textures/model/depths_ghoul.png
+textures/model/depths_ghoul_orange.png
+textures/model/depths_ghoul_pete.png
+textures/model/depths_ghoul_wilson.png
 textures/model/elite/gatekeeperminion.png
 textures/model/elite/shadowbeast.png
 textures/model/katana.png

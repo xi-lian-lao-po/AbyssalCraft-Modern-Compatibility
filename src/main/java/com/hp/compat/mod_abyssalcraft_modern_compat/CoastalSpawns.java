@@ -22,13 +22,18 @@ record CoastalSpawns() implements BiomeModifier {
     @Override public Codec<CoastalSpawns> codec() { return CODEC; }
     @Override public void modify(Holder<Biome> biome, Phase phase, ModifiableBiomeInfo.BiomeInfo.Builder builder) {
         if (phase != Phase.ADD || biome.is(Biomes.MUSHROOM_FIELDS)) return;
-        boolean dictionary = SurfaceOres.spec == null || !SurfaceOres.spec.isLoaded() || AbyssalMobs.dictionary.get();
-        boolean match = dictionary ? biome.is(Tags.Biomes.IS_WATER) || biome.is(BiomeTags.IS_BEACH)
+        boolean defaults = SurfaceOres.spec == null || !SurfaceOres.spec.isLoaded();
+        if (matches(biome, defaults || AbyssalMobs.ghoulDictionary.get())) builder.getMobSpawnSettings().addSpawn(
+                MobCategory.MONSTER, new MobSpawnSettings.SpawnerData(AbyssalMobs.DEPTHS.get(), 10, 1, 3));
+        if (matches(biome, defaults || AbyssalMobs.dictionary.get())) builder.getMobSpawnSettings().addSpawn(
+                MobCategory.MONSTER, new MobSpawnSettings.SpawnerData(AbyssalMobs.ZOMBIE.get(), 10, 1, 3));
+    }
+
+    private static boolean matches(Holder<Biome> biome, boolean dictionary) {
+        return dictionary ? biome.is(Tags.Biomes.IS_WATER) || biome.is(BiomeTags.IS_BEACH)
                 || biome.is(Tags.Biomes.IS_SWAMP) || biome.is(BiomeTags.IS_OCEAN) || biome.is(BiomeTags.IS_RIVER)
                 : biome.is(Biomes.OCEAN) || biome.is(Biomes.DEEP_OCEAN) || biome.is(Biomes.FROZEN_OCEAN)
                 || biome.is(Biomes.RIVER) || biome.is(Biomes.FROZEN_RIVER) || biome.is(Biomes.BEACH)
                 || biome.is(Biomes.SNOWY_BEACH) || biome.is(Biomes.STONY_SHORE) || biome.is(Biomes.SWAMP);
-        if (match) builder.getMobSpawnSettings().addSpawn(MobCategory.MONSTER,
-                new MobSpawnSettings.SpawnerData(AbyssalMobs.ZOMBIE.get(), 10, 1, 3));
     }
 }

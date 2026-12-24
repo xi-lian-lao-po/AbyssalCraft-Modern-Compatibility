@@ -13,6 +13,7 @@ record MobShape(int width, int height, Map<String, Part> parts) {
 
     static void initialize(String name, byte[] bytes) {
         var shape = switch (name) {
+            case "ModelDGhead" -> decode(bytes, name, 7, 0);
             case "ModelDG" -> decode(bytes, name, 34, 16);
             case "ModelDGArmor" -> decode(bytes, name, 1, 0);
             case "ModelRemnant" -> decode(bytes, name, 30, 22);
@@ -28,7 +29,8 @@ record MobShape(int width, int height, Map<String, Part> parts) {
     private static MobShape decode(byte[] bytes, String name, int expected, int edges) {
         var node = new ClassNode();
         new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-        if (!node.name.equals("com/shinoow/abyssalcraft/client/model/entity/" + name))
+        String folder = name.equals("ModelDGhead") ? "block/" : "entity/";
+        if (!node.name.equals("com/shinoow/abyssalcraft/client/model/" + folder + name))
             throw new IllegalArgumentException(node.name);
         boolean armor = name.equals("ModelDGArmor");
         boolean expanded = name.equals("ModelDG") || armor;

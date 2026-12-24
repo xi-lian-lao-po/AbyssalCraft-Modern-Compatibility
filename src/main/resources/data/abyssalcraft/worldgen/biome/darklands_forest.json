@@ -103,6 +103,12 @@
         "weight": 5
       },
       {
+        "type": "abyssalcraft:depthsghoul",
+        "weight": 60,
+        "minCount": 1,
+        "maxCount": 5
+      },
+      {
         "type": "abyssalcraft:abyssalzombie",
         "weight": 60,
         "minCount": 1,
