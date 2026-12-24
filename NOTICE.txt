@@ -87,3 +87,6 @@ Adapted AbyssalCraft 1.11.3 DarklandsStructureGenerator, AChouse1/2, ACscion1/2 
 
 2026-12-24  HP
 Adapted AbyssalCraft ritual formation, pedestal inventory, recipe definitions, rituals, resurrection data, biome changes, temple renewal and Necronomicon ritual pages for Forge 1.20.1. All textures, translations, sounds and structure templates are resolved from the verified local source archive at runtime.
+
+2026-12-24  HP
+Ported the three places of power, structure links, safe energy generation and in-memory shrine diagrams. Original 3D preview data is read from the verified source archive without loading its classes.

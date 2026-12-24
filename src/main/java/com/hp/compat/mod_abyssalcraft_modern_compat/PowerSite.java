@@ -1,0 +1,113 @@
+package com.hp.compat.mod_abyssalcraft_modern_compat;
+
+import java.util.*;
+import net.minecraft.core.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.MapColor;
+
+final class PowerSite extends BaseEntityBlock {
+    private static final List<Direction> CARDINAL = List.of(Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST);
+    enum Shape {
+        BASIC(2), TOTEMPOLE(3), ARCHWAY(1);
+        final int bonus;
+        Shape(int bonus) { this.bonus = bonus; }
+        String key() { return name().toLowerCase(Locale.ROOT); }
+        List<BlockPos> nodes(BlockPos pos) {
+            return switch (this) {
+                case BASIC -> List.of(pos.north(), pos.south(), pos.west(), pos.east());
+                case TOTEMPOLE -> List.of(pos.above(), pos.above(2), pos.above(3));
+                case ARCHWAY -> List.of(pos.above());
+            };
+        }
+        private boolean any(Level level, BlockPos anchor, int distance, Class<?> type) {
+            for (var direction : CARDINAL) if (type.isInstance(level.getBlockState(anchor.relative(direction, distance)).getBlock())) return true;
+            return false;
+        }
+        boolean matches(Level level, BlockPos center) {
+            for (var pos : nodes(center)) if (!(level.getBlockState(pos).getBlock() instanceof Statue)) return false;
+            if (this == BASIC) {
+                for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+                    if (!level.getBlockState(center.offset(x, -2, z)).is(Vegetation.block("monolithstone"))) return false;
+                    String name = x != 0 && z != 0 ? "monolithpillar" : "monolithstone";
+                    if (!level.getBlockState(center.offset(x, -1, z)).is(Vegetation.block(name))) return false;
+                }
+            } else if (this == ARCHWAY) {
+                // 原判定逐层接受四向任一墙体，上方台阶和楼梯可以来自不同模组。
+                for (int y = 0; y <= 2; y++) if (!any(level, center.above(y), 2, WallBlock.class)) return false;
+                var beam = center.above(3);
+                if (!(level.getBlockState(beam).getBlock() instanceof SlabBlock)
+                        && !any(level, beam, 1, StairBlock.class) && !any(level, beam, 2, StairBlock.class)) return false;
+                var crown = center.above(4);
+                return level.getBlockState(crown).getBlock() instanceof SlabBlock
+                        || any(level, crown, 1, SlabBlock.class) || any(level, crown, 2, SlabBlock.class);
+            }
+            return true;
+        }
+        boolean loaded(Level level, BlockPos pos) {
+            int d = this == BASIC ? 1 : this == ARCHWAY ? 2 : 0;
+            for (int x = -d; x <= d; x += Math.max(1, 2*d))
+                for (int z = -d; z <= d; z += Math.max(1, 2*d)) if (!level.hasChunkAt(pos.offset(x, 0, z))) return false;
+            return true;
+        }
+    }
+    PowerSite() { super(Properties.of().mapColor(MapColor.STONE).strength(6, 24)); }
+    @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
+    @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new Base(pos, state); }
+    @Override public ItemStack getCloneItemStack(BlockGetter level, BlockPos pos, BlockState state) {
+        return new ItemStack(Vegetation.block("monolithstone"));
+    }
+    static boolean form(Level level, BlockPos pos) {
+        if (!level.getBlockState(pos).is(Vegetation.block("monolithstone"))) return false;
+        for (Shape shape : Shape.values()) if (shape.loaded(level, pos) && shape.matches(level, pos)) {
+            if (level.isClientSide) return true;
+            if (!level.setBlockAndUpdate(pos, Vegetation.block("multiblock").defaultBlockState())
+                    || !(level.getBlockEntity(pos) instanceof Base base)) return false;
+            base.shape = shape;
+            base.setChanged();
+            base.apply(true);
+            return true;
+        }
+        return false;
+    }
+    @Override public void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {
+        if (!next.is(this) && !level.isClientSide && level.getBlockEntity(pos) instanceof Base base) base.apply(false);
+        super.onRemove(state, level, pos, next, moving);
+    }
+    @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        return level.isClientSide ? null : createTickerHelper(type, Storage.SITE.get(), Base::tick);
+    }
+    static final class Base extends BlockEntity {
+        private Shape shape;
+        private int delay;
+        private boolean valid;
+        Base(BlockPos pos, BlockState state) { super(Storage.SITE.get(), pos, state); }
+        @Override public void load(CompoundTag tag) {
+            super.load(tag);
+            shape = null;
+            for (var variant : Shape.values()) if (variant.key().equals(tag.getString("Structure"))) shape = variant;
+            valid = shape != null && tag.getBoolean("Valid");
+        }
+        @Override protected void saveAdditional(CompoundTag tag) {
+            super.saveAdditional(tag);
+            if (shape != null) tag.putString("Structure", shape.key());
+            tag.putBoolean("Valid", valid);
+        }
+        boolean owns(BlockPos pos) { return valid && shape != null && shape.nodes(worldPosition).contains(pos); }
+        private void apply(boolean next) {
+            if (shape == null) return;
+            if (valid != next) { valid = next; setChanged(); }
+            for (var pos : shape.nodes(worldPosition)) if (level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof Statue.Source source)
+                source.attach(worldPosition, valid ? shape.bonus : 0);
+        }
+        private static void tick(Level level, BlockPos pos, BlockState state, Base base) {
+            if (base.shape == null || --base.delay > 0) return;
+            base.delay = 100;
+            if (base.shape.loaded(level, pos)) base.apply(base.shape.matches(level, pos));
+        }
+    }
+}

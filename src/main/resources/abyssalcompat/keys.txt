@@ -431,3 +431,4 @@ dreadfire tile.dreadfire.name
 omotholfire tile.omotholfire.name
 ritualaltar tile.ritualaltar.name
 ritualpedestal tile.ritualpedestal.name
+multiblock tile.multi_block.name

@@ -48,7 +48,7 @@ public final class OriginalArchive {
         return snapshot;
     }
 
-    public record HouseData(byte[] building, byte[] trigger, byte[] monolith, Map<String, byte[]> mines, Map<String, byte[]> strongholds, Map<String, byte[]> ruins) {}
+    public record HouseData(byte[] building, byte[] trigger, byte[] monolith, Map<String, byte[]> mines, Map<String, byte[]> strongholds, Map<String, byte[]> ruins, Map<String, byte[]> sites) {}
 
     // 结构数据使用校验后的快照。结构类的字节只交给静态数据解析器，不进入资源包和游戏类路径。
     private static HouseData readHouse(byte[] snapshot) throws IOException {
@@ -56,6 +56,9 @@ public final class OriginalArchive {
         Map<String, byte[]> mines = new HashMap<>();
         Map<String, byte[]> strongholds = new HashMap<>();
         Map<String, byte[]> ruins = new HashMap<>();
+        var siteNames = java.util.Set.of("BasicStructure", "TotemPoleStructure", "ArchwayStructure");
+        String siteRoot = "com/shinoow/abyssalcraft/common/structures/pe/";
+        Map<String, byte[]> sites = new HashMap<>();
         String ruinRoot = "com/shinoow/abyssalcraft/common/structures/overworld/";
         var names = java.util.Set.of("AChouse1", "AChouse2", "ACscion1", "ACscion2", "StructureRitualGrounds",
                 "StructureCircularShrine", "StructureCircularShrineColumns", "StructureRitualGroundsColumns",
@@ -70,6 +73,13 @@ public final class OriginalArchive {
                     case "com/shinoow/abyssalcraft/common/structures/StructureHouse.class" -> building = zip.readNBytes(262145);
                     case "com/shinoow/abyssalcraft/common/world/gen/WorldGenShoggothMonolith.class" -> monolith = zip.readNBytes(16385);
                     case "com/shinoow/abyssalcraft/common/blocks/BlockHouse.class" -> trigger = zip.readNBytes(32769);
+                }
+                if (entry.getName().startsWith(siteRoot) && entry.getName().endsWith(".class")) {
+                    String name = entry.getName().substring(siteRoot.length(), entry.getName().length() - 6);
+                    if (siteNames.contains(name)) {
+                        byte[] bytes = zip.readNBytes(32769);
+                        if (bytes.length > 32768 || sites.put(name, bytes) != null) throw new IOException("Invalid shrine " + name);
+                    }
                 }
                 if (entry.getName().startsWith(ruinRoot) && entry.getName().endsWith(".class")) {
                     String name = entry.getName().substring(ruinRoot.length(), entry.getName().length() - 6);
@@ -94,15 +104,16 @@ public final class OriginalArchive {
                             throw new IOException("Invalid mine piece " + suffix);
                     }
                 }
-                if (building != null && trigger != null && monolith != null && mines.size() == 4 && strongholds.size() == components.size() && ruins.size() == names.size()) break;
+                if (building != null && trigger != null && monolith != null && mines.size() == 4 && strongholds.size() == components.size() && ruins.size() == names.size() && sites.size() == siteNames.size()) break;
             }
         }
         if (building == null || trigger == null || building.length > 262144 || trigger.length > 32768 || monolith == null || monolith.length > 16384)
             throw new IOException("Invalid original house structure data");
         if (mines.size() != 4) throw new IOException("Missing mineshaft layout");
         if (strongholds.size() != components.size()) throw new IOException("Missing stronghold layout");
+        if (sites.size() != siteNames.size()) throw new IOException("Missing shrines");
         if (ruins.size() != names.size()) throw new IOException("Missing ruins");
-        return new HouseData(building, trigger, monolith, Map.copyOf(mines), Map.copyOf(strongholds), Map.copyOf(ruins));
+        return new HouseData(building, trigger, monolith, Map.copyOf(mines), Map.copyOf(strongholds), Map.copyOf(ruins), Map.copyOf(sites));
     }
 
     // 1.12.2 的配方也存放在 assets，下游仅接收本期明确列出的路径。

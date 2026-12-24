@@ -92,6 +92,8 @@ final class Storage {
     static final RegistryObject<BlockEntityType<EncounterBlock.Trigger>> ENCOUNTER = TILES.register("encounter",
             () -> BlockEntityType.Builder.of(EncounterBlock.Trigger::new, Catalog.ENCOUNTERS.stream()
                     .map(Vegetation::block).toArray(Block[]::new)).build(null));
+    static final RegistryObject<BlockEntityType<PowerSite.Base>> SITE = TILES.register("multiblock",
+            () -> BlockEntityType.Builder.of(PowerSite.Base::new, Materials.blocks.get("multiblock").get()).build(null));
     static final RegistryObject<BlockEntityType<Statue.Source>> STATUE = TILES.register("statue",
             () -> BlockEntityType.Builder.of(Statue.Source::new, Catalog.BLOCKS.stream().filter(Catalog::activeStatue)
                     .map(id -> Materials.blocks.get(id).get()).toArray(Block[]::new)).build(null));

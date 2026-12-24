@@ -39,6 +39,17 @@ final class Statue extends DecorativeStatue implements EntityBlock {
         private String activeDeity = "";
         private int timer;
         private int tolerance;
+        private BlockPos base;
+        private int range;
+
+        void attach(BlockPos origin, int bonus) {
+            if (bonus == 0 && !origin.equals(base) || bonus == range && origin.equals(base)) return;
+            base = bonus == 0 ? null : origin.immutable();
+            range = bonus;
+            network.invalidate();
+            setChanged();
+        }
+        int siteRange() { return range; }
 
         Source(BlockPos pos, BlockState state) { super(Storage.STATUE.get(), pos, state); }
         @Override public Charm.Boost boost() { return boost; }
@@ -63,12 +74,18 @@ final class Statue extends DecorativeStatue implements EntityBlock {
             tag.merge(getUpdateTag());
             tag.putInt("Timer", timer);
             tag.putInt("Tolerance", tolerance);
+            if (base != null) {
+                tag.putLong("BasePosition", base.asLong());
+                tag.putInt("SiteRange", range);
+            }
         }
         @Override public void load(CompoundTag tag) {
             super.load(tag);
             boost = Charm.Boost.EMPTY;
             for (var value : Charm.Boost.values()) if (value.name().equals(tag.getString("ActiveAmplifier"))) boost = value;
             activeDeity = tag.getString("ActiveDeity");
+            base = tag.contains("BasePosition") ? BlockPos.of(tag.getLong("BasePosition")) : null;
+            range = base == null ? 0 : Math.max(0, Math.min(3, tag.getInt("SiteRange")));
             timer = Math.max(0, Math.min(120, tag.getInt("Timer")));
             tolerance = Math.max(0, Math.min(200, tag.getInt("Tolerance")));
             network.invalidate();
@@ -81,6 +98,7 @@ final class Statue extends DecorativeStatue implements EntityBlock {
             return boost != Charm.Boost.POWER ? 10 : matched() ? 25 : 15;
         }
         private void account(int cost) {
+            if (base != null) return;
             tolerance += boost == Charm.Boost.EMPTY ? cost : 2 * cost;
             setChanged();
         }
@@ -128,7 +146,11 @@ final class Statue extends DecorativeStatue implements EntityBlock {
                     level.addParticle(ParticleTypes.PORTAL, pos.getX() + 0.5, pos.getY() + 0.9, pos.getZ() + 0.5, 0, 0, 0);
                 return;
             }
-            if (world.canSeeSky(pos) && !PotentialNetwork.nearSource(world, pos)) {
+            if (base != null) {
+                if (!world.hasChunkAt(base)) return;
+                if (!(world.getBlockEntity(base) instanceof PowerSite.Base site) || !site.owns(pos)) attach(base, 0);
+            }
+            if (base != null || world.canSeeSky(pos) && !PotentialNetwork.nearSource(world, pos)) {
                 int period = 120 - 20 * duration();
                 int range = 7 + PotentialNetwork.pillars(world, pos) * 4 + rangeBonus();
                 chargeNearby(world, pos, range, period);
@@ -137,7 +159,7 @@ final class Statue extends DecorativeStatue implements EntityBlock {
             if (tolerance >= 100) {
                 tolerance = 0;
                 setChanged();
-                if (!world.dimension().location().toString().equals("abyssalcraft:omothol"))
+                if (base == null && !world.dimension().location().toString().equals("abyssalcraft:omothol"))
                     Disruptions.trigger(world, pos, ((Statue)getBlockState().getBlock()).deity.equals("Shub-Niggurath"));
             }
         }

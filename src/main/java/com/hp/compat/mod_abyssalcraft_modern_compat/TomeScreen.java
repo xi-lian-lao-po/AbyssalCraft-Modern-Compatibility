@@ -141,6 +141,66 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
         }
     }
     private List<Integer> pages() { return index.get(group).get(chapter); }
+    private final Map<String, SiteDiagram> sites = new HashMap<>();
+    private record SiteDiagram(int w, int h, int d, List<SiteCell> cells) {}
+    private record SiteCell(int x, int y, int z, net.minecraft.world.level.block.state.BlockState state) {}
+
+    private SiteDiagram loadSite(String key) {
+        var data = SitePreview.get(key).data();
+        var size = data.getList("size", net.minecraft.nbt.Tag.TAG_INT);
+        var lookup = minecraft.level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BLOCK).asLookup();
+        var cells = new ArrayList<SiteCell>();
+        var palette = data.getList("palette", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (var raw : data.getList("blocks", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            var entry = (net.minecraft.nbt.CompoundTag)raw;
+            var pos = entry.getList("pos", net.minecraft.nbt.Tag.TAG_INT);
+            var state = net.minecraft.nbt.NbtUtils.readBlockState(lookup, palette.getCompound(entry.getInt("state")));
+            cells.add(new SiteCell(pos.getInt(0), pos.getInt(1), pos.getInt(2), state));
+        }
+        return new SiteDiagram(size.getInt(0), size.getInt(1), size.getInt(2), cells);
+    }
+    private void site(GuiGraphics g, String key, int mx, int my) {
+        var shape = PowerSite.Shape.valueOf(key.toUpperCase(Locale.ROOT));
+        var diagram = sites.computeIfAbsent(key, this::loadSite);
+        g.blit(texture("necronomicon/placeofpower"), leftPos, topPos, 0, 0, 256, 256);
+        float size = 73F / Math.max(diagram.w, diagram.h);
+        int anchorY = shape == PowerSite.Shape.BASIC ? 2 : 0;
+        long time = minecraft.level.getGameTime();
+        g.flush();
+        var pose = g.pose();
+        pose.pushPose();
+        pose.translate(leftPos + 67, topPos + 79, 120);
+        pose.scale(size, -size, size);
+        pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(30));
+        pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(45 + (time % 720) * .5F));
+        pose.translate(-diagram.w / 2D, -diagram.h / 2D, -diagram.d / 2D);
+        for (var part : diagram.cells) {
+            pose.pushPose();
+            pose.translate(part.x, part.y, part.z);
+            boolean anchor = part.x == diagram.w / 2 && part.y == anchorY && part.z == diagram.d / 2;
+            var state = anchor && time % 40 < 20 ? Vegetation.block("multiblock").defaultBlockState() : part.state;
+            minecraft.getBlockRenderer().renderSingleBlock(state, pose, g.bufferSource(), 15728640,
+                    net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+            pose.popPose();
+        }
+        pose.popPose();
+        g.flush();
+        if (mx >= leftPos + 16 && mx < leftPos + 122 && my >= topPos + 30 && my < topPos + 126)
+            hint = Component.literal(Component.translatable("ac.structure." + key + ".blocks").getString().replace(";", "\\n"));
+        g.drawString(font, diagram.w + " × " + diagram.h + " × " + diagram.d, leftPos + 36, topPos + 139, INK, false);
+        int y = topPos + 29;
+        for (String stat : List.of("range", "duration", "power")) {
+            link(g, Component.translatable("ac.amplifier." + stat).append("  +" + (stat.equals("range") ? shape.bonus : 0)),
+                    leftPos + 135, y, 105, null, mx, my);
+            y += 11;
+        }
+        var lines = font.split(Component.translatable("ac.structure." + key + ".description"), 105);
+        int limit = 94 / font.lineHeight;
+        overflow = Math.max(0, lines.size() - limit);
+        for (int i = 0; i < limit && i + scroll < lines.size(); i++)
+            g.drawString(font, lines.get(i + scroll), leftPos + 135, y + 3 + font.lineHeight * i, INK, false);
+    }
+
     private final Map<String, ItemStack[]> alternatives = new HashMap<>();
     private static final int[] RING_X = {58, 84, 94, 84, 58, 32, 22, 32};
     private static final int[] RING_Y = {30, 40, 66, 92, 103, 92, 66, 40};
@@ -204,6 +264,10 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
         var page = Tome.Pages.ALL.get(id);
         int x = leftPos + 17 + 118 * side;
         boolean open = menu.unlocked.get(id);
+        if (open && page.display().startsWith("site:")) {
+            if (side == 0) site(g, page.display().substring(5), mx, my);
+            return;
+        }
         if (open && page.display().startsWith("rite:")) {
             if (side == 0) ritual(g, Rite.named(page.display().substring(5)), mx, my);
             return;
@@ -255,7 +319,7 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
         renderBackground(g);
         super.render(g, mx, my, tick);
         if (!tooltip.isEmpty()) g.renderTooltip(font, tooltip, mx, my);
-        else if (hint != null) g.renderTooltip(font, hint, mx, my);
+        else if (hint != null) g.renderTooltip(font, font.split(hint, 170), mx, my);
     }
     @Override public boolean mouseClicked(double x, double y, int button) {
         if (button == 1 && group != null) { back(); return true; }

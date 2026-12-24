@@ -39,7 +39,7 @@ final class Tome extends Item implements PotentialItem.Transporter {
                 node.begin(server, tier);
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
-        if (!RitualBlock.form(level, pos, tier, user)) return InteractionResult.PASS;
+        if (!RitualBlock.form(level, pos, tier, user) && !PowerSite.form(level, pos)) return InteractionResult.PASS;
         if (!level.isClientSide) level.playSound(null, pos, AbyssalMobs.SCREAM.get(), user.getSoundSource(), 3, 1);
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -89,6 +89,9 @@ final class Tome extends Item implements PotentialItem.Transporter {
                     pages.add(new Page("necronomicon.rituals", chapters[tier], "ac.ritual." + rite.id() + suffix,
                             tier, display, "-", module));
             }
+            for (var site : PowerSite.Shape.values()) for (int side = 0; side < 2; side++)
+                pages.add(new Page("necronomicon.potentialenergy", "necronomicon.information.structures",
+                        "ac.structure." + site.key() + ".description", 0, "site:" + site.key(), "-", "-"));
             return List.copyOf(pages);
         }
     }

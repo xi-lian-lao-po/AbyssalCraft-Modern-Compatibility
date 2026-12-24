@@ -394,6 +394,7 @@ models/item/materializer.json
 models/item/methane.json
 models/item/monolithstone.json
 models/item/mre.json
+models/item/multiblock.json
 models/item/necronomicon.json
 models/item/necronomicon_cor.json
 models/item/necronomicon_dre.json
@@ -755,6 +756,7 @@ textures/blocks/materializer_side.png
 textures/blocks/materializer_top.png
 textures/blocks/monolithpillar.png
 textures/blocks/monolithstone.png
+textures/blocks/multiblock.png
 textures/blocks/no.png
 textures/blocks/odbcsides.png
 textures/blocks/ofire_layer_0.png
@@ -846,6 +848,7 @@ textures/gui/necronomicon/pe/statue_range.png
 textures/gui/necronomicon/pe/statue_range_2.png
 textures/gui/necronomicon/pe/statues.png
 textures/gui/necronomicon/pe/tiers.png
+textures/gui/necronomicon/placeofpower.png
 textures/gui/necronomicon/remnant.png
 textures/gui/necronomicon/ritual.png
 textures/gui/necronomicon/ritual_1.png

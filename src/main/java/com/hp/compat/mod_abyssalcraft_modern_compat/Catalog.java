@@ -59,6 +59,7 @@ final class Catalog {
         }
         BLOCKS.addAll(BUILDINGS.keySet());
         BLOCKS.add("crate");
+        BLOCKS.add("multiblock");
         BLOCKS.addAll(List.of("ritualaltar", "ritualpedestal"));
         BLOCKS.add("engraver");
         BLOCKS.add("engraver_on");

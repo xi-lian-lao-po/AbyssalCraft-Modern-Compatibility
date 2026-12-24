@@ -26,6 +26,7 @@ final class PotentialNetwork {
     static int pillars(Level level, BlockPos pos) {
         int count = 0;
         while (count < 2 && level.getBlockState(pos.below(count + 1)).is(Vegetation.block("monolithpillar"))) count++;
+        if (level.getBlockEntity(pos) instanceof Statue.Source source) count += source.siteRange();
         return count;
     }
     static boolean drainCollectors(ServerLevel world, BlockPos worldPosition, int range) {

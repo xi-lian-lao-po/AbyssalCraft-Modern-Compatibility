@@ -520,6 +520,11 @@ final class LegacyPack {
             if (BLOCKS.contains(id)) {
                 // 旧 Forge 的四个圆石变种只在方块状态内指定纹理，物品使用同材质完整立方体。
                 String path = "models/block/" + base + ".json";
+                if (id.equals("multiblock")) {
+                    var formed = parse(item);
+                    formed.getAsJsonObject("textures").addProperty("all", PREFIX + "block/multiblock");
+                    files.put(path, encode(formed));
+                }
                 if (id.equals("wastelandsthorn") || id.equals("luminousthistle")) {
                     var thorn = new JsonObject();
                     thorn.addProperty("parent", "minecraft:block/cross");
@@ -653,7 +658,7 @@ final class LegacyPack {
                     "tooltip.gatekeeperessence.2", "tooltip.corbow.1", "tooltip.corbow.2"))
                 translations.addProperty(key, Objects.requireNonNull(keys.get(key), key).replace("%d", "%s").replace("%1$d", "%1$s"));
             keys.forEach((k, v) -> {
-                if (k.startsWith("message.ritual.") || k.startsWith("ac.ritual.") || k.startsWith("message.dreadaltar") || k.startsWith("message.asorah.") || k.startsWith("message.chagaroth.") || k.startsWith("message.sacthoth.") || k.startsWith("key.configurator_") || k.startsWith("tooltip.configurator.") ||
+                if (k.startsWith("ac.structure.") || k.startsWith("ac.amplifier.") || k.startsWith("message.ritual.") || k.startsWith("ac.ritual.") || k.startsWith("message.dreadaltar") || k.startsWith("message.asorah.") || k.startsWith("message.chagaroth.") || k.startsWith("message.sacthoth.") || k.startsWith("key.configurator_") || k.startsWith("tooltip.configurator.") ||
                         k.startsWith("message.configurator.") || k.startsWith("message.spiritaltar."))
                     translations.addProperty(k, v);
             });
