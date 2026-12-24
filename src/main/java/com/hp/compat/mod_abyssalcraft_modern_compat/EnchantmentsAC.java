@@ -13,6 +13,8 @@ final class EnchantmentsAC {
     private static final DeferredRegister<Enchantment> ALL = DeferredRegister.create(ForgeRegistries.ENCHANTMENTS, Catalog.NS);
     private static final EnchantmentCategory STAFF = EnchantmentCategory.create("ABYSSALCRAFT_STAFF_OF_RENDING",
             item -> item instanceof RendingStaff);
+    static final RegistryObject<Enchantment> CORAL = ALL.register("coralium", () -> new Infusion(false));
+    static final RegistryObject<Enchantment> DREAD = ALL.register("dread", () -> new Infusion(true));
     static final RegistryObject<Enchantment> SAPPING = ALL.register("sapping", () -> new StaffMagic(false));
     static final RegistryObject<Enchantment> MULTI = ALL.register("multi_rend", () -> new StaffMagic(true));
     static final RegistryObject<Enchantment> LIGHT = ALL.register("light_pierce", LightPierce::new);
@@ -20,8 +22,7 @@ final class EnchantmentsAC {
     static boolean infusion(Enchantment enchantment) { return enchantment instanceof Infusion; }
 
     static void register(IEventBus bus) {
-        ALL.register("coralium", () -> new Infusion(false));
-        ALL.register("dread", () -> new Infusion(true));
+
         ALL.register("iron_wall", IronWall::new);
         ALL.register(bus);
     }

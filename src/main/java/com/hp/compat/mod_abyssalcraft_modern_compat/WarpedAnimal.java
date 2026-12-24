@@ -101,8 +101,11 @@ class WarpedAnimal extends Monster {
             }
             return;
         }
-        if (victim instanceof WarpedAnimal || victim instanceof Mob && victim.hasCustomName()
-                && !victim.getType().is(Tags.EntityTypes.BOSSES)) return;
+        if (victim instanceof Mob mob && mob.hasCustomName() && !mob.getType().is(Tags.EntityTypes.BOSSES)) {
+            Reanimation.get(world).record(mob);
+            return;
+        }
+        if (victim instanceof WarpedAnimal) return;
         var list = transformations.get();
         for (int i = list.size() - 1; i >= 0; i--) {
             var form = Form.parse(list.get(i));

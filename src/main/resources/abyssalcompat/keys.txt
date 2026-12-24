@@ -429,3 +429,5 @@ dreadaltartop tile.dreadaltartop.name
 coraliumfire tile.coraliumfire.name
 dreadfire tile.dreadfire.name
 omotholfire tile.omotholfire.name
+ritualaltar tile.ritualaltar.name
+ritualpedestal tile.ritualpedestal.name

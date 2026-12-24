@@ -156,6 +156,14 @@ final class AbyssalMobs {
     static final RegistryObject<EntityType<Remnant>> REMNANT = TYPES.register("remnant", () ->
             EntityType.Builder.of(Remnant::new, MobCategory.MONSTER).sized(0.6F, 1.95F)
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "remnant"));
+    static final java.util.List<RegistryObject<SoundEvent>> RITUAL_CHANTS = java.util.List.of(
+            sound("chant.cthulhu"),
+            sound("chant.yog_sothoth_1"),
+            sound("chant.yog_sothoth_2"),
+            sound("chant.hastur_1"),
+            sound("chant.hastur_2"),
+            sound("chant.sleeping"),
+            sound("chant.cthugha"));
     static final RegistryObject<SoundEvent> SCREAM = sound("remnant.scream"), YES = sound("remnant.yes"),
             NO = sound("remnant.no"), CHANT = sound("remnant.priest.chant"), SHADOW_DEATH = sound("shadow.death");
     static final RegistryObject<EntityType<Golem.Abyssal>> ABY_GOLEM = TYPES.register("abygolem", () ->

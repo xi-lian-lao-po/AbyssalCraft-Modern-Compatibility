@@ -72,6 +72,9 @@ final class Storage {
             () -> new MenuType<>((id, inventory) -> new TransformerMenu(id, inventory, new SimpleContainer(50), new SimpleContainerData(2)),
                     net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
 
+    static final RegistryObject<BlockEntityType<RitualNode>> RITUAL = TILES.register("ritual_node",
+            () -> BlockEntityType.Builder.of(RitualNode::new, Materials.blocks.get("ritualaltar").get(),
+                    Materials.blocks.get("ritualpedestal").get()).build(null));
     static final RegistryObject<BlockEntityType<EnergyNode>> ENERGY = TILES.register("energy_node",
             () -> BlockEntityType.Builder.of(EnergyNode::new,
                     Catalog.POWER.keySet().stream().map(id -> Materials.blocks.get(id).get()).toArray(Block[]::new)).build(null));

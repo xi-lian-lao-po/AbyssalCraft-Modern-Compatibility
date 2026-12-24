@@ -29,6 +29,16 @@ final class SurfaceOres extends Feature<NoneFeatureConfiguration> {
     static final ForgeConfigSpec.BooleanValue POLLUTE_OCEAN = CONFIG.define("oceanicCoraliumPollution", false);
     static final ForgeConfigSpec.BooleanValue UPWARD_CORAL = CONFIG.define("liquidCoraliumPhysics", false);
     static final ForgeConfigSpec.BooleanValue DISSOLVE_ITEMS = CONFIG.define("antiItemDisintegration", true);
+    static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> RITUAL_DIMENSIONS =
+            CONFIG.defineListAllowEmpty("ritualDimensions", java.util.List.<String>of(),
+                    v -> v instanceof String text && text.matches("[a-z0-9_.-]+:[a-z0-9_./-]+=[0-4]"));
+    static final ForgeConfigSpec.IntValue CORRUPTION_RANGE = CONFIG.defineInRange("corruptionRitualRange", 32, 3, 100);
+    static final ForgeConfigSpec.IntValue CLEANSING_RANGE = CONFIG.defineInRange("cleansingRitualRange", 32, 3, 100);
+    static final ForgeConfigSpec.IntValue PURGING_RANGE = CONFIG.defineInRange("purgingRitualRange", 32, 3, 100);
+    static final ForgeConfigSpec.IntValue CURING_RANGE = CONFIG.defineInRange("curingRitualRange", 32, 3, 100);
+    static final ForgeConfigSpec.IntValue MAX_RITUAL_ENCHANT = CONFIG.defineInRange("enchantmentMaxLevel", 10, 1, 100);
+    static final ForgeConfigSpec.BooleanValue ENCHANT_BOOKS = CONFIG.define("enchantBooks", true);
+    static final ForgeConfigSpec.BooleanValue MERGED_BOOKS = CONFIG.define("enchantMergedBooks", true);
     static final ForgeConfigSpec.BooleanValue BLOCK_PARTICLES = CONFIG.define("particleBlock", true);
     static final ForgeConfigSpec.BooleanValue ENTITY_PARTICLES = CONFIG.define("particleEntity", true);
     static final ForgeConfigSpec.BooleanValue OOZE_EXPIRES = CONFIG.define("oozeExpire", true);

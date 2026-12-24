@@ -31,6 +31,7 @@ final class OblivionCore extends TntBlock {
     static void register(IEventBus bus) {
         TYPES.register(bus);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(DeathbombQueue::tick);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(RitualTerrain::tick);
     }
     private final boolean complete;
     private static final VoxelShape BOMB_SHAPE = box(1.6, 0, 1.6, 16, 12.8, 16);

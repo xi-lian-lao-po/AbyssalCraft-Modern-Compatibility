@@ -29,6 +29,20 @@ final class Tome extends Item implements PotentialItem.Transporter {
     @Override public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
         lines.add(Component.literal((int)energy(stack) + " / " + capacity(stack) + " PE"));
     }
+    @Override public InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
+        Player user = context.getPlayer();
+        if (user == null || !user.isShiftKeyDown()) return InteractionResult.PASS;
+        Level level = context.getLevel();
+        var pos = context.getClickedPos();
+        if (level.getBlockEntity(pos) instanceof RitualNode node && node.center) {
+            if (user instanceof ServerPlayer server && context.getHand() == InteractionHand.MAIN_HAND)
+                node.begin(server, tier);
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+        if (!RitualBlock.form(level, pos, tier, user)) return InteractionResult.PASS;
+        if (!level.isClientSide) level.playSound(null, pos, AbyssalMobs.SCREAM.get(), user.getSoundSource(), 3, 1);
+        return InteractionResult.sidedSuccess(level.isClientSide);
+    }
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack book = player.getItemInHand(hand);
         if (player.isShiftKeyDown()) return InteractionResultHolder.pass(book);
@@ -61,7 +75,22 @@ final class Tome extends Item implements PotentialItem.Transporter {
     }
 
     static final class Pages {
-        static final List<Page> ALL = Catalog.lines("pages").stream().map(Page::parse).toList();
+        static final List<Page> ALL = collect();
+
+        private static List<Page> collect() {
+            var pages = new ArrayList<>(Catalog.lines("pages").stream().map(Page::parse).toList());
+            String[] chapters = {"necronomicon.normal", "necronomicon.information.abyssal", "necronomicon.information.dreadlands",
+                    "necronomicon.information.omothol", "item.abyssalcraft.abyssalnomicon"};
+            for (int tier = 0; tier < chapters.length; tier++) for (var rite : Rite.ALL) {
+                if (rite.tier() != tier || rite.kind().equals("House")) continue;
+                String module = rite.kind().equals("Enchantment") ? "plagueEnchantments" : "-";
+                String display = "rite:" + rite.id();
+                for (String suffix : List.of("", ".desc"))
+                    pages.add(new Page("necronomicon.rituals", chapters[tier], "ac.ritual." + rite.id() + suffix,
+                            tier, display, "-", module));
+            }
+            return List.copyOf(pages);
+        }
     }
 
     static final class Reader extends AbstractContainerMenu {

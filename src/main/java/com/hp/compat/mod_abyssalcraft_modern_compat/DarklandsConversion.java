@@ -15,7 +15,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 final class DarklandsConversion {
     private static final ResourceKey<Biome> DARKLANDS = ResourceKey.create(Registries.BIOME,
             ResourceLocation.fromNamespaceAndPath(Catalog.NS, "darklands"));
-    private static final Map<Block, String> REPLACEMENTS = replacements();
+    static final Map<Block, String> REPLACEMENTS = replacements();
     private long origin;
     private String dimension = "";
     private int retry;

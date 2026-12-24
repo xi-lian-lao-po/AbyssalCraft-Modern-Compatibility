@@ -84,3 +84,6 @@ Adapted AbyssalCraft 1.11.3 MapGenAbyStronghold and StructureAbyStrongholdPieces
 
 2026-12-24  HP
 Adapted AbyssalCraft 1.11.3 DarklandsStructureGenerator, AChouse1/2, ACscion1/2 and six overworld shrine and ritual ground generators. Original placement data is read locally.
+
+2026-12-24  HP
+Adapted AbyssalCraft ritual formation, pedestal inventory, recipe definitions, rituals, resurrection data, biome changes, temple renewal and Necronomicon ritual pages for Forge 1.20.1. All textures, translations, sounds and structure templates are resolved from the verified local source archive at runtime.

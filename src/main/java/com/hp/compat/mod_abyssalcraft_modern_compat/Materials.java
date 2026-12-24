@@ -77,7 +77,7 @@ final class Materials {
     }
 
     private static String group(String id) {
-        if (Catalog.FLAMES.contains(id) || id.equals("engraver_on") || Catalog.ENCOUNTERS.contains(id) && !id.equals("shoggothbiomass")) return "";
+        if (id.equals("ritualaltar") || id.equals("ritualpedestal") || Catalog.FLAMES.contains(id) || id.equals("engraver_on") || Catalog.ENCOUNTERS.contains(id) && !id.equals("shoggothbiomass")) return "";
         if (id.startsWith("scroll_")) return "acspells";
         if (Catalog.CRYSTALS.containsKey(id)) return "accrystals";
         if (id.startsWith("dreadaltar") || id.equals("spirit_altar") || id.equals("materializer") || id.equals("solidlava") || Catalog.GHOUL_HEADS.contains(id) || id.equals("psdl") || id.equals("energydepositioner") || Catalog.POWER.containsKey(id) || Catalog.PLANTS.contains(id) || id.equals("statetransformer") || Catalog.decorativeStatue(id) || Catalog.activeStatue(id) || id.equals("monolithpillar") || id.equals("crate") || id.equals("engraver") || id.equals("crystallizer") || id.equals("transmutator")) return "acdblocks";
@@ -110,6 +110,7 @@ final class Materials {
         if (Catalog.PLANTS.contains(id) || Catalog.SOILS.contains(id)) return Vegetation.create(id);
         if (Catalog.CRYSTALS.containsKey(id)) return new Cluster();
         if (id.equals("fire")) return new MimicFire();
+        if (id.equals("ritualaltar") || id.equals("ritualpedestal")) return new RitualBlock(id.equals("ritualaltar"));
         if (Catalog.FLAMES.contains(id)) return new GatewayFlame(Catalog.FLAMES.indexOf(id));
         if (GatewayRoute.PORTALS.contains(id)) return new Gateway(GatewayRoute.PORTALS.indexOf(id));
         if (id.equals("psdl")) return new Powerstone();

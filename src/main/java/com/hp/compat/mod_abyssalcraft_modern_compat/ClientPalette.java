@@ -42,6 +42,8 @@ final class ClientPalette {
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerBlockEntityRenderer(Storage.ENERGY.get(), EnergyPedestalRenderer::new));
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerBlockEntityRenderer(Storage.RITUAL.get(), RitualRenderer::new));
+        bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerEntityRenderer(OblivionCore.TYPE.get(), CoreRenderer::new));
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerEntityRenderer(OblivionCore.BOMB.get(), CoreRenderer::new));

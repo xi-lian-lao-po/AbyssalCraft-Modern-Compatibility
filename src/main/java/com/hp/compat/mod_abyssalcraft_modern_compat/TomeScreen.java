@@ -141,6 +141,62 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
         }
     }
     private List<Integer> pages() { return index.get(group).get(chapter); }
+    private final Map<String, ItemStack[]> alternatives = new HashMap<>();
+    private static final int[] RING_X = {58, 84, 94, 84, 58, 32, 22, 32};
+    private static final int[] RING_Y = {30, 40, 66, 92, 103, 92, 66, 40};
+
+    private ItemStack offering(String key) {
+        if (key.equals("-") || key.equals("?")) return ItemStack.EMPTY;
+        ItemStack[] choices = alternatives.computeIfAbsent(key, token -> {
+            if (token.startsWith("#"))
+                return Ingredient.of(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
+                        ResourceLocation.parse(token.substring(1)))).getItems();
+            return Arrays.stream(token.split("\\|")).map(k -> {
+                var stack = stack(k.startsWith("*") ? k.substring(1) : k);
+                if (stack.is(Items.POTION)) net.minecraft.world.item.alchemy.PotionUtils.setPotion(stack, net.minecraft.world.item.alchemy.Potions.WATER);
+                return stack;
+            }).toArray(ItemStack[]::new);
+        });
+        return choices.length == 0 ? ItemStack.EMPTY : choices[(int)((minecraft.level.getGameTime() / 20) % choices.length)];
+    }
+    private void ritual(GuiGraphics g, Rite rite, int mx, int my) {
+        g.blit(texture("necronomicon/ritual"), leftPos, topPos, 0, 0, 256, 256);
+        if (!rite.center().equals("-") && !rite.center().equals("?"))
+            g.blit(texture("necronomicon/ritual_infusion"), leftPos, topPos, 0, 0, 256, 256);
+        boolean conversion = rite.kind().equals("Transformation");
+        if (!rite.result().equals("-") && !conversion) {
+            g.blit(texture("necronomicon/ritual_creation"), leftPos, topPos, 0, 0, 256, 256);
+            item(g, offering(rite.result()), leftPos + 58, topPos + 139, mx, my);
+        }
+        item(g, offering(rite.center()), leftPos + 58, topPos + 66, mx, my);
+        for (int i = 0; i < rite.layout().size(); i++) {
+            String key = rite.layout().get(i);
+            if (conversion) key += "|" + rite.result();
+            item(g, offering(key), leftPos + RING_X[i], topPos + RING_Y[i], mx, my);
+        }
+        link(g, Component.literal(rite.cost() + " PE"), leftPos + 32, topPos + 124, 79, null, mx, my);
+        int right = leftPos + 135;
+        String place = switch (rite.dimension()) {
+            case "minecraft:overworld" -> "necronomicon.information.overworld";
+            case "abyssalcraft:abyssal_wasteland" -> "necronomicon.information.abyssal";
+            case "abyssalcraft:dreadlands" -> "necronomicon.information.dreadlands";
+            case "abyssalcraft:omothol" -> "necronomicon.information.omothol";
+            default -> "necronomicon.anywhere";
+        };
+        link(g, Component.translatable(place), right, topPos + 30, 105, null, mx, my);
+        var lines = font.split(Component.translatable("ac.ritual." + rite.id() + ".desc"), 105);
+        int limit = (rite.living() ? 101 : 114) / font.lineHeight;
+        overflow = Math.max(0, lines.size() - limit);
+        int first = Math.min(scroll, overflow);
+        for (int i = 0; i < limit && first + i < lines.size(); i++)
+            g.drawString(font, lines.get(first + i), right, topPos + 44 + i * font.lineHeight, INK, false);
+        if (rite.living()) link(g, Component.translatable("necronomicon.sacrifice"), right, topPos + 146, 105, null, mx, my);
+        if (overflow > 0) g.drawString(font, first < overflow ? "↓" : "↑", right + 101, topPos + 145, RED, false);
+        g.drawString(font, (spread / 2 + 1) + " / " + pages().size() / 2, leftPos + 104, topPos + 164, RED, false);
+        if (spread >= 10) link(g, Component.literal("◀◀"), leftPos + 38, topPos + 164, 24, () -> turn(-10), mx, my);
+        if (spread + 10 < pages().size()) link(g, Component.literal("▶▶"), leftPos + 191, topPos + 164, 24, () -> turn(10), mx, my);
+    }
+
     private void leaf(GuiGraphics g, int side, int mx, int my) {
         int n = spread + side;
         if (n >= pages().size()) return;
@@ -148,6 +204,10 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
         var page = Tome.Pages.ALL.get(id);
         int x = leftPos + 17 + 118 * side;
         boolean open = menu.unlocked.get(id);
+        if (open && page.display().startsWith("rite:")) {
+            if (side == 0) ritual(g, Rite.named(page.display().substring(5)), mx, my);
+            return;
+        }
         int start = open ? picture(g, page.display(), leftPos + 123 * side, mx, my) : 50;
         List<FormattedCharSequence> lines = font.split(Component.translatable(open ? page.text() : "necronomicon.locked"), 105);
         int limit = (162 - start) / font.lineHeight;
@@ -183,7 +243,10 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
             if (spread > 0) link(g, Component.literal("◀"), leftPos + 20, topPos + 164, 22, () -> turn(-2), mx, my);
             if (spread + 2 < pages().size()) link(g, Component.literal("▶"), leftPos + 222, topPos + 164, 16, () -> turn(2), mx, my);
         }
-        link(g, Component.translatable(group == null ? "necronomicon.index" : group), leftPos + 17, topPos + 14, 105,
+        var current = chapter == null ? null : Tome.Pages.ALL.get(pages().get(spread));
+        String heading = current != null && current.display().startsWith("rite:") ? current.text()
+                : group == null ? "necronomicon.index" : group;
+        link(g, Component.translatable(heading), leftPos + 17, topPos + 14, 105,
                 group == null ? null : this::back, mx, my);
         link(g, chapter == null ? title : Component.translatable(chapter), leftPos + 135, topPos + 14, 105,
                 group == null ? null : () -> { group = chapter = null; scroll = spread = 0; }, mx, my);

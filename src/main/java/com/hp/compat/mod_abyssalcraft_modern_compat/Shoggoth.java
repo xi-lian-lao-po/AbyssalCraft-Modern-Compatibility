@@ -177,7 +177,7 @@ final class Shoggoth extends Monster {
         timer = Math.max(0, tag.getInt("MonolithTimer"));
     }
 
-    private static boolean edible(LivingEntity victim) {
+    static boolean edible(LivingEntity victim) {
         return victim instanceof Animal || victim instanceof AmbientCreature || victim instanceof WaterAnimal
                 || victim instanceof WarpedAnimal || victim instanceof Spider;
     }

@@ -69,6 +69,21 @@ final class OmotholTemple extends Structure {
         }));
     }
 
+    static void restore(net.minecraft.server.level.ServerLevel world, net.minecraft.server.level.ServerPlayer player) {
+        var anchor = new BlockPos(4, 53, 7);
+        while (anchor.getY() > 2 && world.isEmptyBlock(anchor)) anchor = anchor.below();
+        var start = anchor.offset(-4, -2, -1);
+        var manager = world.getStructureManager();
+        for (var part : LAYOUT) if (manager.get(part.id()).isEmpty()) return;
+        for (var part : LAYOUT) {
+            var pos = start.offset(part.x(), 0, part.z());
+            manager.get(part.id()).orElseThrow().placeInWorld(world, pos, pos, Part.settings(), world.random, 2);
+        }
+        RitualBlock.form(world, new BlockPos(4, 54, 85), 4, player);
+        for (var target : world.players()) target.displayClientMessage(net.minecraft.network.chat.Component.literal("J'zahar: ")
+                .append(net.minecraft.network.chat.Component.translatable("message.jzahar.respawn", player.getName())), false);
+    }
+
     private static final class Part extends TemplateStructurePiece {
         private static StructurePlaceSettings settings() {
             return new StructurePlaceSettings().setIgnoreEntities(true).setKeepLiquids(false)

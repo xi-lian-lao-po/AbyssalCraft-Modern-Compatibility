@@ -30,6 +30,7 @@ final class Catalog {
     static final List<String> GHOUL_HEADS = List.of("dghead", "phead", "whead", "ohead");
     static final List<String> ENCOUNTERS = List.of("chagarothspawner", "dreadguardspawner",
             "gatekeeperminionspawner", "jzaharspawner", "shoggothbiomass");
+    static final List<String> RITUAL_STONES = List.of("cobblestone", "darkstone_cobblestone", "abyssal_stone_brick", "coralium_stone_brick", "dreadstone_brick", "abyssalnite_stone_brick", "ethaxium_brick", "dark_ethaxium_brick");
     static final Set<String> BLOCKS = new LinkedHashSet<>();
     static final Set<String> ITEMS = new LinkedHashSet<>();
     static final List<String> TABS = List.of("acblocks", "acitems", "actools", "acctools", "acfood", "accrystals", "accoins", "acdblocks", "acspells");
@@ -58,6 +59,7 @@ final class Catalog {
         }
         BLOCKS.addAll(BUILDINGS.keySet());
         BLOCKS.add("crate");
+        BLOCKS.addAll(List.of("ritualaltar", "ritualpedestal"));
         BLOCKS.add("engraver");
         BLOCKS.add("engraver_on");
         BLOCKS.addAll(ENCOUNTERS);

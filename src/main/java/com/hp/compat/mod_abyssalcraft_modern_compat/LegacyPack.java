@@ -248,6 +248,7 @@ final class LegacyPack {
         var sounds = new JsonObject();
         var soundNames = new ArrayList<>(List.of("abyssalzombie.idle", "abyssalzombie.hit", "abyssalzombie.death"));
         soundNames.addAll(RemnantData.SOUNDS);
+        soundNames.addAll(List.of("chant.cthulhu", "chant.yog_sothoth_1", "chant.yog_sothoth_2", "chant.hastur_1", "chant.hastur_2", "chant.sleeping", "chant.cthugha"));
         soundNames.addAll(List.of("ghoul.pete.idle", "ghoul.wilson.idle", "ghoul.orange.idle"));
         soundNames.addAll(List.of("shoggoth.idle", "shoggoth.hit", "shoggoth.death", "shoggoth.step", "shoggoth.shoot", "shoggoth.consume", "shoggoth.birth"));
         soundNames.addAll(List.of("jzahar.charge", "jzahar.blast", "jzahar.shout", "jzahar.earthquake", "jzahar.implosion", "jzahar.black_hole"));
@@ -282,6 +283,8 @@ final class LegacyPack {
                 files.put(path, entry.getValue());
             } else if (path.startsWith("models/")) {
                 var model = parse(entry.getValue());
+                if (path.startsWith("models/block/ritualaltar") || path.startsWith("models/block/ritualpedestal"))
+                    model.addProperty("render_type", "minecraft:cutout");
                 if (path.equals("models/item/fire.json"))
                     model.getAsJsonObject("textures").addProperty("layer0", "minecraft:block/fire_0");
                 if (path.equals("models/block/coraliumfire.json") || path.equals("models/block/dreadfire.json")
@@ -335,6 +338,21 @@ final class LegacyPack {
                 bucket.addProperty("loader", "forge:fluid_container");
                 bucket.addProperty("fluid", PREFIX + (id.equals("cwater") ? "liquidcoralium" : "liquidantimatter"));
                 files.put("models/item/" + id + ".json", encode(bucket));
+                continue;
+            }
+            if (id.equals("ritualaltar") || id.equals("ritualpedestal")) {
+                var variants = new JsonObject();
+                for (int material = 0; material < RITUAL_STONES.size(); material++) {
+                    var ref = new JsonObject();
+                    ref.addProperty("model", PREFIX + "block/" + id + "_" + material);
+                    variants.add("material=" + RITUAL_STONES.get(material), ref);
+                }
+                var state = new JsonObject();
+                state.add("variants", variants);
+                files.put("blockstates/" + id + ".json", encode(state));
+                var icon = new JsonObject();
+                icon.addProperty("parent", PREFIX + "block/" + id + "_0");
+                files.put("models/item/" + id + ".json", encode(icon));
                 continue;
             }
             if (id.equals("fire")) {
@@ -579,7 +597,7 @@ final class LegacyPack {
                     path.startsWith("lang/zh_") ? citizen + "刷怪蛋" : citizen + " Spawn Egg");
             for (String key : keys.keySet()) if (key.startsWith("subtitle.abyssalcraft.abyssalzombie.")
                     || key.startsWith("subtitle.abyssalcraft.remnant.") || key.startsWith("subtitle.abyssalcraft.shadow.")
-                    || key.startsWith("subtitle.abyssalcraft.jzahar.") || key.startsWith("message.jzahar.")
+                    || key.startsWith("subtitle.abyssalcraft.chant.") || key.startsWith("subtitle.abyssalcraft.jzahar.") || key.startsWith("message.jzahar.")
                     || key.startsWith("subtitle.abyssalcraft.shoggoth.") || key.startsWith("subtitle.abyssalcraft.antiplayer.") || key.startsWith("subtitle.abyssalcraft.golem.") || key.startsWith("subtitle.abyssalcraft.dreadspawn.") || key.startsWith("subtitle.abyssalcraft.dreadguard.") || key.startsWith("subtitle.abyssalcraft.sacthoth.") || key.startsWith("subtitle.abyssalcraft.ghoul.") || key.startsWith("message.remnant."))
                 translations.addProperty(key, keys.get(key));
             translations.addProperty("entity.abyssalcraft.primedodb", keys.get("entity.abyssalcraft.Primed ODB.name"));
@@ -595,6 +613,7 @@ final class LegacyPack {
             translations.addProperty("house.abyssalcraft.inverted", chinese ? "反转小屋，还是没有门窗。" : "Inverted house, still missing its door and windows.");
             translations.addProperty("house.abyssalcraft.small", chinese ? "一间没有门窗的小屋。" : "A little house without a door or windows.");
             translations.addProperty("house.abyssalcraft.blocked", chinese ? "建筑范围内有受保护或未加载的位置。" : "The building area contains protected or unloaded positions.");
+            translations.addProperty("biome.abyssalcraft.purged", path.equals("lang/zh_cn.lang") ? "肃清之地" : "Purged");
             String[] regions = {"darklands", "darklands_forest", "darklands_plains", "darklands_hills", "darklands_mountains",
                     "abyssal_wastelands", "dreadlands", "purified_dreadlands", "dreadlands_forest", "dreadlands_mountains", "omothol", "dark_realm"};
             String[] names = path.equals("lang/zh_cn.lang")
@@ -634,7 +653,7 @@ final class LegacyPack {
                     "tooltip.gatekeeperessence.2", "tooltip.corbow.1", "tooltip.corbow.2"))
                 translations.addProperty(key, Objects.requireNonNull(keys.get(key), key).replace("%d", "%s").replace("%1$d", "%1$s"));
             keys.forEach((k, v) -> {
-                if (k.startsWith("message.dreadaltar") || k.startsWith("message.asorah.") || k.startsWith("message.chagaroth.") || k.startsWith("message.sacthoth.") || k.startsWith("key.configurator_") || k.startsWith("tooltip.configurator.") ||
+                if (k.startsWith("message.ritual.") || k.startsWith("ac.ritual.") || k.startsWith("message.dreadaltar") || k.startsWith("message.asorah.") || k.startsWith("message.chagaroth.") || k.startsWith("message.sacthoth.") || k.startsWith("key.configurator_") || k.startsWith("tooltip.configurator.") ||
                         k.startsWith("message.configurator.") || k.startsWith("message.spiritaltar."))
                     translations.addProperty(k, v);
             });

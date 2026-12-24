@@ -1,0 +1,119 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:cobblestone",
+          "conditions": [
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "abyssalcraft:ritualpedestal",
+              "properties": {
+                "material": "cobblestone"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "abyssalcraft:darkstone_cobble",
+          "conditions": [
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "abyssalcraft:ritualpedestal",
+              "properties": {
+                "material": "darkstone_cobblestone"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "abyssalcraft:abyssalcobblestone",
+          "conditions": [
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "abyssalcraft:ritualpedestal",
+              "properties": {
+                "material": "abyssal_stone_brick"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "abyssalcraft:coraliumcobblestone",
+          "conditions": [
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "abyssalcraft:ritualpedestal",
+              "properties": {
+                "material": "coralium_stone_brick"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "abyssalcraft:dreadstonecobblestone",
+          "conditions": [
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "abyssalcraft:ritualpedestal",
+              "properties": {
+                "material": "dreadstone_brick"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "abyssalcraft:abyssalnitecobblestone",
+          "conditions": [
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "abyssalcraft:ritualpedestal",
+              "properties": {
+                "material": "abyssalnite_stone_brick"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "abyssalcraft:ethaxiumbrick",
+          "conditions": [
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "abyssalcraft:ritualpedestal",
+              "properties": {
+                "material": "ethaxium_brick"
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "abyssalcraft:darkethaxiumbrick",
+          "conditions": [
+            {
+              "condition": "minecraft:block_state_property",
+              "block": "abyssalcraft:ritualpedestal",
+              "properties": {
+                "material": "dark_ethaxium_brick"
+              }
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ]
+    }
+  ]
+}
