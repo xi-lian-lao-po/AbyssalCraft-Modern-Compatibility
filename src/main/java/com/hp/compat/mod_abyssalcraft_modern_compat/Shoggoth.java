@@ -28,7 +28,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.entity.PartEntity;
 import net.minecraftforge.event.ForgeEventFactory;
-import net.minecraftforge.fml.ModList;
 
 final class Shoggoth extends Monster {
     private static final EntityDataAccessor<Boolean> CHILD = SynchedEntityData.defineId(Shoggoth.class, EntityDataSerializers.BOOLEAN);
@@ -257,11 +256,7 @@ final class Shoggoth extends Monster {
             AcidSpit.spray(this, true);
         }
         if (source.is(DamageTypes.CACTUS)) return false;
-        if (switch (source.getMsgId()) {
-            case "fission_burn", "fatal_rads" -> ModList.get().isLoaded("nuclearcraft");
-            case "nuclearBlast", "digamma", "radiation" -> ModList.get().isLoaded("hbm");
-            default -> false;
-        }) return false;
+        if (Afflictions.radiation(source)) return false;
         return super.hurt(source, amount);
     }
     @Override public boolean killedEntity(ServerLevel world, LivingEntity target) {

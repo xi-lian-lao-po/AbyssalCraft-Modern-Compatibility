@@ -59,13 +59,33 @@ final class DarklandsFeatures extends Feature<NoneFeatureConfiguration> {
             }
         }
         if (id.equals("darklands_mountains")) {
+            // 旧区段以 16 对齐，段底不低于 60 的第一个区段从 Y=64 起。
+            var chunk = level.getChunk(origin);
+            var stone = Vegetation.block("darkstone").defaultBlockState();
+            var mountain = biome.unwrapKey().orElseThrow();
+            boolean[] columns = new boolean[256];
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                var top = level.getHeightmapPos(Heightmap.Types.WORLD_SURFACE_WG, origin.offset(x, 0, z)).below();
+                columns[x * 16 + z] = level.getBiome(top).is(mountain);
+            }
+            for (int sy = Math.max(4, chunk.getMinSection()); sy < chunk.getMaxSection(); sy++) {
+                var section = chunk.getSection(chunk.getSectionIndexFromSectionY(sy));
+                if (!section.maybeHas(state -> state.is(Blocks.STONE))) continue;
+                for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+                    if (!columns[x * 16 + z]) continue;
+                    for (int y = 0; y < 16; y++) if (section.getBlockState(x, y, z).is(Blocks.STONE)) {
+                        section.setBlockState(x, y, z, stone);
+                        placed = true;
+                    }
+                }
+            }
             for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
                 var surface = level.getHeightmapPos(Heightmap.Types.WORLD_SURFACE_WG, origin.offset(x, 0, z)).below();
-                if (!level.getBiome(surface).is(biome.unwrapKey().orElseThrow())) continue;
+                if (!columns[x * 16 + z]) continue;
                 for (int depth = 0; depth < 4; depth++) {
                     BlockPos pos = surface.below(depth);
                     var state = level.getBlockState(pos);
-                    if (!state.is(Blocks.GRASS_BLOCK) && !state.is(Blocks.DIRT) && !state.is(Blocks.STONE)) break;
+                    if (!state.is(Blocks.GRASS_BLOCK) && !state.is(Blocks.DIRT) && !state.is(Blocks.STONE) && !state.is(stone.getBlock())) break;
                     level.setBlock(pos, Vegetation.block("darkstone").defaultBlockState(), 2);
                     placed = true;
                 }

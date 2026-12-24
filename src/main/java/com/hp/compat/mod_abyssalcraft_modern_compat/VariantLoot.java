@@ -18,7 +18,10 @@ final class VariantLoot extends LootItemConditionalFunction {
             () -> new LootItemFunctionType(new Codec()));
     private final List<Item> variants;
 
-    static void register(IEventBus bus) { FUNCTIONS.register(bus); }
+    static void register(IEventBus bus) {
+        FUNCTIONS.register(bus);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(ChestAdditions::load);
+    }
 
     private VariantLoot(LootItemCondition[] conditions, List<Item> variants) {
         super(conditions);

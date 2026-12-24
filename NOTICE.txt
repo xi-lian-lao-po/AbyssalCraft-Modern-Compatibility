@@ -96,3 +96,6 @@ Adapted scrolls, spell registrations, spellbook inventory, casting, mining, spel
 
 2026-12-24  HP
 Adapted advancement loading, knowledge override, purge restrictions, tilling and ritual dialogue from the AbyssalCraft 1.11.3 gameplay rules.
+
+2026-12-24  HP
+Adapted realm travel, shadow transformations, immunity, crystal furnace fuels, boss scrolls, Darklands village materials and weighted loot from AbyssalCraft 1.11.3.

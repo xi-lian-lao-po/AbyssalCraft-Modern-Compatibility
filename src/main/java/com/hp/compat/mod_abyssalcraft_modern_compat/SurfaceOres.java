@@ -65,6 +65,7 @@ final class SurfaceOres extends Feature<NoneFeatureConfiguration> {
         FEATURES.register("shoggoth_lair", ShoggothLair::new);
         FEATURES.register("omothol_city", OmotholCity::new);
         FEATURES.register(bus);
+        VillagePalette.PROCESSORS.register(bus);
         ModuleOption.configure(CONFIG);
         DarklandsPlacement.configure(CONFIG);
         DarklandsRuins.configure(CONFIG);

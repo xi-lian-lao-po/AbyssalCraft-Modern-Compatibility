@@ -42,6 +42,9 @@ final class CrystalRecipes {
             }
         });
     }
+    static void classicFuel(net.minecraftforge.event.furnace.FurnaceFuelBurnTimeEvent event) {
+        if (!ModuleOption.enabled("crystalRework") && event.getItemStack().is(CRYSTALS)) event.setBurnTime(1000);
+    }
     static int fuel(ItemStack stack) {
         if (stack.isEmpty()) return 0;
         // 经典模式的原始事件最后一次赋值覆盖各类水晶的早期赋值。

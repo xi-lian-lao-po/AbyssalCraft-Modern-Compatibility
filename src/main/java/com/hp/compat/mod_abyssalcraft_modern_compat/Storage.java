@@ -114,6 +114,7 @@ final class Storage {
             Transmutation.prepare();
             MatterRecipes.prepare();
         }));
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(CrystalRecipes::classicFuel);
         PARTICLES.register(bus);
         TILES.register(bus);
         MENUS.register(bus);

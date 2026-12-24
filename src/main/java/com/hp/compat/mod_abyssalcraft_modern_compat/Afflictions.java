@@ -198,11 +198,26 @@ final class Afflictions extends MobEffect {
         if (target.level().isClientSide) return;
         var damage = event.getSource();
         var attacker = damage.getEntity() instanceof LivingEntity source ? source : null;
-        if ((damage.is(DREAD_DAMAGE) || attacker != null && listed(attacker, "dread_carriers")) && DREAD.get().immune(target)
+        if (radiation(damage) && DREAD.get().immune(target)) {
+            event.setCanceled(true);
+            if (AbyssalMobs.hardcore.get() && listed(target, "dread_carriers")) target.heal(event.getAmount());
+            return;
+        }
+        if (listed(target, "omothol_entities") && (attacker != null && listed(attacker, "omothol_entities")
+                || damage.is(ANTI_DAMAGE) || damage.is(ACID) || damage.is(DamageTypes.MAGIC))
+                || target instanceof Player player && damage.is(CORAL_DAMAGE) && coralPlayer(player)
+                || (damage.is(DREAD_DAMAGE) || attacker != null && listed(attacker, "dread_carriers")) && DREAD.get().immune(target)
                 || !(target instanceof Player) && (damage.is(CORAL_DAMAGE) || attacker != null && listed(attacker, "coralium_carriers")) && CORAL.get().immune(target)
                 || (damage.is(ANTI_DAMAGE) || attacker != null && listed(attacker, "anti_entities")) && listed(target, "anti_entities")
                 || (damage.is(SHADOW) || attacker != null && listed(attacker, "shadow_entities")) && listed(target, "shadow_entities"))
             event.setCanceled(true);
+    }
+    static boolean radiation(DamageSource source) {
+        return switch (source.getMsgId()) {
+            case "fission_burn", "fatal_rads" -> net.minecraftforge.fml.ModList.get().isLoaded("nuclearcraft");
+            case "nuclearBlast", "digamma", "radiation" -> net.minecraftforge.fml.ModList.get().isLoaded("hbm");
+            default -> false;
+        };
     }
     static final ResourceKey<DamageType> SHADOW = damage("shadow");
 

@@ -20,7 +20,7 @@ record ModuleOption(String option) implements ICondition {
     static ForgeConfigSpec.DoubleValue overlay;
 
     static void configure(ForgeConfigSpec.Builder builder) {
-        for (String name : List.of("foodstuff", "upgradeKits", "crystalRework", "smeltingRecipes", "armorPotionEffects", "nightVisionEverywhere", "plagueEnchantments"))
+        for (String name : List.of("foodstuff", "upgradeKits", "crystalRework", "smeltingRecipes", "armorPotionEffects", "nightVisionEverywhere", "plagueEnchantments", "lootTableContent"))
             FLAGS.put(name, builder.define(name, true));
         for (String key : List.of("abyssal_stone_brick_slab", "abyssal_stone_brick_stairs", "abyssal_cobblestone_stairs"))
             FLAGS.put(key, builder.define(key, true));

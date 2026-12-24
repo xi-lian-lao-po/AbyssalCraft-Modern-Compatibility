@@ -98,21 +98,20 @@ class WarpedAnimal extends Monster {
             } else if (event.getSource().getEntity() instanceof AntiFighter.Mirror mirror && player.getRandom().nextBoolean()) {
                 Antimatter.convert(player);
                 world.levelEvent(1016, mirror.blockPosition(), 0);
+                return;
             }
-            return;
-        }
-        if (victim instanceof Mob mob && mob.hasCustomName() && !mob.getType().is(Tags.EntityTypes.BOSSES)) {
+        } else if (victim instanceof Mob mob && mob.hasCustomName() && !mob.getType().is(Tags.EntityTypes.BOSSES)) {
             Reanimation.get(world).record(mob);
-            return;
+        } else if (!(victim instanceof WarpedAnimal)) {
+            var list = transformations.get();
+            for (int i = list.size() - 1; i >= 0; i--) {
+                var form = Form.parse(list.get(i));
+                if (form == null || !form.id.equals(EntityType.getKey(victim.getType()))) continue;
+                if (world.random.nextFloat() < form.chance && transform(world, victim, form.species)) return;
+                break;
+            }
         }
-        if (victim instanceof WarpedAnimal) return;
-        var list = transformations.get();
-        for (int i = list.size() - 1; i >= 0; i--) {
-            var form = Form.parse(list.get(i));
-            if (form == null || !form.id.equals(EntityType.getKey(victim.getType()))) continue;
-            if (world.random.nextFloat() < form.chance) transform(world, victim, form.species);
-            break;
-        }
+        RealmEvents.shadowDeath(world, event);
     }
     private static boolean transform(ServerLevel world, LivingEntity from, Species species) {
         var type = AbyssalMobs.ANIMALS.get(species.id(true)).get();

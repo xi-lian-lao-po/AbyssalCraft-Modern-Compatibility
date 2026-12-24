@@ -249,6 +249,7 @@ final class AbyssalMobs {
         EGGS.register("abyssalzombie_spawn_egg", () -> new ForgeSpawnEggItem(ZOMBIE, 0x36A880, 0x052824, new Item.Properties()));
         EGGS.register("remnant_spawn_egg", () -> new ForgeSpawnEggItem(REMNANT, 0x133133, 0x342122, new Item.Properties()));
         EGGS.register("jzaharminion_spawn_egg", () -> new ForgeSpawnEggItem(MINION, 0x133133, 0x342122, new Item.Properties()));
+        RealmEvents.register(MinecraftForge.EVENT_BUS);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, WarpedAnimal::death);
         for (var species : WarpedAnimal.Species.values()) for (boolean demon : new boolean[]{false, true}) {
             String animal = species.id(demon);

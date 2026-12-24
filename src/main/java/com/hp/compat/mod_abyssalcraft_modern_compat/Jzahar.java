@@ -27,7 +27,6 @@ import net.minecraft.world.level.*;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.*;
 import net.minecraftforge.entity.PartEntity;
-import net.minecraftforge.fml.ModList;
 
 final class Jzahar extends Monster implements RangedAttackMob {
     private static final String[] KEYS = {"EarthquakeTime", "BlackHoleTime", "ImplosionTime", "ShoutTime", "CooldownTime"};
@@ -148,11 +147,7 @@ final class Jzahar extends Monster implements RangedAttackMob {
         if (source.is(DamageTypes.GENERIC_KILL)) return super.hurt(source, damage);
         if (damage >= 20) damage = 5 + random.nextInt(5);
         if (source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_EXPLOSION)
-                || source.is(DamageTypes.MAGIC) || source.is(DamageTypes.INDIRECT_MAGIC) || switch (source.getMsgId()) {
-                    case "fission_burn", "fatal_rads" -> ModList.get().isLoaded("nuclearcraft");
-                    case "nuclearBlast", "digamma", "radiation" -> ModList.get().isLoaded("hbm");
-                    default -> false;
-                }) return false;
+                || source.is(DamageTypes.MAGIC) || source.is(DamageTypes.INDIRECT_MAGIC) || Afflictions.radiation(source)) return false;
         if (source.is(DamageTypes.FELL_OUT_OF_WORLD) && getY() <= 0 && !level().isClientSide) {
             discard();
             return false;
