@@ -6,6 +6,10 @@ import net.minecraft.nbt.*;
 import static com.hp.compat.mod_abyssalcraft_modern_compat.Catalog.*;
 
 final class LegacyParts {
+    private static final Map<String, List<net.minecraft.core.BlockPos>> BRICKS = new HashMap<>();
+    static List<net.minecraft.core.BlockPos> bricks(String part) {
+        return Objects.requireNonNull(BRICKS.get("structures/" + part + ".nbt"), part);
+    }
     private static final List<String> FILES = lines("structures");
     private static final List<String> DYES = List.of("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
             "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black");
@@ -23,6 +27,18 @@ final class LegacyParts {
             try {
                 CompoundTag root = NbtIo.readCompressed(new ByteArrayInputStream(input.get(path)));
                 convert(root);
+                // 现代模板加载器会重排方块，提前保留原 NBT 顺序，避免裂纹随机数落到不同位置。
+                if (path.startsWith("structures/chagarothlair/")) {
+                    var order = new ArrayList<net.minecraft.core.BlockPos>();
+                    var palette = root.getList("palette", Tag.TAG_COMPOUND);
+                    for (var entry : root.getList("blocks", Tag.TAG_COMPOUND)) {
+                        var row = (CompoundTag)entry;
+                        if (!palette.getCompound(row.getInt("state")).getString("Name").equals(PREFIX + "dreadbrick")) continue;
+                        var pos = row.getList("pos", Tag.TAG_INT);
+                        order.add(new net.minecraft.core.BlockPos(pos.getInt(0), pos.getInt(1), pos.getInt(2)));
+                    }
+                    BRICKS.put(path, List.copyOf(order));
+                }
                 var buffer = new ByteArrayOutputStream();
                 NbtIo.writeCompressed(root, buffer);
                 output.put(path, buffer.toByteArray());

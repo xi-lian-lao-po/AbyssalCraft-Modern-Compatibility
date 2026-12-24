@@ -10,7 +10,40 @@
     "fog_color": 3344392,
     "sky_color": 0
   },
-  "spawners": {},
+  "spawners": {
+    "monster": [
+      {
+        "type": "abyssalcraft:dreadspawn",
+        "weight": 30,
+        "minCount": 1,
+        "maxCount": 2
+      },
+      {
+        "type": "abyssalcraft:chagarothfist",
+        "weight": 2,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "type": "abyssalcraft:greaterdreadspawn",
+        "weight": 5,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "type": "abyssalcraft:dreadguard",
+        "weight": 8,
+        "minCount": 1,
+        "maxCount": 1
+      },
+      {
+        "type": "abyssalcraft:lesserdreadbeast",
+        "weight": 1,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ]
+  },
   "spawn_costs": {},
   "carvers": {
     "air": [

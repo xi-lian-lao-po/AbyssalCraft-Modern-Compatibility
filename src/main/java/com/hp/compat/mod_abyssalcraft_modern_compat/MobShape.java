@@ -17,6 +17,9 @@ record MobShape(int width, int height, Map<String, Part> parts) {
             return;
         }
         var shape = switch (name) {
+            case "ModelDreadSpawn" -> decode(bytes, name, 20, 16);
+            case "ModelChagarothFist" -> decode(bytes, name, 22, 0);
+            case "ModelChagarothSpawn" -> decode(bytes, name, 21, 0);
             case "ModelSacthoth" -> decode(bytes, name, 61, 52);
             case "ModelSkeletonGoliath" -> decode(bytes, name, 72, 27);
             case "ModelDGhead" -> decode(bytes, name, 7, 0);

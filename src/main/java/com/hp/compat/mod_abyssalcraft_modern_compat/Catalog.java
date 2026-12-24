@@ -70,6 +70,7 @@ final class Catalog {
         BLOCKS.add("shoggothblock");
         BLOCKS.add("odbcore");
         BLOCKS.add("odb");
+        BLOCKS.addAll(List.of("dreadaltarbottom", "dreadaltartop"));
         BLOCKS.add("psdl");
         BLOCKS.addAll(List.of("abyssalsandglass", "solidlava", "calcifiedstone"));
         BLOCKS.add("cwater");

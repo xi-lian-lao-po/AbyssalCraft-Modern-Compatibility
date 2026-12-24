@@ -47,6 +47,27 @@ final class AbyssalMobs {
     static final RegistryObject<EntityType<CoralSquid.Ink>> INK = TYPES.register("inkprojectile", () ->
             EntityType.Builder.<CoralSquid.Ink>of(CoralSquid.Ink::new, MobCategory.MISC).sized(0.25F, 0.25F)
                     .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "inkprojectile"));
+    static final RegistryObject<EntityType<DreadSlug>> SLUG = TYPES.register("dreadslug", () ->
+            EntityType.Builder.<DreadSlug>of(DreadSlug::new, MobCategory.MISC).sized(.25F, .25F)
+                    .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "dreadslug"));
+    static final RegistryObject<EntityType<DreadSpawn>> DREAD_SPAWN = TYPES.register("dreadspawn", () ->
+            EntityType.Builder.of(DreadSpawn::new, MobCategory.MONSTER).sized(0.6F, 0.6F).fireImmune()
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "dreadspawn"));
+    static final RegistryObject<EntityType<DreadSpawn>> GREATER = TYPES.register("greaterdreadspawn", () ->
+            EntityType.Builder.of(DreadSpawn::new, MobCategory.MONSTER).sized(1.2F, 1.2F).fireImmune()
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "greaterdreadspawn"));
+    static final RegistryObject<EntityType<DreadSpawn>> BEAST = TYPES.register("lesserdreadbeast", () ->
+            EntityType.Builder.of(DreadSpawn::new, MobCategory.MONSTER).sized(1.8F, 1.8F).fireImmune()
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "lesserdreadbeast"));
+    static final RegistryObject<EntityType<DreadServant.Fist>> FIST = TYPES.register("chagarothfist", () ->
+            EntityType.Builder.of(DreadServant.Fist::new, MobCategory.MONSTER).sized(.6F, 1.8F).fireImmune()
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "chagarothfist"));
+    static final RegistryObject<EntityType<DreadServant.Spawn>> SPAWN = TYPES.register("chagarothspawn", () ->
+            EntityType.Builder.of(DreadServant.Spawn::new, MobCategory.MONSTER).sized(.6F, .6F).fireImmune()
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "chagarothspawn"));
+    static final RegistryObject<EntityType<Dreadguard>> GUARD = TYPES.register("dreadguard", () ->
+            EntityType.Builder.of(Dreadguard::new, MobCategory.MONSTER).sized(1, 3).fireImmune()
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "dreadguard"));
     static final RegistryObject<EntityType<Sacthoth>> SACTHOTH = TYPES.register("shadowboss", () ->
             EntityType.Builder.of(Sacthoth::new, MobCategory.MONSTER).sized(1.2F, 3.8F).fireImmune()
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "shadowboss"));
@@ -68,6 +89,10 @@ final class AbyssalMobs {
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "remnant"));
     static final RegistryObject<SoundEvent> SCREAM = sound("remnant.scream"), YES = sound("remnant.yes"),
             NO = sound("remnant.no"), CHANT = sound("remnant.priest.chant"), SHADOW_DEATH = sound("shadow.death");
+    static final RegistryObject<SoundEvent> SPAWN_IDLE = sound("dreadspawn.idle"), SPAWN_HIT = sound("dreadspawn.hit"),
+            SPAWN_DEATH = sound("dreadspawn.death");
+    static final RegistryObject<SoundEvent> GUARD_IDLE = sound("dreadguard.idle"), GUARD_HIT = sound("dreadguard.hit"),
+            GUARD_DEATH = sound("dreadguard.death"), GUARD_SPEW = sound("dreadguard.barf");
     static final RegistryObject<SoundEvent> BOSS_DEATH = sound("sacthoth.death");
     static final RegistryObject<SoundEvent> SHADOW_HIT = sound("shadow.hit");
     static final java.util.Map<ShadowMob.Form, RegistryObject<EntityType<ShadowMob>>> SHADOWS =
@@ -92,6 +117,9 @@ final class AbyssalMobs {
         OmotholGhoul.configure(cfg);
         SkeletonGoliath.configure(cfg);
         Sacthoth.configure(cfg);
+        Dreadguard.configure(cfg);
+        DreadServant.configure(cfg);
+        DreadSpawn.configure(cfg);
         infect = cfg.define("shouldInfect", false);
         ghoulDictionary = cfg.define("depthsGhoulBiomeDictSpawn", true);
         dictionary = cfg.define("abyssalZombieBiomeDictSpawn", true);
@@ -132,6 +160,29 @@ final class AbyssalMobs {
         bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(DEPTHS.get(), SpawnPlacements.Type.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules,
                 SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("dreadspawn_spawn_egg", () -> new ForgeSpawnEggItem(DREAD_SPAWN, 0xE60000, 0xCC0000, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(DREAD_SPAWN.get(), DreadSpawn.Rank.SMALL.attributes().build()));
+        EGGS.register("greaterdreadspawn_spawn_egg", () -> new ForgeSpawnEggItem(GREATER, 0xE60000, 0xCC0000, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(GREATER.get(), DreadSpawn.Rank.GREATER.attributes().build()));
+        EGGS.register("lesserdreadbeast_spawn_egg", () -> new ForgeSpawnEggItem(BEAST, 0xE60000, 0xCC0000, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(BEAST.get(), DreadSpawn.Rank.BEAST.attributes().build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> {
+            for (var type : java.util.List.of(DREAD_SPAWN, GREATER, BEAST))
+                e.register(type.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                        Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE);
+            e.register(FIST.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE);
+            e.register(GUARD.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE);
+        });
+        EGGS.register("chagarothfist_spawn_egg", () -> new ForgeSpawnEggItem(FIST, 0xE60000, 0xCC0000, new Item.Properties()));
+        EGGS.register("chagarothspawn_spawn_egg", () -> new ForgeSpawnEggItem(SPAWN, 0xE60000, 0xCC0000, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> {
+            e.put(FIST.get(), DreadServant.attributes(false).build());
+            e.put(SPAWN.get(), DreadServant.attributes(true).build());
+        });
+        EGGS.register("dreadguard_spawn_egg", () -> new ForgeSpawnEggItem(GUARD, 0xE60000, 0xCC0000, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(GUARD.get(), Dreadguard.attributes().build()));
         EGGS.register("shadowboss_spawn_egg", () -> new ForgeSpawnEggItem(SACTHOTH, 0, 0xffffff, new Item.Properties()));
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(SACTHOTH.get(), Sacthoth.attributes().build()));
         EGGS.register("gskeleton_spawn_egg", () -> new ForgeSpawnEggItem(GOLIATH, 0xD6D6C9, 0xC6C7AD, new Item.Properties()));

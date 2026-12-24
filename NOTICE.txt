@@ -54,3 +54,6 @@ Adapted the Gatekeeper staff, Eye of the Abyss, Soul Reaper and Interdimensional
 
 2026-12-24  HP
 Adapted Sacthoth, the Oblivion Deathbomb, fluid container crafting and the boss egg conversion. Blast processing is persisted per dimension and partitioned by chunk section.
+
+2026-12-24  HP
+Adapted the two-part Dreadlands altar, five lair pieces, Dreadguard, Chagaroth servants, Dread Spawn evolution, ranged attacks and corresponding client model readers. Geometry, loot definitions and sounds remain in the local dependency.

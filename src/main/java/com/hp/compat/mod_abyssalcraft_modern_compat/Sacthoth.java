@@ -25,7 +25,6 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
-import net.minecraft.world.phys.HitResult;
 import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.event.ForgeEventFactory;
 
@@ -170,32 +169,6 @@ final class Sacthoth extends Monster {
         world.playSound(null, start.x, start.y, start.z, SoundEvents.ENDERMAN_TELEPORT, getSoundSource(), 1, 1);
         playSound(SoundEvents.ENDERMAN_TELEPORT, 1, 1);
     }
-    private LivingEntity gaze() {
-        double range = 4 + random.nextDouble() * 8;
-        var start = getEyePosition();
-        var look = getLookAngle();
-        var hit = pick(range, 1, false);
-        var size = hit.getType() == HitResult.Type.BLOCK ? BlockPos.containing(hit.getLocation()) : null;
-        double x = size == null ? range : Math.min(range, Math.abs(getX() - size.getX()));
-        double y = size == null ? range : Math.min(range, Math.abs(getY() - size.getY()));
-        double z = size == null ? range : Math.min(range, Math.abs(getZ() - size.getZ()));
-        var area = getBoundingBox().move(look.multiply(x, y, z)).inflate(4);
-        var end = start.add(look.scale(range));
-        LivingEntity closest = null;
-        double distance = 0;
-        for (var other : level().getEntities(this, area)) {
-            if (!(other instanceof LivingEntity target)) continue;
-            var box = other.getBoundingBox().inflate(other.getPickRadius());
-            var point = box.contains(start) ? start : box.clip(start, end).orElse(null);
-            if (point == null) continue;
-            double d = point.distanceToSqr(start);
-            if (distance == 0 || d < distance) {
-                closest = target;
-                distance = d;
-            }
-        }
-        return closest;
-    }
     private void burn(LivingEntity target, int duration) {
         float damage = (float)(getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * Math.max(0, 7.5 - distanceTo(target)) / 15);
         if (damage <= 0) return;
@@ -223,7 +196,7 @@ final class Sacthoth extends Monster {
         world.broadcastEntityEvent(this, (byte)23);
         if (tickCount % 5 == 0) world.playSound(null, BlockPos.containing(getX() + .5, getEyeY(), getZ() + .5),
                 SoundEvents.GHAST_SHOOT, getSoundSource(), .5F + random.nextFloat(), random.nextFloat() * .7F + .3F);
-        var target = gaze();
+        var target = BreathAttack.target(this, 4, 8, 4);
         if (target == null) return;
         for (var nearby : world.getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(2), Entity::isAlive))
             if (random.nextInt(3) == 0) burn(nearby, 100);

@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "abyssalcraft:dreadiumblock",
-    "abyssalcraft:omotholstone"
+    "abyssalcraft:omotholstone",
+    "abyssalcraft:dreadaltarbottom",
+    "abyssalcraft:dreadaltartop"
   ]
 }

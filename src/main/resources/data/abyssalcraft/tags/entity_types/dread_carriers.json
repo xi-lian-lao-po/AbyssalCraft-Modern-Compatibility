@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "abyssalcraft:dreadguard",
+    "abyssalcraft:chagarothfist",
+    "abyssalcraft:chagarothspawn",
+    "abyssalcraft:dreadspawn",
+    "abyssalcraft:greaterdreadspawn",
+    "abyssalcraft:lesserdreadbeast"
+  ]
+}
