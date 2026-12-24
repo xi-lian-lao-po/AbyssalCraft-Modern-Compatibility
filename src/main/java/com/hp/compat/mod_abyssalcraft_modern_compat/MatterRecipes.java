@@ -40,9 +40,9 @@ final class MatterRecipes {
         var list = new ArrayList<Recipe>();
         for (String row : RULES) {
             String[] v = row.split(" ");
-            var parts = new IdentityHashMap<Item, Integer>();
+            var parts = new LinkedHashMap<Item, Integer>();
             for (int i = 1; i < v.length; i += 2) parts.merge(item(v[i]), Integer.parseInt(v[i + 1]), Integer::sum);
-            var costs = Map.copyOf(parts);
+            var costs = Collections.unmodifiableMap(parts);
             if (v[0].startsWith("#")) {
                 var key = TagKey.create(Registries.ITEM, ResourceLocation.parse(v[0].substring(1)));
                 for (var holder : BuiltInRegistries.ITEM.getTagOrEmpty(key)) {

@@ -52,6 +52,14 @@ final class CrystalRecipes {
         return FUELS.getOrDefault(stack.getItem(), 0);
     }
     private static Table current() { return ModuleOption.enabled("crystalRework") ? MODERN : CLASSIC; }
+    static Set<Item> inputs() {
+        var table = current();
+        var inputs = new LinkedHashSet<>(table.direct.keySet());
+        for (var key : table.tagged.keySet())
+            for (var entry : net.minecraft.core.registries.BuiltInRegistries.ITEM.getTagOrEmpty(key)) inputs.add(entry.value());
+        if (table.water != null) inputs.add(Items.POTION);
+        return inputs;
+    }
     static Products get(ItemStack stack) {
         if (stack.isEmpty()) return null;
         var table = current();

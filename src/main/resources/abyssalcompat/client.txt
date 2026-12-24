@@ -818,6 +818,7 @@ textures/gui/necronomicon/blank.png
 textures/gui/necronomicon/chagaroth.png
 textures/gui/necronomicon/coralium-infested-squid.png
 textures/gui/necronomicon/crafting.png
+textures/gui/necronomicon/crystallization.png
 textures/gui/necronomicon/cthulhu.png
 textures/gui/necronomicon/demon-animals.png
 textures/gui/necronomicon/depths-ghoul.png
@@ -832,6 +833,7 @@ textures/gui/necronomicon/item.png
 textures/gui/necronomicon/j-zahar.png
 textures/gui/necronomicon/jzahar.png
 textures/gui/necronomicon/lesser-shoggoth.png
+textures/gui/necronomicon/materialization.png
 textures/gui/necronomicon/minion-of-the-gatekeeper.png
 textures/gui/necronomicon/nyarlathotep.png
 textures/gui/necronomicon/omothol-ghoul.png
@@ -868,6 +870,7 @@ textures/gui/necronomicon/skeleton-goliath.png
 textures/gui/necronomicon/spawn-of-chagaroth.png
 textures/gui/necronomicon/spectral-dragon.png
 textures/gui/necronomicon/spell.png
+textures/gui/necronomicon/transmutation.png
 textures/gui/necronomicon/transport/transport_1.png
 textures/gui/necronomicon/transport/transport_2.png
 textures/gui/necronomicon/transport/transport_3.png

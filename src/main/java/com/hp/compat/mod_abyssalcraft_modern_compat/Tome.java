@@ -79,6 +79,12 @@ final class Tome extends Item implements PotentialItem.Transporter {
 
         private static List<Page> collect() {
             var pages = new ArrayList<>(Catalog.lines("pages").stream().map(Page::parse).toList());
+            var machines = List.of("transmutator", "crystallizer", "materializer");
+            for (int i = 0; i < machines.size(); i++) {
+                String name = machines.get(i);
+                pages.add(new Page("necronomicon.information.machines", "container.abyssalcraft." + name,
+                        "container.abyssalcraft." + name, i + 1, "machine:" + name, "-", "-"));
+            }
             String[] chapters = {"necronomicon.normal", "necronomicon.information.abyssal", "necronomicon.information.dreadlands",
                     "necronomicon.information.omothol", "item.abyssalcraft.abyssalnomicon"};
             for (int tier = 0; tier < chapters.length; tier++) for (var rite : Rite.ALL) {

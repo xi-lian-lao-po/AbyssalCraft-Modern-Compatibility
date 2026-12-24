@@ -143,6 +143,72 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
         }
     }
     private List<Integer> pages() { return index.get(group).get(chapter); }
+    private record MachineLine(List<ItemStack> inputs, ItemStack output, ItemStack secondary) {}
+    private final Map<String, List<MachineLine>> machineTables = new HashMap<>();
+    private static final int[] MATERIAL_X = {38, 59, 80, 145, 166};
+
+    private List<MachineLine> loadMachine(String name) {
+        var rows = new ArrayList<MachineLine>();
+        if (name.equals("materializer")) {
+            for (var recipe : MatterRecipes.recipes) {
+                var input = new ArrayList<ItemStack>();
+                recipe.costs().forEach((item, count) -> input.add(new ItemStack(item, count)));
+                rows.add(new MachineLine(input, new ItemStack(recipe.output()), ItemStack.EMPTY));
+            }
+        } else {
+            boolean crystal = name.equals("crystallizer");
+            var inputs = new ArrayList<>(crystal ? CrystalRecipes.inputs() : Transmutation.inputs());
+            inputs.sort(Comparator.comparing(item -> Objects.requireNonNull(ForgeRegistries.ITEMS.getKey(item))));
+            for (var input : inputs) {
+                var stack = new ItemStack(input);
+                if (crystal && stack.is(Items.POTION)) net.minecraft.world.item.alchemy.PotionUtils.setPotion(stack,
+                        net.minecraft.world.item.alchemy.Potions.WATER);
+                var out = crystal ? CrystalRecipes.get(stack) : Transmutation.get(stack);
+                if (out == null) continue;
+                rows.add(new MachineLine(List.of(stack), new ItemStack(out.first(), out.amount()),
+                        out.extra() > 0 ? new ItemStack(out.second(), out.extra()) : ItemStack.EMPTY));
+            }
+        }
+        return List.copyOf(rows);
+    }
+
+    private String machine() {
+        if (chapter == null) return null;
+        var first = Tome.Pages.ALL.get(pages().get(0)).display();
+        return first.startsWith("machine:") ? first.substring(8) : null;
+    }
+    private int pageCount() {
+        var name = machine();
+        if (name == null) return pages().size();
+        int size = machineTables.computeIfAbsent(name, this::loadMachine).size();
+        int perSpread = name.equals("materializer") ? 6 : 12;
+        return 2 * Math.max(1, (size + perSpread - 1) / perSpread);
+    }
+    private void machinePage(GuiGraphics g, String name, int mx, int my) {
+        boolean material = name.equals("materializer");
+        var entries = machineTables.computeIfAbsent(name, this::loadMachine);
+        int count = material ? 6 : 12;
+        int start = spread / 2 * count;
+        g.blit(texture("necronomicon/" + (material ? "materialization" : "transmutation")), leftPos, topPos, 0, 0, 256, 256);
+        if (name.equals("crystallizer")) g.blit(texture("necronomicon/crystallization"), leftPos, topPos, 0, 0, 256, 256);
+        for (int i = 0; i < count && start + i < entries.size(); i++) {
+            var row = entries.get(start + i);
+            int x = leftPos + i / 6 * 123, y = topPos + 28 + i % 6 * 21;
+            if (material) {
+                for (int part = 0; part < row.inputs.size(); part++)
+                    item(g, row.inputs.get(part), leftPos + MATERIAL_X[part], y, mx, my);
+                item(g, row.output, leftPos + 210, y, mx, my);
+            } else {
+                item(g, row.inputs.get(0), x + 18, y, mx, my);
+                item(g, row.output, x + 62, y, mx, my);
+                item(g, row.secondary, x + (i < 6 ? 95 : 96), y, mx, my);
+            }
+        }
+        g.drawString(font, (spread / 2 + 1) + " / " + pageCount() / 2, leftPos + 104, topPos + 164, RED, false);
+        if (spread >= 10) link(g, Component.literal("◀◀"), leftPos + 41, topPos + 164, 24, () -> turn(-10), mx, my);
+        if (spread + 10 < pageCount()) link(g, Component.literal("▶▶"), leftPos + 191, topPos + 164, 24, () -> turn(10), mx, my);
+    }
+
     private static final int[] GLYPH_X = {58, 83, 72, 45, 33}, GLYPH_Y = {41, 62, 91, 91, 62};
     private void spell(GuiGraphics g, String key, int mx, int my) {
         var spell = Scroll.Spell.ALL.stream().filter(s -> s.key().equals(key)).findFirst().orElseThrow();
@@ -312,7 +378,7 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
         scroll = spread = 0;
     }
     private void turn(int delta) {
-        if (chapter == null || spread + delta < 0 || spread + delta >= pages().size()) return;
+        if (chapter == null || spread + delta < 0 || spread + delta >= pageCount()) return;
         spread += delta;
         scroll = 0;
     }
@@ -325,12 +391,16 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
         g.blit(cover, leftPos, topPos, 0, 0, imageWidth, imageHeight);
         if (chapter == null) directory(g, mx, my);
         else {
-            leaf(g, 0, mx, my);
-            leaf(g, 1, mx, my);
+            String machine = machine();
+            if (machine != null) machinePage(g, machine, mx, my);
+            else {
+                leaf(g, 0, mx, my);
+                leaf(g, 1, mx, my);
+            }
             if (spread > 0) link(g, Component.literal("◀"), leftPos + 20, topPos + 164, 22, () -> turn(-2), mx, my);
-            if (spread + 2 < pages().size()) link(g, Component.literal("▶"), leftPos + 222, topPos + 164, 16, () -> turn(2), mx, my);
+            if (spread + 2 < pageCount()) link(g, Component.literal("▶"), leftPos + 222, topPos + 164, 16, () -> turn(2), mx, my);
         }
-        var current = chapter == null ? null : Tome.Pages.ALL.get(pages().get(spread));
+        var current = chapter == null || machine() != null ? null : Tome.Pages.ALL.get(pages().get(spread));
         String heading = current != null && (current.display().startsWith("rite:") || current.display().startsWith("spell:")) ? current.text()
                 : group == null ? "necronomicon.index" : group;
         link(g, Component.translatable(heading), leftPos + 17, topPos + 14, 105,

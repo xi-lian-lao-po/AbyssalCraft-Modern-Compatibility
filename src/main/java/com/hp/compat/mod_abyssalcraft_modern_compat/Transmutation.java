@@ -57,6 +57,7 @@ final class Transmutation {
     }
 
     private static Table current() { return ModuleOption.enabled("crystalRework") ? rework : classic; }
+    static Set<Item> inputs() { return current().results.keySet(); }
     static CrystalRecipes.Products get(ItemStack input) {
         return input.isEmpty() ? null : current().results.get(input.getItem());
     }

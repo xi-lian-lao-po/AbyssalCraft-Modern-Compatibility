@@ -102,3 +102,6 @@ Adapted realm travel, shadow transformations, immunity, crystal furnace fuels, b
 
 2026-12-24  HP
 Ported Coralium Infested Swamp and antimatter lake generation, research-based item name display, longbow field of view and dimension particles.
+
+2026-12-24  HP
+Restored tiered machine recipe browsers and scroll subtype illustrations in the Necronomicon.
