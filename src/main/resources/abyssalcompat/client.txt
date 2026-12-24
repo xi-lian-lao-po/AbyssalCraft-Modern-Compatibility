@@ -441,6 +441,9 @@ sounds/remnant/no.ogg
 sounds/remnant/scream.ogg
 sounds/remnant/yes.ogg
 sounds/shadow/death.ogg
+sounds/shadow/hurt1.ogg
+sounds/shadow/hurt2.ogg
+sounds/shadow/hurt3.ogg
 textures/armor/abyssalnite_1.png
 textures/armor/abyssalnite_2.png
 textures/armor/coralium_1.png
@@ -887,6 +890,7 @@ textures/model/blocks/shubniggurathstatue.png
 textures/model/blocks/yogsothothstatue.png
 textures/model/corarrow.png
 textures/model/elite/gatekeeperminion.png
+textures/model/elite/shadowbeast.png
 textures/model/katana.png
 textures/model/remnant/remnant.png
 textures/model/remnant/remnant_banker.png
@@ -895,3 +899,5 @@ textures/model/remnant/remnant_butcher.png
 textures/model/remnant/remnant_librarian.png
 textures/model/remnant/remnant_master_blacksmith.png
 textures/model/remnant/remnant_priest.png
+textures/model/shadowcreature.png
+textures/model/shadowmonster.png

@@ -107,6 +107,24 @@
         "weight": 60,
         "minCount": 1,
         "maxCount": 3
+      },
+      {
+        "type": "abyssalcraft:shadowcreature",
+        "weight": 70,
+        "minCount": 3,
+        "maxCount": 3
+      },
+      {
+        "type": "abyssalcraft:shadowmonster",
+        "weight": 50,
+        "minCount": 2,
+        "maxCount": 2
+      },
+      {
+        "type": "abyssalcraft:shadowbeast",
+        "weight": 20,
+        "minCount": 1,
+        "maxCount": 1
       }
     ],
     "underground_water_creature": [

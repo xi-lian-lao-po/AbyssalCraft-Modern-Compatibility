@@ -33,3 +33,6 @@ Adapted Omothol city placement, building rotation, storage selection, loot funct
 
 2026-12-24  HP
 Adapted Remnant professions and trading, city residents, the Gatekeeper minion and their encounter behavior. The new renderers read geometry parameters from the player's verified archive without loading the original classes. Model geometry, dialogue, textures, sounds and original loot tables are excluded from the distribution.
+
+2026-12-24  HP
+Adapted Shadow Creature, Shadow Monster and Shadow Beast, their spawn groups, brightness-dependent appearance, combat and loot. Added a shared in-memory geometry reader for the five listed local models.

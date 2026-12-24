@@ -15,6 +15,9 @@ final class ClientPalette {
     static void register(IEventBus bus, int[] colors) {
         bus.addListener(RealmSky::register);
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
+                AbyssalMobs.SHADOWS.forEach((form, type) ->
+                        event.registerEntityRenderer(type.get(), context -> new ShadowRenderer(context, form))));
+        bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerEntityRenderer(AbyssalMobs.ZOMBIE.get(), AbyssalZombieRenderer::new));
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerEntityRenderer(AbyssalMobs.REMNANT.get(), RemnantRenderer::new));

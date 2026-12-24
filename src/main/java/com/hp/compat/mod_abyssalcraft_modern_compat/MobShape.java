@@ -5,18 +5,25 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.*;
 import static org.objectweb.asm.Opcodes.*;
 
-record RemnantShape(int width, int height, Map<String, Part> parts) {
+record MobShape(int width, int height, Map<String, Part> parts) {
     private static final String RENDERER = "net/minecraft/client/model/ModelRenderer";
-    private static RemnantShape shape, guard;
+    private static final Map<String, MobShape> SHAPES = new HashMap<>();
     record Part(int u, int v, float[] box, float[] pivot, float[] angles, String parent) {}
-    static RemnantShape get() { return Objects.requireNonNull(shape); }
+    static MobShape get(String name) { return Objects.requireNonNull(SHAPES.get(name), name); }
 
-    static RemnantShape guard() { return Objects.requireNonNull(guard); }
+    static void initialize(String name, byte[] bytes) {
+        var shape = switch (name) {
+            case "ModelRemnant" -> decode(bytes, name, 30, 22);
+            case "ModelGatekeeperMinion" -> decode(bytes, name, 27, 15);
+            case "ModelShadowCreature" -> decode(bytes, name, 13, 0);
+            case "ModelShadowMonster" -> decode(bytes, name, 21, 0);
+            case "ModelShadowBeast" -> decode(bytes, name, 35, 24);
+            default -> throw new IllegalArgumentException(name);
+        };
+        SHAPES.put(name, shape);
+    }
 
-    static void initialize(byte[] bytes) { shape = decode(bytes, "ModelRemnant", 30, 22); }
-    static void initializeGuard(byte[] bytes) { guard = decode(bytes, "ModelGatekeeperMinion", 27, 15); }
-
-    private static RemnantShape decode(byte[] bytes, String name, int expected, int edges) {
+    private static MobShape decode(byte[] bytes, String name, int expected, int edges) {
         var node = new ClassNode();
         new ClassReader(bytes).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         if (!node.name.equals("com/shinoow/abyssalcraft/client/model/entity/" + name))
@@ -61,11 +68,11 @@ record RemnantShape(int width, int height, Map<String, Part> parts) {
         }
         if (width <= 0 || height <= 0 || uv.size() != expected || parents.size() != edges
                 || !uv.keySet().equals(boxes.keySet()) || !uv.keySet().equals(pivots.keySet())
-                || !uv.keySet().equals(rotations.keySet())) throw new IllegalArgumentException("Unexpected Remnant model layout");
+                || !uv.keySet().equals(rotations.keySet())) throw new IllegalArgumentException("Unexpected model layout " + name);
         var parts = new LinkedHashMap<String, Part>();
         uv.forEach((id, tex) -> parts.put(id, new Part((int)tex[0], (int)tex[1], boxes.get(id),
                 pivots.get(id), rotations.get(id), parents.get(id))));
-        return new RemnantShape(width, height, Collections.unmodifiableMap(parts));
+        return new MobShape(width, height, Collections.unmodifiableMap(parts));
     }
 
     private static String part(AbstractInsnNode op, int count) {

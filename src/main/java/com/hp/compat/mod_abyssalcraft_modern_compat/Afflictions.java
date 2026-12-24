@@ -162,7 +162,7 @@ final class Afflictions extends MobEffect {
                 || (damage.is(SHADOW) || attacker != null && listed(attacker, "shadow_entities")) && listed(target, "shadow_entities"))
             event.setCanceled(true);
     }
-    private static final ResourceKey<DamageType> SHADOW = damage("shadow");
+    static final ResourceKey<DamageType> SHADOW = damage("shadow");
 
     private static void onHurt(LivingHurtEvent event) {
         var target = event.getEntity();

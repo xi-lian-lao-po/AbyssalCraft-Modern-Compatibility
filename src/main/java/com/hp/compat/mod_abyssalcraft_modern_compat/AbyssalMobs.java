@@ -43,6 +43,9 @@ final class AbyssalMobs {
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "remnant"));
     static final RegistryObject<SoundEvent> SCREAM = sound("remnant.scream"), YES = sound("remnant.yes"),
             NO = sound("remnant.no"), CHANT = sound("remnant.priest.chant"), SHADOW_DEATH = sound("shadow.death");
+    static final RegistryObject<SoundEvent> SHADOW_HIT = sound("shadow.hit");
+    static final java.util.Map<ShadowMob.Form, RegistryObject<EntityType<ShadowMob>>> SHADOWS =
+            new java.util.EnumMap<>(ShadowMob.Form.class);
     static final RegistryObject<SoundEvent> IDLE = sound("abyssalzombie.idle");
     static final RegistryObject<SoundEvent> HIT = sound("abyssalzombie.hit");
     static final RegistryObject<SoundEvent> DEATH = sound("abyssalzombie.death");
@@ -59,6 +62,7 @@ final class AbyssalMobs {
     static void configure(ForgeConfigSpec.Builder cfg) {
         hardcore = cfg.define("hardcoreMode", false);
         GatekeeperMinion.configure(cfg);
+        ShadowMob.configure(cfg);
         infect = cfg.define("shouldInfect", false);
         dictionary = cfg.define("abyssalZombieBiomeDictSpawn", true);
         amplifier = cfg.defineInRange("damageAmpl", 1.0, 1.0, 10.0);
@@ -71,6 +75,19 @@ final class AbyssalMobs {
         EGGS.register("abyssalzombie_spawn_egg", () -> new ForgeSpawnEggItem(ZOMBIE, 0x36A880, 0x052824, new Item.Properties()));
         EGGS.register("remnant_spawn_egg", () -> new ForgeSpawnEggItem(REMNANT, 0x133133, 0x342122, new Item.Properties()));
         EGGS.register("jzaharminion_spawn_egg", () -> new ForgeSpawnEggItem(MINION, 0x133133, 0x342122, new Item.Properties()));
+        for (var form : ShadowMob.Form.values()) {
+            var type = TYPES.register(form.id, () -> EntityType.Builder.<ShadowMob>of(
+                    (entity, world) -> new ShadowMob(entity, world, form), MobCategory.MONSTER)
+                    .sized(form.width, form.height).fireImmune().clientTrackingRange(5).updateInterval(3)
+                    .build(Catalog.PREFIX + form.id));
+            SHADOWS.put(form, type);
+            EGGS.register(form.id + "_spawn_egg", () -> new ForgeSpawnEggItem(type, 0, 0xffffff, new Item.Properties()));
+        }
+        bus.addListener((EntityAttributeCreationEvent event) ->
+                SHADOWS.forEach((form, type) -> event.put(type.get(), form.attributes().build())));
+        bus.addListener((SpawnPlacementRegisterEvent event) -> SHADOWS.values().forEach(type ->
+                event.register(type.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                        Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE)));
         CoastalSpawns.register(bus);
         TYPES.register(bus);
         SOUNDS.register(bus);
