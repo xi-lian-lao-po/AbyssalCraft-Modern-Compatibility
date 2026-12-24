@@ -6,6 +6,22 @@ import java.util.*;
 import static com.hp.compat.mod_abyssalcraft_modern_compat.Catalog.*;
 
 final class LegacyPack {
+    private static final List<String> CREATURES = List.of("shadowcreature", "shadowmonster", "shadowbeast",
+            "omotholghoul", "depthsghoul", "gskeleton", "coraliumsquid", "shadowboss", "dreadguard",
+            "chagarothfist", "chagarothspawn", "dreadspawn", "greaterdreadspawn", "lesserdreadbeast",
+            "chagaroth", "abygolem", "dreadgolem", "dreadling");
+    private static final Map<String, String> MOB_LOOT = Map.ofEntries(
+            Map.entry("chagarothspawn", "spawn_of_chagaroth"),
+            Map.entry("dreadguard", "dreadguard"),
+            Map.entry("dreadspawn", "dread_spawn"),
+            Map.entry("greaterdreadspawn", "greater_dread_spawn"),
+            Map.entry("lesserdreadbeast", "lesser_dreadbeast"),
+            Map.entry("gskeleton", "skeleton_goliath"),
+            Map.entry("omotholghoul", "omothol_ghoul"),
+            Map.entry("jzaharminion", "minion_of_the_gatekeeper"),
+            Map.entry("abygolem", "abyssalnite_golem"),
+            Map.entry("dreadgolem", "dreaded_abyssalnite_golem"),
+            Map.entry("dreadling", "dreadling"));
     private static final Map<String, String> OPTIONS = new HashMap<>();
     static {
         for (String row : lines("gates")) {
@@ -22,20 +38,13 @@ final class LegacyPack {
     static Set<String> paths(boolean client) {
         var paths = new HashSet<String>();
         for (String id : RECIPES) paths.add("recipes/" + id + ".json");
+        for (String name : MOB_LOOT.values()) paths.add("loot_tables/entities/" + name + ".json");
         paths.add("loot_tables/entities/abyssal_zombie.json");
         for (String name : CityLoot.TABLES) paths.add(CityLoot.path(name));
         for (String name : RemnantData.NAMES) paths.add("loot_tables/entities/" + name + ".json");
-        paths.add("loot_tables/entities/minion_of_the_gatekeeper.json");
         for (String name : List.of("creature", "monster", "beast")) paths.add("loot_tables/entities/shadow_" + name + ".json");
         for (String name : GHOUL_VARIANTS) paths.add("loot_tables/entities/" + name + ".json");
         paths.add("loot_tables/entities/coralium_infested_squid.json");
-        paths.add("loot_tables/entities/skeleton_goliath.json");
-        paths.add("loot_tables/entities/dreadguard.json");
-        paths.add("loot_tables/entities/dread_spawn.json");
-        paths.add("loot_tables/entities/greater_dread_spawn.json");
-        paths.add("loot_tables/entities/lesser_dreadbeast.json");
-        paths.add("loot_tables/entities/spawn_of_chagaroth.json");
-        paths.add("loot_tables/entities/omothol_ghoul.json");
         if (client) paths.addAll(lines("client"));
         return Set.copyOf(paths);
     }
@@ -71,6 +80,8 @@ final class LegacyPack {
             }
             output.put(path, encode(recipe));
         }
+        MOB_LOOT.forEach((mob, source) -> output.put("loot_tables/entities/" + mob + ".json",
+                LegacyLoot.entity(parse(input.get("loot_tables/entities/" + source + ".json")))));
         String zombieLoot = "loot_tables/entities/abyssal_zombie.json";
         output.put("loot_tables/entities/abyssalzombie.json", LegacyLoot.entity(parse(input.get(zombieLoot))));
         for (String name : CityLoot.TABLES) {
@@ -87,17 +98,6 @@ final class LegacyPack {
         }
         output.put("loot_tables/entities/coraliumsquid.json",
                 LegacyLoot.squid(parse(input.get("loot_tables/entities/coralium_infested_squid.json"))));
-        output.put("loot_tables/entities/chagarothspawn.json", LegacyLoot.entity(parse(input.get("loot_tables/entities/spawn_of_chagaroth.json"))));
-        output.put("loot_tables/entities/dreadguard.json", LegacyLoot.entity(parse(input.get("loot_tables/entities/dreadguard.json"))));
-        output.put("loot_tables/entities/dreadspawn.json", LegacyLoot.entity(parse(input.get("loot_tables/entities/dread_spawn.json"))));
-        output.put("loot_tables/entities/greaterdreadspawn.json", LegacyLoot.entity(parse(input.get("loot_tables/entities/greater_dread_spawn.json"))));
-        output.put("loot_tables/entities/lesserdreadbeast.json", LegacyLoot.entity(parse(input.get("loot_tables/entities/lesser_dreadbeast.json"))));
-        output.put("loot_tables/entities/gskeleton.json",
-                LegacyLoot.entity(parse(input.get("loot_tables/entities/skeleton_goliath.json"))));
-        output.put("loot_tables/entities/omotholghoul.json",
-                LegacyLoot.entity(parse(input.get("loot_tables/entities/omothol_ghoul.json"))));
-        output.put("loot_tables/entities/jzaharminion.json",
-                LegacyLoot.entity(parse(input.get("loot_tables/entities/minion_of_the_gatekeeper.json"))));
         for (String name : List.of("creature", "monster", "beast"))
             output.put("loot_tables/entities/shadow" + name + ".json",
                     LegacyLoot.entity(parse(input.get("loot_tables/entities/shadow_" + name + ".json"))));
@@ -209,6 +209,7 @@ final class LegacyPack {
         var soundNames = new ArrayList<>(List.of("abyssalzombie.idle", "abyssalzombie.hit", "abyssalzombie.death"));
         soundNames.addAll(RemnantData.SOUNDS);
         soundNames.addAll(List.of("ghoul.pete.idle", "ghoul.wilson.idle", "ghoul.orange.idle"));
+        soundNames.addAll(List.of("golem.idle", "golem.hit", "golem.death"));
         soundNames.addAll(List.of("dreadspawn.idle", "dreadspawn.hit", "dreadspawn.death"));
         soundNames.addAll(List.of("dreadguard.idle", "dreadguard.hit", "dreadguard.death", "dreadguard.barf"));
         soundNames.addAll(List.of("sacthoth.death", "shadow.hit", "ghoul.normal.idle", "ghoul.hit", "ghoul.death"));
@@ -227,7 +228,7 @@ final class LegacyPack {
         files.put("models/item/abyssalzombie_spawn_egg.json", encode(egg));
         files.put("models/item/remnant_spawn_egg.json", encode(egg));
         files.put("models/item/jzaharminion_spawn_egg.json", encode(egg));
-        for (String mob : List.of("shadowcreature", "shadowmonster", "shadowbeast", "omotholghoul", "depthsghoul", "gskeleton", "coraliumsquid", "shadowboss", "dreadguard", "chagarothfist", "chagarothspawn", "dreadspawn", "greaterdreadspawn", "lesserdreadbeast"))
+        for (String mob : CREATURES)
             files.put("models/item/" + mob + "_spawn_egg.json", encode(egg));
         for (var entry : input.entrySet()) {
             String path = entry.getKey();
@@ -503,7 +504,7 @@ final class LegacyPack {
             translations.addProperty("entity.abyssalcraft.abyssalzombie", zombie);
             translations.addProperty("item.abyssalcraft.abyssalzombie_spawn_egg",
                     path.startsWith("lang/zh_") ? zombie + "刷怪蛋" : zombie + " Spawn Egg");
-            for (String mob : List.of("shadowcreature", "shadowmonster", "shadowbeast", "omotholghoul", "depthsghoul", "gskeleton", "coraliumsquid", "shadowboss", "dreadguard", "chagarothfist", "chagarothspawn", "dreadspawn", "greaterdreadspawn", "lesserdreadbeast")) {
+            for (String mob : CREATURES) {
                 String entity = "entity.abyssalcraft." + mob;
                 String display = Objects.requireNonNull(keys.get(entity + ".name"));
                 translations.addProperty(entity, display);
@@ -520,7 +521,7 @@ final class LegacyPack {
                     path.startsWith("lang/zh_") ? citizen + "刷怪蛋" : citizen + " Spawn Egg");
             for (String key : keys.keySet()) if (key.startsWith("subtitle.abyssalcraft.abyssalzombie.")
                     || key.startsWith("subtitle.abyssalcraft.remnant.") || key.startsWith("subtitle.abyssalcraft.shadow.")
-                    || key.startsWith("subtitle.abyssalcraft.dreadspawn.") || key.startsWith("subtitle.abyssalcraft.dreadguard.") || key.startsWith("subtitle.abyssalcraft.sacthoth.") || key.startsWith("subtitle.abyssalcraft.ghoul.") || key.startsWith("message.remnant."))
+                    || key.startsWith("subtitle.abyssalcraft.golem.") || key.startsWith("subtitle.abyssalcraft.dreadspawn.") || key.startsWith("subtitle.abyssalcraft.dreadguard.") || key.startsWith("subtitle.abyssalcraft.sacthoth.") || key.startsWith("subtitle.abyssalcraft.ghoul.") || key.startsWith("message.remnant."))
                 translations.addProperty(key, keys.get(key));
             translations.addProperty("entity.abyssalcraft.primedodb", keys.get("entity.abyssalcraft.Primed ODB.name"));
             translations.addProperty("message.dreadaltar.up", path.startsWith("lang/zh_") ? "祭坛还需向上移动 %s 格。" : "Move the altar %s blocks higher.");
@@ -574,7 +575,7 @@ final class LegacyPack {
                     "tooltip.gatekeeperessence.2", "tooltip.corbow.1", "tooltip.corbow.2"))
                 translations.addProperty(key, Objects.requireNonNull(keys.get(key), key).replace("%d", "%s").replace("%1$d", "%1$s"));
             keys.forEach((k, v) -> {
-                if (k.startsWith("message.dreadaltar") || k.startsWith("message.sacthoth.") || k.startsWith("key.configurator_") || k.startsWith("tooltip.configurator.") ||
+                if (k.startsWith("message.dreadaltar") || k.startsWith("message.chagaroth.") || k.startsWith("message.sacthoth.") || k.startsWith("key.configurator_") || k.startsWith("tooltip.configurator.") ||
                         k.startsWith("message.configurator.") || k.startsWith("message.spiritaltar."))
                     translations.addProperty(k, v);
             });

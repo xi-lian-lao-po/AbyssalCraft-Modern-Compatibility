@@ -47,6 +47,9 @@ final class AbyssalMobs {
     static final RegistryObject<EntityType<CoralSquid.Ink>> INK = TYPES.register("inkprojectile", () ->
             EntityType.Builder.<CoralSquid.Ink>of(CoralSquid.Ink::new, MobCategory.MISC).sized(0.25F, 0.25F)
                     .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "inkprojectile"));
+    static final RegistryObject<EntityType<DreadedCharge>> CHARGE = TYPES.register("dreadedcharge", () ->
+            EntityType.Builder.<DreadedCharge>of(DreadedCharge::new, MobCategory.MISC).sized(1, 1)
+                    .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "dreadedcharge"));
     static final RegistryObject<EntityType<DreadSlug>> SLUG = TYPES.register("dreadslug", () ->
             EntityType.Builder.<DreadSlug>of(DreadSlug::new, MobCategory.MISC).sized(.25F, .25F)
                     .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "dreadslug"));
@@ -68,6 +71,9 @@ final class AbyssalMobs {
     static final RegistryObject<EntityType<Dreadguard>> GUARD = TYPES.register("dreadguard", () ->
             EntityType.Builder.of(Dreadguard::new, MobCategory.MONSTER).sized(1, 3).fireImmune()
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "dreadguard"));
+    static final RegistryObject<EntityType<Chagaroth>> CHAGAROTH = TYPES.register("chagaroth", () ->
+            EntityType.Builder.of(Chagaroth::new, MobCategory.MONSTER).sized(2.25F, 4.5F).fireImmune()
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "chagaroth"));
     static final RegistryObject<EntityType<Sacthoth>> SACTHOTH = TYPES.register("shadowboss", () ->
             EntityType.Builder.of(Sacthoth::new, MobCategory.MONSTER).sized(1.2F, 3.8F).fireImmune()
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "shadowboss"));
@@ -89,6 +95,17 @@ final class AbyssalMobs {
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "remnant"));
     static final RegistryObject<SoundEvent> SCREAM = sound("remnant.scream"), YES = sound("remnant.yes"),
             NO = sound("remnant.no"), CHANT = sound("remnant.priest.chant"), SHADOW_DEATH = sound("shadow.death");
+    static final RegistryObject<EntityType<Golem.Abyssal>> ABY_GOLEM = TYPES.register("abygolem", () ->
+            EntityType.Builder.of(Golem.Abyssal::new, MobCategory.CREATURE).sized(.6F, 1.8F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "abygolem"));
+    static final RegistryObject<EntityType<Golem.Dreaded>> DREAD_GOLEM = TYPES.register("dreadgolem", () ->
+            EntityType.Builder.of(Golem.Dreaded::new, MobCategory.MONSTER).sized(.6F, 1.8F).fireImmune()
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "dreadgolem"));
+    static final RegistryObject<EntityType<Golem.Dreadling>> DREADLING = TYPES.register("dreadling", () ->
+            EntityType.Builder.of(Golem.Dreadling::new, MobCategory.MONSTER).sized(.8F, 1.5F).fireImmune()
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "dreadling"));
+    static final RegistryObject<SoundEvent> GOLEM_IDLE = sound("golem.idle"), GOLEM_HIT = sound("golem.hit"),
+            GOLEM_DEATH = sound("golem.death");
     static final RegistryObject<SoundEvent> SPAWN_IDLE = sound("dreadspawn.idle"), SPAWN_HIT = sound("dreadspawn.hit"),
             SPAWN_DEATH = sound("dreadspawn.death");
     static final RegistryObject<SoundEvent> GUARD_IDLE = sound("dreadguard.idle"), GUARD_HIT = sound("dreadguard.hit"),
@@ -117,6 +134,7 @@ final class AbyssalMobs {
         OmotholGhoul.configure(cfg);
         SkeletonGoliath.configure(cfg);
         Sacthoth.configure(cfg);
+        Chagaroth.configure(cfg);
         Dreadguard.configure(cfg);
         DreadServant.configure(cfg);
         DreadSpawn.configure(cfg);
@@ -160,6 +178,18 @@ final class AbyssalMobs {
         bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(DEPTHS.get(), SpawnPlacements.Type.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules,
                 SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("abygolem_spawn_egg", () -> new ForgeSpawnEggItem(ABY_GOLEM, 0x8A00E6, 0x6100A1, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(ABY_GOLEM.get(), Golem.attributes(false).build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(ABY_GOLEM.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("dreadgolem_spawn_egg", () -> new ForgeSpawnEggItem(DREAD_GOLEM, 0xE60000, 0xCC0000, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(DREAD_GOLEM.get(), Golem.attributes(false).build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(DREAD_GOLEM.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("dreadling_spawn_egg", () -> new ForgeSpawnEggItem(DREADLING, 0xE60000, 0xCC0000, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(DREADLING.get(), Golem.attributes(true).build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(DREADLING.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
         EGGS.register("dreadspawn_spawn_egg", () -> new ForgeSpawnEggItem(DREAD_SPAWN, 0xE60000, 0xCC0000, new Item.Properties()));
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(DREAD_SPAWN.get(), DreadSpawn.Rank.SMALL.attributes().build()));
         EGGS.register("greaterdreadspawn_spawn_egg", () -> new ForgeSpawnEggItem(GREATER, 0xE60000, 0xCC0000, new Item.Properties()));
@@ -170,6 +200,8 @@ final class AbyssalMobs {
             for (var type : java.util.List.of(DREAD_SPAWN, GREATER, BEAST))
                 e.register(type.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                         Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE);
+            e.register(SPAWN.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE);
             e.register(FIST.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                     Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE);
             e.register(GUARD.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
@@ -183,6 +215,8 @@ final class AbyssalMobs {
         });
         EGGS.register("dreadguard_spawn_egg", () -> new ForgeSpawnEggItem(GUARD, 0xE60000, 0xCC0000, new Item.Properties()));
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(GUARD.get(), Dreadguard.attributes().build()));
+        EGGS.register("chagaroth_spawn_egg", () -> new ForgeSpawnEggItem(CHAGAROTH, 0xE60000, 0xCC0000, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(CHAGAROTH.get(), Chagaroth.attributes().build()));
         EGGS.register("shadowboss_spawn_egg", () -> new ForgeSpawnEggItem(SACTHOTH, 0, 0xffffff, new Item.Properties()));
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(SACTHOTH.get(), Sacthoth.attributes().build()));
         EGGS.register("gskeleton_spawn_egg", () -> new ForgeSpawnEggItem(GOLIATH, 0xD6D6C9, 0xC6C7AD, new Item.Properties()));

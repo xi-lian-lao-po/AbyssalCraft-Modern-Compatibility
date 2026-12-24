@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "abyssalcraft:shadowboss"
+    "abyssalcraft:shadowboss",
+    "abyssalcraft:chagaroth"
   ]
 }

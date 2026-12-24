@@ -57,3 +57,6 @@ Adapted Sacthoth, the Oblivion Deathbomb, fluid container crafting and the boss 
 
 2026-12-24  HP
 Adapted the two-part Dreadlands altar, five lair pieces, Dreadguard, Chagaroth servants, Dread Spawn evolution, ranged attacks and corresponding client model readers. Geometry, loot definitions and sounds remain in the local dependency.
+
+2026-12-24  HP
+Adapted Cha'garoth, Dreaded Charge, Abyssalnite Golems and Dreadling. Biome mutations use modern biome cells and batching. Death animation timing follows each entity instead of a shared renderer counter.

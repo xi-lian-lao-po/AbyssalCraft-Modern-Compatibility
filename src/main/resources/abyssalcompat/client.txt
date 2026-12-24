@@ -519,6 +519,10 @@ sounds/ghoul/pete/idle3.ogg
 sounds/ghoul/wilson/idle1.ogg
 sounds/ghoul/wilson/idle2.ogg
 sounds/ghoul/wilson/idle3.ogg
+sounds/golem/death.ogg
+sounds/golem/hit1.ogg
+sounds/golem/hit2.ogg
+sounds/golem/idle1.ogg
 sounds/remnant/no.ogg
 sounds/remnant/scream.ogg
 sounds/remnant/yes.ogg
@@ -1017,6 +1021,7 @@ textures/items/yogsothothcoin.png
 textures/misc/coraliumblur.png
 textures/misc/coraliumblur.png.mcmeta
 textures/misc/potionfx.png
+textures/model/aby_warden.png
 textures/model/abyssal_zombie.png
 textures/model/blocks/azathothstatue.png
 textures/model/blocks/cthulhustatue.png
@@ -1028,6 +1033,7 @@ textures/model/blocks/nyarlathotepstatue.png
 textures/model/blocks/odb.png
 textures/model/blocks/shubniggurathstatue.png
 textures/model/blocks/yogsothothstatue.png
+textures/model/boss/chagaroth.png
 textures/model/boss/sacthoth.png
 textures/model/chagarothfist.png
 textures/model/coraliumsquid.png
@@ -1038,6 +1044,9 @@ textures/model/depths_ghoul_orange.png
 textures/model/depths_ghoul_pete.png
 textures/model/depths_ghoul_wilson.png
 textures/model/dread_spawn.png
+textures/model/dread_warden.png
+textures/model/dreaded_fireball.png
+textures/model/dreadling.png
 textures/model/elite/dread_guard.png
 textures/model/elite/gatekeeperminion.png
 textures/model/elite/lesser_dreadbeast.png

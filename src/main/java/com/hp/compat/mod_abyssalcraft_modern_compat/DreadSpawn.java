@@ -93,10 +93,11 @@ final class DreadSpawn extends Monster implements RangedAttackMob {
     static boolean belowLimit(Mob source, EntityType<?> type, int limit) {
         return source.level().getEntities(type, source.getBoundingBox().inflate(32), Entity::isAlive).size() < limit;
     }
-    static boolean create(ServerLevel level, Mob source, EntityType<? extends Mob> type, double offset) {
+    static boolean create(ServerLevel level, Mob source, EntityType<? extends Mob> type, double impulse) {
         var mob = type.create(level, null, null, source.blockPosition(), MobSpawnType.MOB_SUMMONED, false, false);
         if (mob == null) return false;
-        mob.moveTo(source.getX() + offset, source.getY(), source.getZ(), source.getYRot(), source.getXRot());
+        mob.copyPosition(source);
+        if (impulse != 0) mob.push(impulse, 0, 0);
         return level.addFreshEntity(mob);
     }
 

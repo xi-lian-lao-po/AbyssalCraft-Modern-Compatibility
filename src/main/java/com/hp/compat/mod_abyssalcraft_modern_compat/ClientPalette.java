@@ -93,10 +93,15 @@ final class ClientPalette {
         }));
         ToolKeys.register(bus);
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) -> {
+            event.registerEntityRenderer(AbyssalMobs.CHAGAROTH.get(), ChagarothRenderer::new);
+            event.registerEntityRenderer(AbyssalMobs.CHARGE.get(), DreadedChargeRenderer::new);
             event.registerEntityRenderer(AbyssalMobs.SLUG.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
             event.registerEntityRenderer(AbyssalMobs.DREAD_SPAWN.get(), context -> new DreadSpawnRenderer(context, 1));
             event.registerEntityRenderer(AbyssalMobs.GREATER.get(), context -> new DreadSpawnRenderer(context, 2));
             event.registerEntityRenderer(AbyssalMobs.BEAST.get(), context -> new DreadSpawnRenderer(context, 3));
+            event.registerEntityRenderer(AbyssalMobs.ABY_GOLEM.get(), ctx -> new GolemRenderer<>(ctx, false));
+            event.registerEntityRenderer(AbyssalMobs.DREAD_GOLEM.get(), ctx -> new GolemRenderer<>(ctx, true));
+            event.registerEntityRenderer(AbyssalMobs.DREADLING.get(), GolemRenderer.Dreadling::new);
             event.registerEntityRenderer(AbyssalMobs.FIST.get(), context -> new DreadServantRenderer<>(context, false));
             event.registerEntityRenderer(AbyssalMobs.SPAWN.get(), context -> new DreadServantRenderer<>(context, true));
         });

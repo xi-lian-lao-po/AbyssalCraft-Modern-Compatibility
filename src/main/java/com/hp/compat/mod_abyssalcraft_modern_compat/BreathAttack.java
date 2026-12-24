@@ -20,6 +20,7 @@ final class BreathAttack {
         double distance = 0;
         for (var other : actor.level().getEntities(actor, area)) {
             if (!(other instanceof LivingEntity target)) continue;
+            if (actor instanceof Chagaroth && Afflictions.DREAD.get().immune(target)) continue;
             var box = other.getBoundingBox().inflate(other.getPickRadius());
             var point = box.contains(start) ? start : box.clip(start, end).orElse(null);
             if (point == null) continue;

@@ -30,11 +30,11 @@ import net.minecraftforge.event.ForgeEventFactory;
 
 final class Sacthoth extends Monster {
     private static final EntityDataAccessor<Boolean> CLIMB = SynchedEntityData.defineId(Sacthoth.class, EntityDataSerializers.BOOLEAN);
-    private static final AttributeModifier HOLIDAY = new AttributeModifier(UUID.fromString("648d7064-6a60-4f59-8abe-c2c23a6dd7a9"),
+    static final AttributeModifier HOLIDAY = new AttributeModifier(UUID.fromString("648d7064-6a60-4f59-8abe-c2c23a6dd7a9"),
             "Halloween attack boost", 8, AttributeModifier.Operation.ADDITION);
     private static ForgeConfigSpec.DoubleValue health, attack;
     private static ForgeConfigSpec.IntValue interval, amount;
-    private static ForgeConfigSpec.BooleanValue dialogs;
+    static ForgeConfigSpec.BooleanValue dialogs;
     private final ServerBossEvent bar = new ServerBossEvent(getDisplayName(), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.PROGRESS);
     private int breath;
     private boolean initialized;

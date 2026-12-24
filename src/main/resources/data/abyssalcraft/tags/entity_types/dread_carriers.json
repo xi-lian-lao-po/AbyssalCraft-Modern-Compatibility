@@ -6,6 +6,9 @@
     "abyssalcraft:chagarothspawn",
     "abyssalcraft:dreadspawn",
     "abyssalcraft:greaterdreadspawn",
-    "abyssalcraft:lesserdreadbeast"
+    "abyssalcraft:lesserdreadbeast",
+    "abyssalcraft:chagaroth",
+    "abyssalcraft:dreadgolem",
+    "abyssalcraft:dreadling"
   ]
 }
