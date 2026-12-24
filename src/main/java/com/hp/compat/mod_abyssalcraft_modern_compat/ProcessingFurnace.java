@@ -83,15 +83,15 @@ final class ProcessingFurnace extends WorkshopBlock {
             return face != Direction.DOWN || slot != 1 || stack.is(Items.WATER_BUCKET) || stack.is(Items.BUCKET);
         }
 
-        private boolean fits(int slot, Item type, int count) {
+        private boolean fits(int slot, ItemStack output) {
             var stack = items.get(slot);
-            return count == 0 || stack.isEmpty() || stack.is(type) && !stack.hasTag()
-                    && stack.getCount() + count <= Math.min(getMaxStackSize(), stack.getMaxStackSize());
+            return output.isEmpty() || (stack.isEmpty() || ItemStack.isSameItemSameTags(stack, output))
+                    && stack.getCount() + output.getCount() <= Math.min(getMaxStackSize(), output.getMaxStackSize());
         }
-        private void deposit(int slot, Item type, int count) {
-            if (count == 0) return;
-            if (items.get(slot).isEmpty()) items.set(slot, new ItemStack(type, count));
-            else items.get(slot).grow(count);
+        private void deposit(int slot, ItemStack output) {
+            if (output.isEmpty()) return;
+            if (items.get(slot).isEmpty()) items.set(slot,output.copy());
+            else items.get(slot).grow(output.getCount());
         }
         private void consume(int slot) {
             var stack = items.get(slot);
@@ -106,8 +106,8 @@ final class ProcessingFurnace extends WorkshopBlock {
             int fuel = Math.max(0, heat - 1);
             var input = machine.items.get(0);
             var products = machine.transmute ? Transmutation.get(input) : CrystalRecipes.get(input);
-            boolean ready = products != null && machine.fits(2, products.first(), products.amount())
-                    && (machine.transmute || machine.fits(3, products.second(), products.extra()));
+            boolean ready = products != null && machine.fits(2, products.first())
+                    && (machine.transmute || machine.fits(3, products.second()));
             boolean changed = false;
             if (fuel == 0 && ready) {
                 fuel = machine.burnTime(machine.items.get(1));
@@ -119,12 +119,12 @@ final class ProcessingFurnace extends WorkshopBlock {
             }
             int next = fuel > 0 && ready ? progress + 1 : 0;
             if (next == 200) {
-                machine.deposit(2, products.first(), products.amount());
+                machine.deposit(2, products.first());
                 if (machine.transmute) {
                     // 旧转化器只在燃料槽退回容器，水桶和熔岩桶作原料时整体消耗。
                     input.shrink(1);
                 } else {
-                    machine.deposit(3, products.second(), products.extra());
+                    machine.deposit(3, products.second());
                     machine.consume(0);
                 }
                 next = 0;

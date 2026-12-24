@@ -26,6 +26,7 @@ public final class Compat {
                     RemnantData::initialize, client ? MobShape::initialize : null);
             var data = LegacyParts.server(input);
             var assets = client ? LegacyPack.client(input) : null;
+            CompatMessages.register(bus);
             ToolAction.register();
             ModuleOption.register(bus);
             Materials.register(bus);

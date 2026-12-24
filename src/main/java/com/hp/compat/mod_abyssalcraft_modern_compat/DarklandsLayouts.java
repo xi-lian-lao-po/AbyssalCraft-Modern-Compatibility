@@ -70,8 +70,17 @@ final class DarklandsLayouts {
             if (node instanceof LabelNode) continue;
             if (node instanceof VarInsnNode v && v.getOpcode() == ILOAD) {
                 int slot = v.var - LOCAL[id];
-                if (slot < 0 || slot > 4) throw new IllegalArgumentException("Unknown darklands coordinate");
-                values[size++] = new Axis(0, Math.min(3, slot+1));
+                // 各个结构在第三重循环前缓存的中间量不同，按原包实际局部变量位置识别高度。
+                int k = switch (id) {
+                    case 2 -> 14;
+                    case 4,7,9 -> 11;
+                    case 5 -> 15;
+                    case 6,8 -> 10;
+                    default -> LOCAL[id] + 2;
+                };
+                if (slot < 0 || slot > 1 && v.var != k)
+                    throw new IllegalArgumentException("Unknown coordinate in " + NAMES.get(id) + " at " + p + " local " + v.var);
+                values[size++] = new Axis(0, v.var == k ? 3 : slot+1);
             } else if (node.getOpcode() == IADD) {
                 Axis right = values[--size], left = values[size-1];
                 values[size-1] = new Axis(left.base + right.base, left.slot + right.slot);

@@ -179,8 +179,8 @@ public final class AbyssJei implements IModPlugin {
                 if (output == null) continue;
                 var row = new Row();
                 row.slot(INPUT, 20, 4, input);
-                row.slot(OUTPUT, 100, 4, new ItemStack(output.first(), output.amount()));
-                if (output.extra() > 0) row.slot(OUTPUT, 122, 4, new ItemStack(output.second(), output.extra()));
+                row.slot(OUTPUT, 100, 4, output.first().copy());
+                if (output.extra() > 0) row.slot(OUTPUT, 122, 4, output.second().copy());
                 row.lines.add(Component.literal(output.experience() + " XP"));
                 tables.get(crystal ? Kind.CRYSTALLIZATION : Kind.TRANSMUTATION).add(row);
             }
@@ -189,6 +189,7 @@ public final class AbyssJei implements IModPlugin {
                 fuels.add(stack(line.split(" ")[0]).getItem());
             if (crystal && !ModuleOption.enabled("crystalRework"))
                 BuiltInRegistries.ITEM.getTagOrEmpty(CrystalBag.ACCEPTED).forEach(holder -> fuels.add(holder.value()));
+            if (crystal && !ModuleOption.enabled("crystalRework")) fuels.addAll(CompatMessages.crystals);
             if (!crystal) fuels.add(stack("cwater").getItem());
             for (var item : fuels) {
                 var stack = new ItemStack(item);
@@ -228,7 +229,7 @@ public final class AbyssJei implements IModPlugin {
                 row.slot(INPUT, x, 4, new ItemStack(cost.getKey(), cost.getValue()));
                 x += 21;
             }
-            row.slot(OUTPUT, 132, 4, new ItemStack(recipe.output()));
+            row.slot(OUTPUT, 132, 4, recipe.output().copy());
             row.group(CATALYST, 6, 30, List.of("small", "medium", "large", "huge").stream()
                     .map(size -> stack("crystalbag_" + size)).toList());
             tables.get(Kind.MATERIALIZATION).add(row);

@@ -93,7 +93,7 @@ final class Afflictions extends MobEffect {
 
     static boolean listed(LivingEntity e, String name) {
         if (name.equals("shadow_entities") && e instanceof Shoggoth mob && mob.variant() == 4) return true;
-        if (e.getType().is(TYPES.get(name))) return true;
+        if (CompatMessages.listed(name,e.getType()) || e.getType().is(TYPES.get(name))) return true;
         var names = LISTS.get(name).get();
         return !names.isEmpty() && names.contains(EntityType.getKey(e.getType()).toString());
     }

@@ -141,6 +141,9 @@ public final class OriginalArchive {
         var pending = new HashMap<String, String>();
         if (models != null) {
             pending.put("com/shinoow/abyssalcraft/common/blocks/tile/TileEntityMaterializer.class", "TileEntityMaterializer");
+            pending.put("com/shinoow/abyssalcraft/client/model/block/ModelJzaharSpawner.class", "ModelJzaharSpawner");
+            pending.put("com/shinoow/abyssalcraft/client/model/item/ModelDreadiumSamuraiArmor.class", "ModelDreadiumSamuraiArmor");
+            pending.put("com/shinoow/abyssalcraft/client/model/player/ModelStarSpawnPlayer.class", "ModelStarSpawnPlayer");
             pending.put("com/shinoow/abyssalcraft/client/model/block/ModelDGhead.class", "ModelDGhead");
             for (String name : java.util.List.of("ModelShubOffspring", "ModelLesserShoggoth", "ModelJzahar", "ModelRemnant", "ModelGatekeeperMinion", "ModelShadowCreature",
                     "ModelShadowMonster", "ModelShadowBeast", "ModelDG", "ModelDGArmor", "ModelSkeletonGoliath", "ModelSacthoth", "ModelChagarothFist", "ModelChagarothSpawn", "ModelDreadSpawn", "ModelChagaroth", "ModelDreadling"))
@@ -172,8 +175,8 @@ public final class OriginalArchive {
                 if (path.contains("..") || path.startsWith("/") || (!path.matches("[a-z0-9_./-]+[.](png|mcmeta|json|lang)")
                         && !path.equals("textures/model/boss/j'zahar.png")
                         && !path.matches("structures/(chagarothlair|omothol|shoggothlair|temple)/[a-z0-9_]+[.]nbt")
-                        && !path.matches("sounds/(jzahar/(charge|blast|shout|earthquake|implosion|black_hole)|shoggoth/(idle[1-5]|hurt[1-5]|death)|antiplayer/hurt|golem/(idle1|hit[12]|death)|dreadspawn/(idle[1-5]|hurt[1-5]|death)|dreadguard/(idle[1-3]|hit[1-4]|death|barf)|remnant/(scream|yes|no)|ghoul/((pete|wilson|orange)/idle[1-3]|normal/idle[1-5]|hurt[1-5]|death)|shadow/(death|hurt[1-3]|sacthoth/death)|chants/(cthulhu_1|yog_sothoth_(1|2_1)|hastur_(1|2_1)|sleeping_1|cthugha_1))[.]ogg")
-                        && !path.matches("sounds/abyzombie/(idle[1-5]|hurt[1-5]|death)[.]ogg")
+                        // 上方已核对逐文件清单，此处只校验音效路径格式，避免两份文件名表不同步。
+                        && !path.matches("sounds/(?:[a-z0-9_]+/)+[a-z0-9_]+[.]ogg")
                         && !path.matches("models/block/(dreadaltarbottom|dreadaltartop|odb|engraver|cthulhustatue|hasturstatue|jzaharstatue|azathothstatue|nyarlathotepstatue|yogsothothstatue|shubniggurathstatue)[.](obj|mtl)")
                         && !path.equals("models/item/staff.obj") && !path.equals("models/item/staff.mtl")
                         && !path.equals("models/item/staff2.obj") && !path.equals("models/item/staff2.mtl")

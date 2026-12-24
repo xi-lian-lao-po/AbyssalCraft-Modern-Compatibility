@@ -114,3 +114,6 @@ Adapted wasteland lake generation, chained pillars and small ruins from the orig
 
 2026-12-24  HP
 Adapted disease-driven biome spread, dimension spawn tables, terrain amplification, research sync, and building and world generation options.
+
+2026-12-24  HP
+Adapted Forge IMC extension points and processing outputs, the original player effect, samurai armor, spawner pose, model and structure decoders, and verified resource handling.

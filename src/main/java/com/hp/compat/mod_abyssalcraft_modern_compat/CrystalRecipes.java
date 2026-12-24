@@ -11,9 +11,15 @@ import net.minecraftforge.event.TagsUpdatedEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 
 final class CrystalRecipes {
-    record Products(Item first, int amount, Item second, int extra, float experience) {}
+    record Products(ItemStack first, ItemStack second, float experience) {
+        Products(Item a, int count, Item b, int extra, float xp) {
+            this(new ItemStack(a,count),extra == 0 ? ItemStack.EMPTY : new ItemStack(b,extra),xp);
+        }
+        int extra() { return second.getCount(); }
+    }
     private static final Map<Item, Integer> FUELS = new IdentityHashMap<>();
     private static final Table MODERN = new Table(), CLASSIC = new Table();
+    private static volatile Table extensions = new Table();
     private static final TagKey<Item> CRYSTALS = tag("abyssalcraft:bag_crystals");
 
     private static Item item(String name) {
@@ -37,18 +43,21 @@ final class CrystalRecipes {
         }
         MinecraftForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> {
             if (event.shouldUpdateStaticData()) {
+                var extra = new Table();
+                CompatMessages.resolve(false,extra::add);
+                extensions = extra;
                 MODERN.resolved.clear();
                 CLASSIC.resolved.clear();
             }
         });
     }
     static void classicFuel(net.minecraftforge.event.furnace.FurnaceFuelBurnTimeEvent event) {
-        if (!ModuleOption.enabled("crystalRework") && event.getItemStack().is(CRYSTALS)) event.setBurnTime(1000);
+        if (!ModuleOption.enabled("crystalRework") && (event.getItemStack().is(CRYSTALS) || CompatMessages.crystals.contains(event.getItemStack().getItem()))) event.setBurnTime(1000);
     }
     static int fuel(ItemStack stack) {
         if (stack.isEmpty()) return 0;
         // 经典模式的原始事件最后一次赋值覆盖各类水晶的早期赋值。
-        if (!ModuleOption.enabled("crystalRework") && stack.is(CRYSTALS)) return 1000;
+        if (!ModuleOption.enabled("crystalRework") && (stack.is(CRYSTALS) || CompatMessages.crystals.contains(stack.getItem()))) return 1000;
         return FUELS.getOrDefault(stack.getItem(), 0);
     }
     private static Table current() { return ModuleOption.enabled("crystalRework") ? MODERN : CLASSIC; }
@@ -57,12 +66,19 @@ final class CrystalRecipes {
         var inputs = new LinkedHashSet<>(table.direct.keySet());
         for (var key : table.tagged.keySet())
             for (var entry : net.minecraft.core.registries.BuiltInRegistries.ITEM.getTagOrEmpty(key)) inputs.add(entry.value());
+        inputs.addAll(extensions.direct.keySet());
+        for (var key : extensions.tagged.keySet())
+            for (var entry : net.minecraft.core.registries.BuiltInRegistries.ITEM.getTagOrEmpty(key)) inputs.add(entry.value());
         if (table.water != null) inputs.add(Items.POTION);
         return inputs;
     }
     static Products get(ItemStack stack) {
         if (stack.isEmpty()) return null;
         var table = current();
+        var extra = extensions;
+        var override = extra.direct.get(stack.getItem());
+        if (override != null) return override;
+        for (var entry : extra.tagged.entrySet()) if (stack.is(entry.getKey())) return entry.getValue();
         if (stack.is(Items.POTION)) return PotionUtils.getPotion(stack) == Potions.WATER ? table.water : null;
         var item = stack.getItem();
         var direct = table.direct.get(item);
@@ -73,7 +89,7 @@ final class CrystalRecipes {
             return Optional.empty();
         }).orElse(null);
     }
-    static float experience(ItemStack stack) { return current().xp.getOrDefault(stack.getItem(), 0F); }
+    static float experience(ItemStack stack) { return extensions.xp.getOrDefault(stack.getItem(),current().xp.getOrDefault(stack.getItem(), 0F)); }
     private static final class Table {
         private final Map<Item, Products> direct = new IdentityHashMap<>();
         private final Map<TagKey<Item>, Products> tagged = new LinkedHashMap<>();
@@ -84,7 +100,7 @@ final class CrystalRecipes {
             if (input.equals("water_potion")) water = outputs;
             else if (input.startsWith("#")) tagged.put(tag(input.substring(1)), outputs);
             else direct.put(item(input), outputs);
-            xp.putIfAbsent(outputs.first, outputs.experience);
+            xp.putIfAbsent(outputs.first.getItem(), outputs.experience);
         }
     }
 }

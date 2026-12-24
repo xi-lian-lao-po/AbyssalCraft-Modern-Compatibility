@@ -166,15 +166,17 @@ final class GhoulRenderer extends MobRenderer<ArmedUndead, GhoulRenderer.Model> 
                 boolean inner = slot == EquipmentSlot.LEGS;
                 var armor = inner ? leggings : outer;
                 String texture = material(item) + (inner ? "_2" : "_1");
-                boolean dyed = item instanceof DyeableLeatherItem;
-                int color = item instanceof DyeableLeatherItem leather ? leather.getColor(stack) : 0xffffff;
+                var custom = CompatMessages.armor.get(item);
+                var selected = custom == null ? layer(texture) : RenderType.armorCutoutNoCull(custom);
+                boolean dyed = custom == null && item instanceof DyeableLeatherItem;
+                int color = dyed && item instanceof DyeableLeatherItem leather ? leather.getColor(stack) : 0xffffff;
                 pose.pushPose();
                 if (entity.isBaby()) childScale(pose, slot == EquipmentSlot.HEAD);
                 for (String name : PARTS.get(slot)) {
                     var part = armor.getChild(name);
                     // 胸甲为护甲独有部件，头部和前臂子节点跟随各自的父部件。
                     if (!name.equals("chestplate")) part.copyFrom(getParentModel().root.getChild(name));
-                    part.render(pose, buffers.getBuffer(layer(texture)), light, OverlayTexture.NO_OVERLAY,
+                    part.render(pose, buffers.getBuffer(selected), light, OverlayTexture.NO_OVERLAY,
                             (color >> 16 & 255) / 255F, (color >> 8 & 255) / 255F, (color & 255) / 255F, 1);
                     if (dyed) part.render(pose, buffers.getBuffer(layer(texture.startsWith("leather_") ?
                             texture + "_overlay" : texture)), light, OverlayTexture.NO_OVERLAY);

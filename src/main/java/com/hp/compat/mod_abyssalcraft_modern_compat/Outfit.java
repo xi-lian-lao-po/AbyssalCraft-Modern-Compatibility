@@ -59,6 +59,10 @@ enum Outfit implements ArmorMaterial {
 
     Item create(ArmorItem.Type piece) {
         return new ArmorItem(this, piece, new Item.Properties()) {
+            @Override public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
+                if (Outfit.this == DREADIUMS) consumer.accept(SamuraiArmor.INSTANCE);
+            }
+
             @Override public Component getName(ItemStack stack) {
                 return super.getName(stack).copy().withStyle(color);
             }

@@ -153,7 +153,7 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
             for (var recipe : MatterRecipes.recipes) {
                 var input = new ArrayList<ItemStack>();
                 recipe.costs().forEach((item, count) -> input.add(new ItemStack(item, count)));
-                rows.add(new MachineLine(input, new ItemStack(recipe.output()), ItemStack.EMPTY));
+                rows.add(new MachineLine(input, recipe.output().copy(), ItemStack.EMPTY));
             }
         } else {
             boolean crystal = name.equals("crystallizer");
@@ -165,8 +165,8 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
                         net.minecraft.world.item.alchemy.Potions.WATER);
                 var out = crystal ? CrystalRecipes.get(stack) : Transmutation.get(stack);
                 if (out == null) continue;
-                rows.add(new MachineLine(List.of(stack), new ItemStack(out.first(), out.amount()),
-                        out.extra() > 0 ? new ItemStack(out.second(), out.extra()) : ItemStack.EMPTY));
+                rows.add(new MachineLine(List.of(stack), out.first().copy(),
+                        out.extra() > 0 ? out.second().copy() : ItemStack.EMPTY));
             }
         }
         return List.copyOf(rows);

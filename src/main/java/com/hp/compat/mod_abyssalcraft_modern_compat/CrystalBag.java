@@ -79,7 +79,7 @@ final class CrystalBag extends Item {
             for (int i = 0; i < capacity; i++) {
                 addSlot(new Slot(contents, i, 8 + 18 * (i % 9), 17 + 18 * (i / 9)) {
                     @Override public boolean mayPlace(ItemStack stack) {
-                        return !(stack.getItem() instanceof CrystalBag) && stack.is(ACCEPTED);
+                        return !(stack.getItem() instanceof CrystalBag) && (stack.is(ACCEPTED) || CompatMessages.crystals.contains(stack.getItem()));
                     }
                 });
             }

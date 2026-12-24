@@ -177,7 +177,7 @@ final class Shoggoth extends Monster {
     }
 
     static boolean edible(LivingEntity victim) {
-        return victim instanceof Animal || victim instanceof AmbientCreature || victim instanceof WaterAnimal
+        return CompatMessages.listed("food",victim.getType()) || victim instanceof Animal || victim instanceof AmbientCreature || victim instanceof WaterAnimal
                 || victim instanceof WarpedAnimal || victim instanceof Spider;
     }
     @Override protected void registerGoals() {

@@ -30,7 +30,7 @@ final class RemnantRenderer extends MobRenderer<Remnant, RemnantRenderer.Model<R
         return LayerDefinition.create(mesh, data.width(), data.height()).bakeRoot();
     }
 
-    private static void add(MobShape data, PartDefinition parent, String name, CubeDeformation size) {
+    static void add(MobShape data, PartDefinition parent, String name, CubeDeformation size) {
         data.parts().forEach((id, shape) -> {
             if (!Objects.equals(name, shape.parent())) return;
             var b = shape.box();

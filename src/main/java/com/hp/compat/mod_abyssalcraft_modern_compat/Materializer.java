@@ -32,7 +32,7 @@ final class Materializer extends WorkshopBlock {
             var stack = machine.getItem(i);
             if (!stack.isEmpty()) total += (float)stack.getCount() / stack.getMaxStackSize();
         }
-        for (var recipe : machine.available()) total += 1F / recipe.output().getMaxStackSize();
+        for (var recipe : machine.available()) total += (float)recipe.output().getCount() / recipe.output().getMaxStackSize();
         return total == 0 ? 0 : 1 + (int)(14 * total / 550);
     }
 
@@ -104,14 +104,17 @@ final class Materializer extends WorkshopBlock {
         @Override public int getSlots() { return 548; }
         @Override public ItemStack getStackInSlot(int slot) {
             if (slot < 0 || slot >= available().size()) return ItemStack.EMPTY;
-            return new ItemStack(available.get(slot).output());
+            return available.get(slot).output().copy();
         }
         @Override public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) { return stack; }
         @Override public ItemStack extractItem(int slot, int amount, boolean simulate) {
             if (amount <= 0 || slot < 0 || slot >= available().size()) return ItemStack.EMPTY;
-            return craft(slot, available.get(slot), 1, simulate);
+            var recipe = available.get(slot);
+            return amount < recipe.output().getCount() ? ItemStack.EMPTY : craft(slot, recipe, 1, simulate);
         }
-        @Override public int getSlotLimit(int slot) { return 1; }
+        @Override public int getSlotLimit(int slot) {
+            return slot >= 0 && slot < available().size() ? available.get(slot).output().getCount() : 1;
+        }
         @Override public boolean isItemValid(int slot, ItemStack stack) { return false; }
     }
 }

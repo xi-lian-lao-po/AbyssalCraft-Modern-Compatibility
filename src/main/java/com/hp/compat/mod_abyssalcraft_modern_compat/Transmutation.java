@@ -33,6 +33,10 @@ final class Transmutation {
 
     private static void refresh() {
         Table nextClassic = new Table(), nextRework = new Table();
+        CompatMessages.resolve(true,(input,output) -> {
+            nextClassic.add(input,output);
+            nextRework.add(input,output);
+        });
         for (String row : RULES) {
             String[] fields = row.split(" ");
             Item output = resolve(fields[2]);
@@ -79,7 +83,7 @@ final class Transmutation {
             if (key.startsWith("#")) {
                 for (var entry : group(key)) results.putIfAbsent(entry.value(), product);
             } else results.putIfAbsent(item(key), product);
-            xp.putIfAbsent(product.first(), product.experience());
+            xp.putIfAbsent(product.first().getItem(), product.experience());
         }
     }
 }

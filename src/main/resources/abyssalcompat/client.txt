@@ -1195,4 +1195,5 @@ textures/model/shub_offspring_eyes.png
 textures/model/spawn_of_chagaroth.png
 textures/model/staff.png
 textures/model/staff2.png
+textures/model/tentacles.png
 textures/particles/blueflame.png

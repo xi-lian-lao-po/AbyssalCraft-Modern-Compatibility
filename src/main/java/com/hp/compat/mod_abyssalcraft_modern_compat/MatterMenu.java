@@ -53,7 +53,7 @@ final class MatterMenu extends AbstractContainerMenu {
         displayed = list;
         for (int i = 0; i < 18; i++) {
             int index = shown * 6 + i;
-            preview.setItem(i, index < list.size() ? new ItemStack(list.get(index).output()) : ItemStack.EMPTY);
+            preview.setItem(i, index < list.size() ? list.get(index).output().copy() : ItemStack.EMPTY);
         }
     }
 
@@ -77,15 +77,15 @@ final class MatterMenu extends AbstractContainerMenu {
         int index = shown * 6 + slot - 2;
         if (index < 0 || index >= displayed.size()) return;
         var recipe = displayed.get(index);
-        ItemStack output = new ItemStack(recipe.output());
+        ItemStack output = recipe.output().copy();
         if (action == ClickType.PICKUP) {
             var carried = getCarried();
             if (!carried.isEmpty() && (!ItemStack.isSameItemSameTags(carried, output)
-                    || carried.getCount() >= carried.getMaxStackSize())) return;
+                    || carried.getCount() + output.getCount() > carried.getMaxStackSize())) return;
             var made = tile.craft(index, recipe, 1, false);
             if (made.isEmpty()) return;
             if (carried.isEmpty()) setCarried(made);
-            else carried.grow(1);
+            else carried.grow(made.getCount());
         } else if (action == ClickType.QUICK_MOVE) {
             int room = 0;
             for (int i = 20; i < 56; i++) {
@@ -95,7 +95,7 @@ final class MatterMenu extends AbstractContainerMenu {
                     room += Math.max(0, dest.getMaxStackSize(output) - stack.getCount());
                 if (room >= output.getMaxStackSize()) break;
             }
-            var made = tile.craft(index, recipe, room, false);
+            var made = tile.craft(index, recipe, room / output.getCount(), false);
             if (made.isEmpty()) return;
             moveItemStackTo(made, 20, 56, false);
             if (!made.isEmpty()) player.getInventory().placeItemBackInInventory(made);

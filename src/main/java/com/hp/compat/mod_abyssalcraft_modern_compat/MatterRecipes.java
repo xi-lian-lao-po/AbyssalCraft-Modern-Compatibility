@@ -10,9 +10,10 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TagsUpdatedEvent;
 
 final class MatterRecipes {
-    record Recipe(Item output, Map<Item, Integer> costs) {
+    record Recipe(ItemStack output, Map<Item, Integer> costs) {
+        Recipe(Item item, Map<Item,Integer> costs) { this(new ItemStack(item),costs); }
         int available(Map<Item, Integer> owned) {
-            int count = output.getMaxStackSize();
+            int count = output.getMaxStackSize() / output.getCount();
             for (var part : costs.entrySet()) {
                 count = Math.min(count, owned.getOrDefault(part.getKey(), 0) / part.getValue());
                 if (count == 0) break;
@@ -50,6 +51,7 @@ final class MatterRecipes {
                 }
             } else list.add(new Recipe(item(v[0]), costs));
         }
+        list.addAll(CompatMessages.materials);
         recipes = List.copyOf(list);
     }
 
@@ -64,7 +66,7 @@ final class MatterRecipes {
             int slot = entry.getInt("Slot");
             if (slot < 0 || slot >= slots.length || slots[slot] != null) return null;
             ItemStack crystal = ItemStack.of(entry);
-            if (crystal.isEmpty() || !crystal.is(CrystalBag.ACCEPTED) || crystal.getItem() instanceof CrystalBag) return null;
+            if (crystal.isEmpty() || (!crystal.is(CrystalBag.ACCEPTED) && !CompatMessages.crystals.contains(crystal.getItem())) || crystal.getItem() instanceof CrystalBag) return null;
             slots[slot] = crystal;
         }
         return slots;
@@ -115,6 +117,6 @@ final class MatterRecipes {
             if (!needs.isEmpty()) return ItemStack.EMPTY;
             bag.getOrCreateTag().put("ItemInventory", remaining);
         }
-        return new ItemStack(recipe.output, amount);
+        return recipe.output.copyWithCount(amount * recipe.output.getCount());
     }
 }

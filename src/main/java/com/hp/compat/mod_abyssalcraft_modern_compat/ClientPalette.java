@@ -13,6 +13,11 @@ import net.minecraftforge.eventbus.api.IEventBus;
 
 final class ClientPalette {
     static void register(IEventBus bus, int[] colors) {
+        bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.AddLayers event) -> {
+            for (String skin : event.getSkins())
+                if (event.getPlayerSkin(skin) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer renderer)
+                    renderer.addLayer(new CoralPlayerLayer(renderer));
+        });
         bus.addListener(RealmSky::register);
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
                 AbyssalMobs.SHADOWS.forEach((form, type) ->
@@ -35,6 +40,8 @@ final class ClientPalette {
         });
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerBlockEntityRenderer(Storage.GHOUL_HEAD.get(), GhoulRenderer.Head::new));
+        bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerBlockEntityRenderer(Storage.ENCOUNTER.get(), JzaharEffigy::new));
         bus.addListener((net.minecraftforge.client.event.RegisterParticleProvidersEvent event) ->
                 event.registerSpriteSet(Storage.STREAM.get(), EnergyMote.Provider::new));
         bus.addListener((net.minecraftforge.client.event.RegisterParticleProvidersEvent event) ->
