@@ -50,6 +50,10 @@ final class CityLoot {
                             op.add("variants", variants);
                         }
                     }
+                    case "set_damage" -> {
+                        op.addProperty("function", "minecraft:set_damage");
+                        uniform(op, "damage");
+                    }
                     case "set_count" -> {
                         op.addProperty("function", "minecraft:set_count");
                         uniform(op, "count");
@@ -83,6 +87,7 @@ final class CityLoot {
                 case 15 -> "minecraft:bone_meal";
                 default -> throw new IllegalArgumentException("Unexpected dye " + meta);
             };
+            case "minecraft:golden_rail" -> "minecraft:powered_rail";
             case "minecraft:fish" -> "minecraft:" + FISH.get(meta);
             case "minecraft:banner" -> meta == 0 ? "minecraft:black_banner" : "minecraft:light_blue_banner";
             default -> old;

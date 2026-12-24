@@ -75,3 +75,6 @@ Adapted Asorah and the Spectral Dragon, including multi-part collision, flight h
 
 2026-12-24  HP
 Adapted AbyssalCraft 1.11.3 EntityJzahar, EntityBlackHole, EntityImplosion, EntityGatekeeperEssence and their rendering and configuration for Forge 1.20.1. The model and audio are read from the verified local installation.
+
+2026-12-24  HP
+Adapted AbyssalCraft 1.11.3 MapGenDreadlandsMine, StructureDreadlandsMineStart and StructureDreadlandsMinePieces. Original piece geometry and the chest loot table are read from the verified installation.

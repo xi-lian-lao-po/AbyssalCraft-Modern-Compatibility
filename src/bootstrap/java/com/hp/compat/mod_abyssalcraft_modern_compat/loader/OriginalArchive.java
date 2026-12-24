@@ -48,11 +48,13 @@ public final class OriginalArchive {
         return snapshot;
     }
 
-    public record HouseData(byte[] building, byte[] trigger, byte[] monolith) {}
+    public record HouseData(byte[] building, byte[] trigger, byte[] monolith, Map<String, byte[]> mines) {}
 
     // 结构数据使用校验后的快照。结构类的字节只交给静态数据解析器，不进入资源包和游戏类路径。
     private static HouseData readHouse(byte[] snapshot) throws IOException {
         byte[] building = null, trigger = null, monolith = null;
+        Map<String, byte[]> mines = new HashMap<>();
+        String mineRoot = "com/shinoow/abyssalcraft/common/structures/dreadlands/mineshaft/StructureDreadlandsMinePieces$";
         try (var zip = new ZipInputStream(new ByteArrayInputStream(snapshot))) {
             for (ZipEntry entry; (entry = zip.getNextEntry()) != null;) {
                 switch (entry.getName()) {
@@ -60,12 +62,21 @@ public final class OriginalArchive {
                     case "com/shinoow/abyssalcraft/common/world/gen/WorldGenShoggothMonolith.class" -> monolith = zip.readNBytes(16385);
                     case "com/shinoow/abyssalcraft/common/blocks/BlockHouse.class" -> trigger = zip.readNBytes(32769);
                 }
-                if (building != null && trigger != null && monolith != null) break;
+                if (entry.getName().startsWith(mineRoot)) {
+                    String suffix = entry.getName().substring(mineRoot.length());
+                    if (java.util.Set.of("Cross.class", "Room.class", "Stairs.class", "Corridor.class").contains(suffix)) {
+                        byte[] bytes = zip.readNBytes(32769);
+                        if (bytes.length > 32768 || mines.put(suffix.substring(0, suffix.length() - 6), bytes) != null)
+                            throw new IOException("Invalid mine piece " + suffix);
+                    }
+                }
+                if (building != null && trigger != null && monolith != null && mines.size() == 4) break;
             }
         }
         if (building == null || trigger == null || building.length > 262144 || trigger.length > 32768 || monolith == null || monolith.length > 16384)
             throw new IOException("Invalid original house structure data");
-        return new HouseData(building, trigger, monolith);
+        if (mines.size() != 4) throw new IOException("Missing mineshaft layout");
+        return new HouseData(building, trigger, monolith, Map.copyOf(mines));
     }
 
     // 1.12.2 的配方也存放在 assets，下游仅接收本期明确列出的路径。

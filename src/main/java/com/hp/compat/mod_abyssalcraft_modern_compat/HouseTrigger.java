@@ -26,6 +26,7 @@ final class HouseTrigger extends Block {
     static void initialize(OriginalArchive.HouseData input) {
         houses = HouseReader.parse(input);
         MonolithGoal.initialize(input.monolith());
+        MineTemplates.initialize(input.mines());
     }
 
     HouseTrigger() { super(Properties.of().strength(1F, Float.MAX_VALUE).sound(SoundType.WOOD).noOcclusion()); }

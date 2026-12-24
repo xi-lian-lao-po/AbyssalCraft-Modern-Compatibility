@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 0,
+    "spacing": 1,
+    "separation": 0
+  },
+  "structures": [
+    {
+      "structure": "abyssalcraft:dreadlands_mineshaft",
+      "weight": 1
+    }
+  ]
+}

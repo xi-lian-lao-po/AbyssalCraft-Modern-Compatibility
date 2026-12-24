@@ -24,6 +24,10 @@ final class OmotholTemple extends Structure {
     private static final RegistryObject<StructurePieceType> PIECE = PIECES.register("temple_part",
             () -> (StructurePieceType.StructureTemplateType) Part::new);
 
+    static final RegistryObject<StructureType<DreadMine>> MINE = TYPES.register("dreadlands_mineshaft", () -> () -> DreadMine.CODEC);
+    static final RegistryObject<StructurePieceType> MINE_PART = PIECES.register("dreadlands_mine_network",
+            () -> (StructurePieceType.ContextlessType) DreadMine.Network::new);
+
     static void register(IEventBus bus) {
         TYPES.register(bus);
         PIECES.register(bus);

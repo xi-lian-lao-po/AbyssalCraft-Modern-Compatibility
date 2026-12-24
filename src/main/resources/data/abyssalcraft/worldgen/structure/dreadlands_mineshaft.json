@@ -1,0 +1,11 @@
+{
+  "type": "abyssalcraft:dreadlands_mineshaft",
+  "biomes": [
+    "abyssalcraft:dreadlands",
+    "abyssalcraft:dreadlands_forest",
+    "abyssalcraft:dreadlands_mountains",
+    "abyssalcraft:purified_dreadlands"
+  ],
+  "spawn_overrides": {},
+  "step": "underground_structures"
+}
