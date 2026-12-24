@@ -11,6 +11,9 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ambient.Bat;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
@@ -50,6 +53,39 @@ final class AbyssalMobs {
     static final RegistryObject<EntityType<DreadedCharge>> CHARGE = TYPES.register("dreadedcharge", () ->
             EntityType.Builder.<DreadedCharge>of(DreadedCharge::new, MobCategory.MISC).sized(1, 1)
                     .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "dreadedcharge"));
+    static final RegistryObject<EntityType<Antimatter.Flying>> ANTI_BAT = TYPES.register("antibat", () ->
+            EntityType.Builder.<Antimatter.Flying>of(Antimatter.Flying::new, MobCategory.AMBIENT).sized(.5F, .9F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "antibat"));
+    static final RegistryObject<EntityType<Antimatter.Hen>> ANTI_CHICKEN = TYPES.register("antichicken", () ->
+            EntityType.Builder.<Antimatter.Hen>of(Antimatter.Hen::new, MobCategory.CREATURE).sized(.3F, .7F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "antichicken"));
+    static final RegistryObject<EntityType<Antimatter.Bovine>> ANTI_COW = TYPES.register("anticow", () ->
+            EntityType.Builder.<Antimatter.Bovine>of(Antimatter.Bovine::new, MobCategory.CREATURE).sized(.9F, 1.3F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "anticow"));
+    static final RegistryObject<EntityType<Antimatter.Swine>> ANTI_PIG = TYPES.register("antipig", () ->
+            EntityType.Builder.<Antimatter.Swine>of(Antimatter.Swine::new, MobCategory.CREATURE).sized(.9F, .9F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "antipig"));
+    static final RegistryObject<EntityType<AntiFighter.Mirror>> ANTI_PLAYER = TYPES.register("antiplayer", () ->
+            EntityType.Builder.<AntiFighter.Mirror>of(AntiFighter.Mirror::new, MobCategory.MONSTER).sized(.6F, 1.8F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "antiplayer"));
+    static final RegistryObject<EntityType<AntiFighter.Archer>> ANTI_SKELETON = TYPES.register("antiskeleton", () ->
+            EntityType.Builder.<AntiFighter.Archer>of(AntiFighter.Archer::new, MobCategory.MONSTER).sized(.6F, 1.8F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "antiskeleton"));
+    static final RegistryObject<EntityType<AntiSpider>> ANTI_SPIDER = TYPES.register("antispider", () ->
+            EntityType.Builder.<AntiSpider>of(AntiSpider::new, MobCategory.MONSTER).sized(1.4F, .9F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "antispider"));
+    static final RegistryObject<EntityType<AntiCreeper>> ANTI_CREEPER = TYPES.register("anticreeper", () ->
+            EntityType.Builder.<AntiCreeper>of(AntiCreeper::new, MobCategory.MONSTER).sized(.6F, 1.8F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "anticreeper"));
+    static final RegistryObject<EntityType<AntiUndead.Husk>> ANTI_ZOMBIE = TYPES.register("antizombie", () ->
+            EntityType.Builder.<AntiUndead.Husk>of(AntiUndead.Husk::new, MobCategory.MONSTER).sized(.6F, 1.8F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "antizombie"));
+    static final RegistryObject<EntityType<AntiUndead.Abyssal>> ANTI_ABYSSALZOMBIE = TYPES.register("antiabyssalzombie", () ->
+            EntityType.Builder.<AntiUndead.Abyssal>of(AntiUndead.Abyssal::new, MobCategory.MONSTER).sized(.6F, 1.8F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "antiabyssalzombie"));
+    static final RegistryObject<EntityType<AntiUndead.Ghoul>> ANTI_GHOUL = TYPES.register("antighoul", () ->
+            EntityType.Builder.<AntiUndead.Ghoul>of(AntiUndead.Ghoul::new, MobCategory.MONSTER).sized(1F, 3F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "antighoul"));
     static final RegistryObject<EntityType<DreadSlug>> SLUG = TYPES.register("dreadslug", () ->
             EntityType.Builder.<DreadSlug>of(DreadSlug::new, MobCategory.MISC).sized(.25F, .25F)
                     .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "dreadslug"));
@@ -120,6 +156,8 @@ final class AbyssalMobs {
     static final RegistryObject<SoundEvent> DEATH = sound("abyssalzombie.death");
     static final ResourceKey<DamageType> PIERCING = ResourceKey.create(Registries.DAMAGE_TYPE,
             ResourceLocation.fromNamespaceAndPath(Catalog.NS, "hardcore_hit"));
+    static ForgeConfigSpec.BooleanValue antiLoot;
+    static final RegistryObject<SoundEvent> ANTI_HIT = sound("antiplayer.hurt");
     static ForgeConfigSpec.BooleanValue hardcore, infect, dictionary, ghoulDictionary;
     static ForgeConfigSpec.DoubleValue amplifier;
     static ForgeConfigSpec.ConfigValue<List<? extends String>> blacklist;
@@ -130,6 +168,7 @@ final class AbyssalMobs {
 
     static void configure(ForgeConfigSpec.Builder cfg) {
         hardcore = cfg.define("hardcoreMode", false);
+        antiLoot = cfg.define("antiPlayersPickupLoot", true);
         GatekeeperMinion.configure(cfg);
         ShadowMob.configure(cfg);
         OmotholGhoul.configure(cfg);
@@ -213,6 +252,50 @@ final class AbyssalMobs {
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(DREADLING.get(), Golem.attributes(true).build()));
         bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(DREADLING.get(), SpawnPlacements.Type.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("antibat_spawn_egg", () -> new ForgeSpawnEggItem(ANTI_BAT, 0xFFFFFF, 0xFFFFFF, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(ANTI_BAT.get(), Bat.createAttributes().add(Attributes.MAX_HEALTH, 12).build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(ANTI_BAT.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (t,w,r,p,s) -> Bat.checkBatSpawnRules(EntityType.BAT,w,r,p,s), SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("antichicken_spawn_egg", () -> new ForgeSpawnEggItem(ANTI_CHICKEN, 0xFFFFFF, 0xFFFFFF, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(ANTI_CHICKEN.get(), Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 8).add(Attributes.MOVEMENT_SPEED, .25).build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(ANTI_CHICKEN.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Animal::checkAnimalSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("anticow_spawn_egg", () -> new ForgeSpawnEggItem(ANTI_COW, 0xFFFFFF, 0xFFFFFF, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(ANTI_COW.get(), Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 20).add(Attributes.MOVEMENT_SPEED, .2F).build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(ANTI_COW.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Animal::checkAnimalSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("antipig_spawn_egg", () -> new ForgeSpawnEggItem(ANTI_PIG, 0xFFFFFF, 0xFFFFFF, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(ANTI_PIG.get(), Mob.createMobAttributes().add(Attributes.MAX_HEALTH, 20).add(Attributes.MOVEMENT_SPEED, .25).build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(ANTI_PIG.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Animal::checkAnimalSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("antiplayer_spawn_egg", () -> new ForgeSpawnEggItem(ANTI_PLAYER, 0xFFFFFF, 0xFFFFFF, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(ANTI_PLAYER.get(), Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 40).build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(ANTI_PLAYER.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("antiskeleton_spawn_egg", () -> new ForgeSpawnEggItem(ANTI_SKELETON, 0xFFFFFF, 0xFFFFFF, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(ANTI_SKELETON.get(), Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 40).add(Attributes.MOVEMENT_SPEED, .25).build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(ANTI_SKELETON.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("antispider_spawn_egg", () -> new ForgeSpawnEggItem(ANTI_SPIDER, 0xFFFFFF, 0xFFFFFF, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(ANTI_SPIDER.get(), Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 32).add(Attributes.MOVEMENT_SPEED, .3F).build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(ANTI_SPIDER.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("anticreeper_spawn_egg", () -> new ForgeSpawnEggItem(ANTI_CREEPER, 0xFFFFFF, 0xFFFFFF, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(ANTI_CREEPER.get(), Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 40).add(Attributes.MOVEMENT_SPEED, .25).build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(ANTI_CREEPER.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("antizombie_spawn_egg", () -> new ForgeSpawnEggItem(ANTI_ZOMBIE, 0xFFFFFF, 0xFFFFFF, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(ANTI_ZOMBIE.get(), AntiUndead.Husk.attributes().build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(ANTI_ZOMBIE.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("antiabyssalzombie_spawn_egg", () -> new ForgeSpawnEggItem(ANTI_ABYSSALZOMBIE, 0xFFFFFF, 0xFFFFFF, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(ANTI_ABYSSALZOMBIE.get(), AbyssalZombie.attributes().add(Attributes.MAX_HEALTH, 50).build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(ANTI_ABYSSALZOMBIE.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("antighoul_spawn_egg", () -> new ForgeSpawnEggItem(ANTI_GHOUL, 0xFFFFFF, 0xFFFFFF, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(ANTI_GHOUL.get(), AntiUndead.Ghoul.attributes().build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(ANTI_GHOUL.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
         EGGS.register("dreadspawn_spawn_egg", () -> new ForgeSpawnEggItem(DREAD_SPAWN, 0xE60000, 0xCC0000, new Item.Properties()));
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(DREAD_SPAWN.get(), DreadSpawn.Rank.SMALL.attributes().build()));
         EGGS.register("greaterdreadspawn_spawn_egg", () -> new ForgeSpawnEggItem(GREATER, 0xE60000, 0xCC0000, new Item.Properties()));
@@ -276,7 +359,26 @@ final class AbyssalMobs {
 
     private static void conversion(LivingDeathEvent event) {
         var victim = event.getEntity();
-        if (!(victim.level() instanceof ServerLevel world) || !(event.getSource().getEntity() instanceof AbyssalZombie killer)
+        if (!(victim.level() instanceof ServerLevel world)) return;
+        if (victim instanceof AntiUndead.Ghoul && (event.getSource().is(Afflictions.CORAL_DAMAGE) || event.getSource().is(Afflictions.DREAD_DAMAGE))) {
+            var ghoul = GHOUL.get().create(world, null, null, victim.blockPosition(), MobSpawnType.CONVERSION, false, false);
+            if (ghoul != null) {
+                ghoul.copyPosition(victim);
+                world.addFreshEntity(ghoul);
+            }
+            return;
+        }
+        if (victim instanceof AntiUndead.Husk && event.getSource().getEntity() instanceof AntiUndead.Abyssal anti) {
+            if (world.getDifficulty() != Difficulty.HARD && (world.getDifficulty() != Difficulty.NORMAL || anti.getRandom().nextBoolean())) return;
+            var undead = ANTI_ABYSSALZOMBIE.get().create(world, null, null, victim.blockPosition(), MobSpawnType.CONVERSION, false, false);
+            if (undead != null) {
+                undead.copyPosition(victim);
+                if (victim.isBaby()) undead.setBaby(true);
+                if (world.addFreshEntity(undead)) world.levelEvent(1026, anti.blockPosition(), 0);
+            }
+            return;
+        }
+        if (!(event.getSource().getEntity() instanceof AbyssalZombie killer)
                 || !(victim instanceof Player || victim instanceof Zombie || victim instanceof Villager)) return;
         if (world.getDifficulty() != Difficulty.HARD && (world.getDifficulty() != Difficulty.NORMAL || killer.getRandom().nextBoolean())) return;
         // 原实体的清理、掉落和玩家重生统一交由死亡流程处理。

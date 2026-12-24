@@ -95,6 +95,9 @@ class WarpedAnimal extends Monster {
             if (event.getSource().getEntity() instanceof Evil killer && killer.species == Species.SHEEP) {
                 killer.getEntityData().set(VICTIM, player.getStringUUID());
                 killer.getEntityData().set(NAME, player.getName().getString());
+            } else if (event.getSource().getEntity() instanceof AntiFighter.Mirror mirror && player.getRandom().nextBoolean()) {
+                Antimatter.convert(player);
+                world.levelEvent(1016, mirror.blockPosition(), 0);
             }
             return;
         }

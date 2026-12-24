@@ -23,7 +23,7 @@ final class Afflictions extends MobEffect {
     private static final DeferredRegister<Potion> POTIONS = DeferredRegister.create(ForgeRegistries.POTIONS, Catalog.NS);
     private static final ResourceKey<Biome> PURGED = ResourceKey.create(Registries.BIOME, id("purged"));
     static final ResourceKey<DamageType> DREAD_DAMAGE = damage("dread"), ACID = damage("shoggoth_acid");
-    private static final ResourceKey<DamageType> CORAL_DAMAGE = damage("coralium"), ANTI_DAMAGE = damage("antimatter");
+    static final ResourceKey<DamageType> CORAL_DAMAGE = damage("coralium"), ANTI_DAMAGE = damage("antimatter");
     static final RegistryObject<Afflictions> CORAL = EFFECTS.register("cplague", () -> new Afflictions(CORAL_DAMAGE, 0x00FFFF));
     static final RegistryObject<Afflictions> DREAD = EFFECTS.register("dplague", () -> new Afflictions(DREAD_DAMAGE, 0xAD1313));
     static final RegistryObject<Afflictions> ANTI = EFFECTS.register("antimatter", () -> new Afflictions(ANTI_DAMAGE, 0xFFFFFF));
@@ -130,7 +130,9 @@ final class Afflictions extends MobEffect {
         // 原作先取余再位移，高等级瘟疫会产生连续的伤害窗口。
         if (this == ANTI.get() || ((entity.tickCount % (dread ? 25 : 40)) >> amplifier) == 0) {
             var type = entity.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(damage);
-            entity.hurt(new DamageSource(type), this == ANTI.get() ? 5 : dread ? 1 : 2);
+            boolean alive = entity.isAlive();
+            if (entity.hurt(new DamageSource(type), this == ANTI.get() ? 5 : dread ? 1 : 2)
+                    && this == ANTI.get() && alive && entity.isDeadOrDying()) Antimatter.convert(entity);
         }
         if (dread && entity instanceof Player p) p.causeFoodExhaustion(0.025F * (amplifier + 2));
     }

@@ -480,6 +480,7 @@ sounds/abyzombie/idle2.ogg
 sounds/abyzombie/idle3.ogg
 sounds/abyzombie/idle4.ogg
 sounds/abyzombie/idle5.ogg
+sounds/antiplayer/hurt.ogg
 sounds/chants/cthugha_1.ogg
 sounds/chants/cthulhu_1.ogg
 sounds/chants/hastur_1.ogg
@@ -1037,6 +1038,18 @@ textures/misc/coraliumblur.png.mcmeta
 textures/misc/potionfx.png
 textures/model/aby_warden.png
 textures/model/abyssal_zombie.png
+textures/model/anti/abyssal_zombie.png
+textures/model/anti/bat.png
+textures/model/anti/chicken.png
+textures/model/anti/cow.png
+textures/model/anti/creeper.png
+textures/model/anti/depths_ghoul.png
+textures/model/anti/pig.png
+textures/model/anti/skeleton.png
+textures/model/anti/spider.png
+textures/model/anti/spider_eyes.png
+textures/model/anti/steve.png
+textures/model/anti/zombie.png
 textures/model/blocks/azathothstatue.png
 textures/model/blocks/cthulhustatue.png
 textures/model/blocks/dreadaltar.png

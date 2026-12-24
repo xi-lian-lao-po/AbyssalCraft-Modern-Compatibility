@@ -45,17 +45,21 @@ abstract class ArmedUndead extends Monster {
         boolean hardcore = AbyssalMobs.hardcore.get();
         setCanPickUpLoot(hardcore || random.nextFloat() < 0.55F * difficulty.getSpecialMultiplier());
         if (hardcore) {
-            int tier = random.nextInt(4);
-            for (int i = 0; i < 3; i++) if (random.nextFloat() < 0.095F) tier++;
-            tier = Math.max(2, Math.min(4, tier));
-            for (var slot : EquipmentSlot.values()) if (slot.getType() == EquipmentSlot.Type.ARMOR)
-                equip(slot, Mob.getEquipmentForSlot(slot, tier));
-            equip(EquipmentSlot.MAINHAND, tier == 2 ? Items.STONE_SWORD : tier == 3 ? Items.IRON_SWORD : Items.DIAMOND_SWORD);
+            suitUp(false);
         } else {
             populateDefaultEquipmentSlots(random, difficulty);
             populateDefaultEquipmentEnchantments(random, difficulty);
         }
         applyHoliday(holiday);
+    }
+
+    protected void suitUp(boolean bow) {
+        int tier = random.nextInt(4);
+        for (int i = 0; i < 3; i++) if (random.nextFloat() < 0.095F) tier++;
+        tier = Math.max(2, Math.min(4, tier));
+        for (var slot : EquipmentSlot.values()) if (slot.getType() == EquipmentSlot.Type.ARMOR)
+            equip(slot, Mob.getEquipmentForSlot(slot, tier));
+        equip(EquipmentSlot.MAINHAND, bow ? Items.BOW : tier == 2 ? Items.STONE_SWORD : tier == 3 ? Items.IRON_SWORD : Items.DIAMOND_SWORD);
     }
 
     protected void applyHoliday(AttributeModifier holiday) {
@@ -66,7 +70,7 @@ abstract class ArmedUndead extends Monster {
                 setDropChance(EquipmentSlot.HEAD, 0);
             }
             var attack = getAttribute(Attributes.ATTACK_DAMAGE);
-            if (!attack.hasModifier(holiday)) attack.addPermanentModifier(holiday);
+            if (holiday != null && !attack.hasModifier(holiday)) attack.addPermanentModifier(holiday);
         }
     }
 }

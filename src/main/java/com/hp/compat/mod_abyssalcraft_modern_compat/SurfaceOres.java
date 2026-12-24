@@ -19,6 +19,8 @@ final class SurfaceOres extends Feature<NoneFeatureConfiguration> {
     private static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(ForgeRegistries.FEATURES, Catalog.NS);
     static ForgeConfigSpec spec;
     private static final ForgeConfigSpec.Builder CONFIG = new ForgeConfigSpec.Builder();
+    static final ForgeConfigSpec.BooleanValue NUCLEAR_ANTI = CONFIG.define("nuclearAntimatterExplosions", false);
+    static final ForgeConfigSpec.IntValue ANTI_SIZE = CONFIG.defineInRange("antimatterExplosionSize", 80, 40, 200);
     static final ForgeConfigSpec.IntValue ODB_SIZE = CONFIG.defineInRange("odbExplosionSize", 160, 80, 800);
     static final ForgeConfigSpec.BooleanValue NO_ODB = CONFIG.define("disableODBExplosions", false);
     static final ForgeConfigSpec.IntValue PORTAL_COOLDOWN = CONFIG.defineInRange("portalCooldown", 100, 10, 300);

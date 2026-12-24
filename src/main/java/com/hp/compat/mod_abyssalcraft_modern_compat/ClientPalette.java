@@ -93,6 +93,7 @@ final class ClientPalette {
         }));
         ToolKeys.register(bus);
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) -> {
+            AntiRenderers.register(event);
             AbyssalMobs.ANIMALS.forEach((id, type) ->
                     event.registerEntityRenderer(type.get(), ctx -> new WarpedAnimalRenderer(ctx, id)));
             event.registerEntityRenderer(AbyssalMobs.CHAGAROTH.get(), ChagarothRenderer::new);

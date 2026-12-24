@@ -7,6 +7,7 @@ import net.minecraft.nbt.*;
 import net.minecraft.server.level.*;
 import net.minecraft.sounds.*;
 import net.minecraft.world.Clearable;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
@@ -30,8 +31,9 @@ final class DeathbombQueue extends SavedData {
         for (var tag : data.getList("Blasts", Tag.TAG_COMPOUND)) {
             var row = (CompoundTag)tag;
             int size = row.getInt("Radius");
-            if (size < 80 || size > 800) throw new IllegalArgumentException("Invalid ODB radius " + size);
-            var job = new Job(new Vec3(row.getDouble("X"), row.getDouble("Y"), row.getDouble("Z")), size);
+            boolean anti = row.getBoolean("Antimatter");
+            if (anti ? size < 40 || size > 200 : size < 80 || size > 800) throw new IllegalArgumentException("Invalid ODB radius " + size);
+            var job = new Job(new Vec3(row.getDouble("X"), row.getDouble("Y"), row.getDouble("Z")), size, anti);
             job.chunk = row.getInt("Chunk");
             job.section = row.getInt("Section");
             job.delay = row.getInt("Delay");
@@ -47,6 +49,7 @@ final class DeathbombQueue extends SavedData {
             row.putDouble("Y", job.center.y);
             row.putDouble("Z", job.center.z);
             row.putInt("Radius", job.size);
+            row.putBoolean("Antimatter", job.anti);
             row.putInt("Chunk", job.chunk);
             row.putInt("Section", job.section);
             row.putInt("Delay", job.delay);
@@ -57,17 +60,24 @@ final class DeathbombQueue extends SavedData {
     }
 
     static void ignite(ServerLevel world, OblivionCore.Primed source) {
-        int size = SurfaceOres.ODB_SIZE.get();
+        start(world, source, SurfaceOres.ODB_SIZE.get(), false, true);
+    }
+    static void annihilate(ServerLevel world, Entity source, boolean terrain) {
+        start(world, source, SurfaceOres.ANTI_SIZE.get(), true, terrain);
+    }
+    private static void start(ServerLevel world, Entity source, int size, boolean anti, boolean terrain) {
         Vec3 center = source.position();
-        var blast = new Explosion(world, source, center.x, center.y, center.z, size, false, Explosion.BlockInteraction.DESTROY);
+        var blast = new Explosion(world, source, center.x, center.y, center.z, size, false,
+                terrain ? Explosion.BlockInteraction.DESTROY : Explosion.BlockInteraction.KEEP);
         if (ForgeEventFactory.onExplosionStart(world, blast)) return;
         world.gameEvent(source, GameEvent.EXPLODE, center);
         CoreExplosion.damage(world, source, blast, size);
         world.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 4,
                 .7F * (1 + (world.random.nextFloat() - world.random.nextFloat()) * .2F));
         world.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x, center.y, center.z, 1, 0, 0, 0, 0);
+        if (!terrain) return;
         var queue = get(world);
-        var job = new Job(center, size);
+        var job = new Job(center, size, anti);
         job.blast = blast;
         queue.jobs.add(job);
         queue.setDirty();
@@ -76,21 +86,27 @@ final class DeathbombQueue extends SavedData {
         if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel world)) return;
         var queue = get(world);
         var job = queue.jobs.peek();
-        if (job == null || SurfaceOres.NO_ODB.get()) return;
-        if (job.advance(world)) queue.jobs.removeFirst();
+        if (job == null) return;
+        if (SurfaceOres.NO_ODB.get() && !job.anti) {
+            job = queue.jobs.stream().filter(candidate -> candidate.anti).findFirst().orElse(null);
+            if (job == null) return;
+        }
+        if (job.advance(world)) queue.jobs.remove(job);
         queue.setDirty();
     }
 
     private static final class Job {
         final Vec3 center;
         final int size;
+        final boolean anti;
         final BlockPos origin;
         final BlastShape shape;
         private List<ChunkPos> order;
         private Explosion blast;
         private int chunk, section, delay = 10;
 
-        Job(Vec3 center, int size) {
+        Job(Vec3 center, int size, boolean anti) {
+            this.anti = anti;
             this.center = center;
             this.size = size;
             origin = BlockPos.containing(center);
@@ -112,6 +128,7 @@ final class DeathbombQueue extends SavedData {
                     .sorted(Comparator.comparingLong(this::distance)).toList();
             if (blast == null) blast = new Explosion(world, null, center.x, center.y, center.z, size, false, Explosion.BlockInteraction.DESTROY);
             if (chunk >= order.size()) {
+                if (anti) return true;
                 if (delay > 0) { delay--; return false; }
                 return finish(world);
             }
@@ -157,7 +174,11 @@ final class DeathbombQueue extends SavedData {
                 var state = current.getBlockState(point);
                 if (state.isAir() || state.getExplosionResistance(world, point, blast) >= 600000) continue;
                 if (state.hasBlockEntity()) Clearable.tryClear(world.getBlockEntity(point));
-                world.setBlock(point, Blocks.AIR.defaultBlockState(), REMOVE);
+                if (world.setBlock(point, Blocks.AIR.defaultBlockState(), REMOVE) && anti
+                        && shape.classify(point.getX() - origin.getX(), point.getY() - origin.getY(), point.getZ() - origin.getZ()) == 2
+                        && world.getBlockState(point.below()).isCollisionShapeFullBlock(world, point.below())
+                        && world.random.nextInt(3) == 0)
+                    world.setBlockAndUpdate(point, Vegetation.block("antiwater").defaultBlockState());
             }
             list.clear();
         }

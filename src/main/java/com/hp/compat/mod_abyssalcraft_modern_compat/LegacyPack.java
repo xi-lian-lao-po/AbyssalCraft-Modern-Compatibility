@@ -10,7 +10,11 @@ final class LegacyPack {
             "omotholghoul", "depthsghoul", "gskeleton", "coraliumsquid", "shadowboss", "dreadguard",
             "chagarothfist", "chagarothspawn", "dreadspawn", "greaterdreadspawn", "lesserdreadbeast",
             "chagaroth", "abygolem", "dreadgolem", "dreadling",
-            "evilpig", "evilcow", "evilchicken", "evilsheep", "demonpig", "demoncow", "demonchicken", "demonsheep");
+            "evilpig", "evilcow", "evilchicken", "evilsheep", "demonpig", "demoncow", "antibat", "antichicken", "anticow", "antipig",
+            "antiplayer", "antiskeleton",
+            "antispider", "anticreeper",
+            "antizombie", "antiabyssalzombie", "antighoul",
+            "demonchicken", "demonsheep");
     private static final Map<String, String> MOB_LOOT = Map.ofEntries(
             Map.entry("chagarothspawn", "spawn_of_chagaroth"),
             Map.entry("dreadguard", "dreadguard"),
@@ -30,6 +34,15 @@ final class LegacyPack {
             Map.entry("demonpig", "demon_pig"),
             Map.entry("demoncow", "demon_cow"),
             Map.entry("demonchicken", "demon_chicken"),
+            Map.entry("antichicken", "anti_chicken"),
+            Map.entry("anticow", "anti_cow"),
+            Map.entry("antipig", "anti_pig"),
+            Map.entry("antiskeleton", "anti_skeleton"),
+            Map.entry("antispider", "anti_spider"),
+            Map.entry("anticreeper", "anti_creeper"),
+            Map.entry("antizombie", "anti_zombie"),
+            Map.entry("antiabyssalzombie", "abyssal_anti_zombie"),
+            Map.entry("antighoul", "anti_ghoul"),
             Map.entry("demonsheep", "demon_sheep"));
     private static final Map<String, String> OPTIONS = new HashMap<>();
     static {
@@ -218,6 +231,7 @@ final class LegacyPack {
         var soundNames = new ArrayList<>(List.of("abyssalzombie.idle", "abyssalzombie.hit", "abyssalzombie.death"));
         soundNames.addAll(RemnantData.SOUNDS);
         soundNames.addAll(List.of("ghoul.pete.idle", "ghoul.wilson.idle", "ghoul.orange.idle"));
+        soundNames.add("antiplayer.hurt");
         soundNames.addAll(List.of("golem.idle", "golem.hit", "golem.death"));
         soundNames.addAll(List.of("dreadspawn.idle", "dreadspawn.hit", "dreadspawn.death"));
         soundNames.addAll(List.of("dreadguard.idle", "dreadguard.hit", "dreadguard.death", "dreadguard.barf"));
@@ -544,7 +558,7 @@ final class LegacyPack {
                     path.startsWith("lang/zh_") ? citizen + "刷怪蛋" : citizen + " Spawn Egg");
             for (String key : keys.keySet()) if (key.startsWith("subtitle.abyssalcraft.abyssalzombie.")
                     || key.startsWith("subtitle.abyssalcraft.remnant.") || key.startsWith("subtitle.abyssalcraft.shadow.")
-                    || key.startsWith("subtitle.abyssalcraft.golem.") || key.startsWith("subtitle.abyssalcraft.dreadspawn.") || key.startsWith("subtitle.abyssalcraft.dreadguard.") || key.startsWith("subtitle.abyssalcraft.sacthoth.") || key.startsWith("subtitle.abyssalcraft.ghoul.") || key.startsWith("message.remnant."))
+                    || key.startsWith("subtitle.abyssalcraft.antiplayer.") || key.startsWith("subtitle.abyssalcraft.golem.") || key.startsWith("subtitle.abyssalcraft.dreadspawn.") || key.startsWith("subtitle.abyssalcraft.dreadguard.") || key.startsWith("subtitle.abyssalcraft.sacthoth.") || key.startsWith("subtitle.abyssalcraft.ghoul.") || key.startsWith("message.remnant."))
                 translations.addProperty(key, keys.get(key));
             translations.addProperty("entity.abyssalcraft.primedodb", keys.get("entity.abyssalcraft.Primed ODB.name"));
             translations.addProperty("message.dreadaltar.up", path.startsWith("lang/zh_") ? "祭坛还需向上移动 %s 格。" : "Move the altar %s blocks higher.");

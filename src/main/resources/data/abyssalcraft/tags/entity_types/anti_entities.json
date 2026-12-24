@@ -1,0 +1,16 @@
+{
+  "replace": false,
+  "values": [
+    "abyssalcraft:antibat",
+    "abyssalcraft:antichicken",
+    "abyssalcraft:anticow",
+    "abyssalcraft:antipig",
+    "abyssalcraft:antiplayer",
+    "abyssalcraft:antiskeleton",
+    "abyssalcraft:antispider",
+    "abyssalcraft:anticreeper",
+    "abyssalcraft:antizombie",
+    "abyssalcraft:antiabyssalzombie",
+    "abyssalcraft:antighoul"
+  ]
+}

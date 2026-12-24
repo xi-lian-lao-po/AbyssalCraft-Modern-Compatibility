@@ -54,6 +54,7 @@ final class GhoulRenderer extends MobRenderer<ArmedUndead, GhoulRenderer.Model> 
     }
 
     @Override public ResourceLocation getTextureLocation(ArmedUndead entity) {
+        if (entity instanceof AntiUndead.Ghoul) return AntiRenderers.GHOUL;
         return entity instanceof DepthsGhoul ghoul ? SKINS.get(ghoul.variant()) : SKIN;
     }
     @Override protected void scale(ArmedUndead entity, PoseStack stack, float tick) {
