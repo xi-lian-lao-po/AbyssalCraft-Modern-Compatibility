@@ -141,7 +141,7 @@ final class SpellEffects {
         }
         teleport(level, mob, x, y, z);
     }
-    private static boolean teleport(ServerLevel world, LivingEntity mob, double x, double y, double z) {
+    static boolean teleport(ServerLevel world, LivingEntity mob, double x, double y, double z) {
         var event = ForgeEventFactory.onEnderTeleport(mob, x, y, z);
         Vec3 old = mob.position();
         if (event.isCanceled() || !mob.randomTeleport(event.getTargetX(), event.getTargetY(), event.getTargetZ(), true)) return false;

@@ -18,7 +18,13 @@ final class Disruptions {
     private static final List<String> COMMON = List.of("lightning", "fire", "spawnShoggoth", "poisonPotion", "slownessPotion",
             "weaknessPotion", "witherPotion", "coraliumPotion", "potentialEnergy", "freeze", "swarmShadow", "fireRain",
             "displace", "randomTeleport", "potentialEnergyDrain", "ooze", "randomSwarm", "randomSpawn");
-    private static final List<String> SHUB = List.of("swarmSheep", "animalCorruption", "spawnShubOffspring");
+    private static final List<String> SHUB = new ArrayList<>(COMMON);
+    private static final int[] RAIN_X = {1, -1, 1, -1, 1, -1, 0, 0};
+    private static final int[] RAIN_Z = {1, 1, -1, -1, 0, 0, 1, -1};
+    static {
+        SHUB.addAll(COMMON.indexOf("ooze"), List.of("swarmSheep", "animalCorruption"));
+        SHUB.add("spawnShubOffspring");
+    }
 
     static void trigger(ServerLevel world, BlockPos pos, boolean shub) {
         if (SurfaceOres.NO_DISRUPTIONS.get()) return;
@@ -29,8 +35,8 @@ final class Disruptions {
             world.addFreshEntity(flash);
         }
         var rng = world.random;
-        int index = rng.nextInt(COMMON.size() + (shub ? SHUB.size() : 0));
-        String name = index < COMMON.size() ? COMMON.get(index) : SHUB.get(index - COMMON.size());
+        var pool = shub ? SHUB : COMMON;
+        String name = pool.get(rng.nextInt(pool.size()));
         var area = new AABB(pos).inflate(16);
         List<Player> players = world.getEntitiesOfClass(Player.class, area);
         switch (name) {
@@ -46,8 +52,9 @@ final class Disruptions {
             case "fire" -> players.forEach(player -> player.setSecondsOnFire(20));
             case "freeze" -> players.forEach(player -> player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 14)));
             case "fireRain" -> {
-                for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
-                    if (x == 0 && z == 0 || !rng.nextBoolean()) continue;
+                for (int i = 0; i < RAIN_X.length; i++) {
+                    if (!rng.nextBoolean()) continue;
+                    int x = RAIN_X[i], z = RAIN_Z[i];
                     var fireball = EntityType.FIREBALL.create(world);
                     if (fireball == null) continue;
                     fireball.moveTo(pos.getX() + 2.5 * x, pos.getY() + 10, pos.getZ() + 2.5 * z);
@@ -76,8 +83,8 @@ final class Disruptions {
             }
             case "randomTeleport" -> {
                 for (Player player : players)
-                    player.randomTeleport(player.getX() + rng.nextDouble() * 64 - 32, player.getY() + rng.nextInt(64) - 32,
-                            player.getZ() + rng.nextDouble() * 64 - 32, true);
+                    SpellEffects.teleport(world, player, player.getX() + rng.nextDouble() * 64 - 32, player.getY() + rng.nextInt(64) - 32,
+                            player.getZ() + rng.nextDouble() * 64 - 32);
             }
             case "displace" -> {
                 var entities = world.getEntitiesOfClass(LivingEntity.class, area);
@@ -93,11 +100,11 @@ final class Disruptions {
             case "randomSwarm", "randomSpawn" -> {
                 var options = world.getBiome(pos).value().getMobSettings().getMobs(MobCategory.MONSTER);
                 int count = name.equals("randomSwarm") ? 4 : 1;
-                for (int i = 0; i < count; i++) for (int attempt = 0; attempt < 10; attempt++) {
+                for (int i = 0; i < count; i++) for (int attempt = 0; attempt <= 10; attempt++) {
                     var entry = options.getRandom(rng);
                     if (entry.isEmpty()) return;
                     var type = entry.get().type;
-                    if (EntityType.getKey(type).toString().equals(Catalog.PREFIX + "lesserdreadbeast")) continue;
+                    if (type == AbyssalMobs.BEAST.get()) continue;
                     spawn(world, pos, type);
                     break;
                 }
@@ -144,16 +151,39 @@ final class Disruptions {
     }
 
     private static void spawn(ServerLevel world, BlockPos pos, EntityType<?> type) {
+        if (!(type.create(world) instanceof Mob mob)) return;
         var rng = world.random;
-        for (int i = 0; i < 10; i++) {
-            BlockPos test = pos.offset(rng.nextInt(32) - 16, rng.nextInt(32) - 16, rng.nextInt(32) - 16);
-            if (!world.hasChunkAt(test)) continue;
-            if (world.canSeeSky(test)) test = world.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, test);
-            if (NaturalSpawner.isSpawnPositionOk(SpawnPlacements.Type.ON_GROUND, world, test, type)
-                    && type.spawn(world, test, MobSpawnType.EVENT) != null) return;
+        int ox = pos.getX() + rng.nextInt(16), oy = pos.getY() + rng.nextInt(16), oz = pos.getZ() + rng.nextInt(16);
+        int x = ox, y = oy, z = oz;
+        boolean spawned = false;
+        for (int i = 0; !spawned && i < 10; i++) {
+            BlockPos probe = new BlockPos(x, y, z);
+            if (world.hasChunkAt(probe)) {
+                // 旧逻辑在地表检测落脚条件，但实际生成坐标取本轮的随机高度。
+                if (world.canSeeSkyFromBelowWater(probe))
+                    probe = world.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, probe);
+                if (NaturalSpawner.isSpawnPositionOk(SpawnPlacements.Type.ON_GROUND, world, probe, type))
+                    spawned = place(world, mob, x + .5, y + .5, z + .5);
+            }
+            x += rng.nextInt(5) - rng.nextInt(5);
+            z += rng.nextInt(5) - rng.nextInt(5);
+            while (x < pos.getX() - 16 || x >= pos.getX() + 16 || z < pos.getZ() - 16 || z >= pos.getZ() + 16
+                    || y < pos.getY() - 16 || y >= pos.getY() + 16) {
+                x = ox + rng.nextInt(5) - rng.nextInt(16);
+                y = oy + rng.nextInt(5) - rng.nextInt(16);
+                z = oz + rng.nextInt(5) - rng.nextInt(16);
+            }
         }
-        BlockPos fallback = pos.offset(rng.nextInt(5) - rng.nextInt(5), rng.nextInt(3) - 1, rng.nextInt(5) - rng.nextInt(5));
-        if (world.hasChunkAt(fallback)) type.spawn(world, fallback, MobSpawnType.EVENT);
+        if (!spawned) place(world, mob, pos.getX() + (rng.nextDouble() - rng.nextDouble()) * 4 + .5,
+                pos.getY() + rng.nextInt(3) - 1, pos.getZ() + (rng.nextDouble() - rng.nextDouble()) * 4 + .5);
+    }
+    private static boolean place(ServerLevel world, Mob mob, double x, double y, double z) {
+        var pos = BlockPos.containing(x, y, z);
+        if (!world.hasChunkAt(pos)) return false;
+        mob.moveTo(x, y, z, world.random.nextFloat() * 360, 0);
+        mob.finalizeSpawn(world, world.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null, null);
+        world.addFreshEntityWithPassengers(mob);
+        return true;
     }
 
     private static void corrupt(ServerLevel world, BlockPos pos, List<Player> players) {

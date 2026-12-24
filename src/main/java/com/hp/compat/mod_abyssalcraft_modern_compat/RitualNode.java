@@ -164,7 +164,7 @@ final class RitualNode extends BlockEntity {
         if (player != null && player.level() == world && player.isAlive() && Math.round(paid * 10) == rite.cost() * 10
                 && (!rite.living() || sacrificed) && inputs.size() == 8) {
             rite.finish(world, this, player, inputs, ring());
-        } else Disruptions.trigger(world, worldPosition, world.random.nextInt(7) == 0);
+        } else Disruptions.trigger(world, worldPosition, world.random.nextInt(7) == 5);
         rite = null;
         timer = 0;
         caster = victim = null;

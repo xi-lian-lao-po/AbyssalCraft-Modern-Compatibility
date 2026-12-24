@@ -105,3 +105,6 @@ Ported Coralium Infested Swamp and antimatter lake generation, research-based it
 
 2026-12-24  HP
 Restored tiered machine recipe browsers and scroll subtype illustrations in the Necronomicon.
+
+2026-12-24  HP
+Adapted the optional JEI categories, transfer rules and deity-specific disruption selection for modern Forge.

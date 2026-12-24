@@ -166,7 +166,7 @@ final class Depositioner extends BaseEntityBlock {
             if (machine.tolerance >= 200) {
                 machine.tolerance = 0;
                 machine.setChanged();
-                Disruptions.trigger(world, pos, world.random.nextInt(7) == 0);
+                Disruptions.trigger(world, pos, world.random.nextInt(7) == 5);
             }
         }
     }

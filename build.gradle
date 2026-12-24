@@ -7,7 +7,16 @@ group = 'com.hp.compat.mod_abyssalcraft_modern_compat'
 version = project.mod_version
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 minecraft { mappings channel: 'official', version: project.minecraft_version }
-dependencies { minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}" }
+repositories {
+    maven {
+        url = 'https://maven.blamejared.com/'
+        content { includeGroup 'mezz.jei' }
+    }
+}
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    compileOnly "mezz.jei:jei-1.20.1-common-api:15.74.0.234"
+}
 
 // 定位器由服务层加载。游戏层只编译引用它，不打包第二份相同的类。
 sourceSets {
