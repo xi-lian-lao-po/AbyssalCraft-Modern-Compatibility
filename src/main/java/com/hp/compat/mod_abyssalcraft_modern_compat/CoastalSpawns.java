@@ -29,6 +29,10 @@ record CoastalSpawns() implements BiomeModifier {
             default -> false;
         }).orElse(false)) builder.getMobSpawnSettings().addSpawn(MobCategory.MONSTER,
                 new MobSpawnSettings.SpawnerData(AbyssalMobs.SHOGGOTH.get(), 3, 1, 1));
+        if ((defaults || !AbyssDragon.disableSpectral.get()) && biome.unwrapKey().map(k ->
+                k.location().toString().equals(Catalog.PREFIX + "abyssal_wastelands")).orElse(false))
+            builder.getMobSpawnSettings().addSpawn(MobCategory.MONSTER,
+                    new MobSpawnSettings.SpawnerData(AbyssalMobs.SPECTRAL.get(), 1, 1, 1));
         int offspring = defaults ? 5 : AbyssalMobs.offspringWeight.get();
         boolean dense = biome.is(Biomes.DARK_FOREST) || biome.unwrapKey().map(k ->
                 k.location().toString().equals(Catalog.PREFIX + "darklands_forest")).orElse(false);

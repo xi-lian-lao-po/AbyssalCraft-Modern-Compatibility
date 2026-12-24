@@ -1072,6 +1072,9 @@ textures/model/blocks/odb.png
 textures/model/blocks/shubniggurathstatue.png
 textures/model/blocks/yogsothothstatue.png
 textures/model/boss/chagaroth.png
+textures/model/boss/dragonboss.png
+textures/model/boss/dragonboss_exploding.png
+textures/model/boss/dragonboss_eyes.png
 textures/model/boss/sacthoth.png
 textures/model/chagarothfist.png
 textures/model/coraliumsquid.png
@@ -1090,6 +1093,8 @@ textures/model/dread_spawn.png
 textures/model/dread_warden.png
 textures/model/dreaded_fireball.png
 textures/model/dreadling.png
+textures/model/elite/dragonminion.png
+textures/model/elite/dragonminion_eyes.png
 textures/model/elite/dread_guard.png
 textures/model/elite/gatekeeperminion.png
 textures/model/elite/lesser_dreadbeast.png

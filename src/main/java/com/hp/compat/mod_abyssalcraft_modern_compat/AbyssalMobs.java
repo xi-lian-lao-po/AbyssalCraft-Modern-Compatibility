@@ -59,6 +59,12 @@ final class AbyssalMobs {
     static final RegistryObject<EntityType<Shoggoth>> SHOGGOTH = TYPES.register("lessershoggoth", () ->
             EntityType.Builder.<Shoggoth>of(Shoggoth::new, MobCategory.MONSTER).sized(1.8F, 2.6F)
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "lessershoggoth"));
+    static final RegistryObject<EntityType<AbyssDragon.Spectral>> SPECTRAL = TYPES.register("dragonminion", () ->
+            EntityType.Builder.<AbyssDragon.Spectral>of(AbyssDragon.Spectral::new, MobCategory.MONSTER).fireImmune().sized(8F, 3F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "dragonminion"));
+    static final RegistryObject<EntityType<AbyssDragon.Asorah>> ASORAH = TYPES.register("dragonboss", () ->
+            EntityType.Builder.<AbyssDragon.Asorah>of(AbyssDragon.Asorah::new, MobCategory.MONSTER).fireImmune().sized(24F, 12F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "dragonboss"));
     static final RegistryObject<EntityType<Antimatter.Flying>> ANTI_BAT = TYPES.register("antibat", () ->
             EntityType.Builder.<Antimatter.Flying>of(Antimatter.Flying::new, MobCategory.AMBIENT).sized(.5F, .9F)
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "antibat"));
@@ -185,6 +191,7 @@ final class AbyssalMobs {
 
     static void configure(ForgeConfigSpec.Builder cfg) {
         hardcore = cfg.define("hardcoreMode", false);
+        AbyssDragon.configure(cfg);
         Shoggoth.configure(cfg);
         offspringWeight = cfg.defineInRange("darkOffspringSpawnWeight", 5, 0, 50);
         antiLoot = cfg.define("antiPlayersPickupLoot", true);
@@ -278,6 +285,14 @@ final class AbyssalMobs {
         EGGS.register("lessershoggoth_spawn_egg", () -> new ForgeSpawnEggItem(SHOGGOTH, 0x133133, 0x342122, new Item.Properties()));
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(SHOGGOTH.get(), Shoggoth.attributes().build()));
         bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(SHOGGOTH.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("dragonminion_spawn_egg", () -> new ForgeSpawnEggItem(SPECTRAL, 0x433434, 0x344344, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(SPECTRAL.get(), AbyssDragon.attributes(false).build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(SPECTRAL.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("dragonboss_spawn_egg", () -> new ForgeSpawnEggItem(ASORAH, 0x476767, 0x768833, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(ASORAH.get(), AbyssDragon.attributes(true).build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(ASORAH.get(), SpawnPlacements.Type.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
         EGGS.register("antibat_spawn_egg", () -> new ForgeSpawnEggItem(ANTI_BAT, 0xFFFFFF, 0xFFFFFF, new Item.Properties()));
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(ANTI_BAT.get(), Bat.createAttributes().add(Attributes.MAX_HEALTH, 12).build()));

@@ -13,6 +13,8 @@ final class LegacyPack {
             "evilpig", "evilcow", "evilchicken", "evilsheep", "demonpig", "demoncow", "antibat", "antichicken", "anticow", "antipig",
             "shuboffspring",
             "lessershoggoth",
+            "dragonminion",
+            "dragonboss",
             "antiplayer", "antiskeleton",
             "antispider", "anticreeper",
             "antizombie", "antiabyssalzombie", "antighoul",
@@ -50,6 +52,7 @@ final class LegacyPack {
             Map.entry("lesser_dreaded_shoggoth", "lesser_dreaded_shoggoth"),
             Map.entry("lesser_omothol_shoggoth", "lesser_omothol_shoggoth"),
             Map.entry("lesser_shadow_shoggoth", "lesser_shadow_shoggoth"),
+            Map.entry("dragonminion", "spectral_dragon"),
             Map.entry("demonsheep", "demon_sheep"));
     private static final Map<String, String> OPTIONS = new HashMap<>();
     static {
@@ -621,7 +624,7 @@ final class LegacyPack {
                     "tooltip.gatekeeperessence.2", "tooltip.corbow.1", "tooltip.corbow.2"))
                 translations.addProperty(key, Objects.requireNonNull(keys.get(key), key).replace("%d", "%s").replace("%1$d", "%1$s"));
             keys.forEach((k, v) -> {
-                if (k.startsWith("message.dreadaltar") || k.startsWith("message.chagaroth.") || k.startsWith("message.sacthoth.") || k.startsWith("key.configurator_") || k.startsWith("tooltip.configurator.") ||
+                if (k.startsWith("message.dreadaltar") || k.startsWith("message.asorah.") || k.startsWith("message.chagaroth.") || k.startsWith("message.sacthoth.") || k.startsWith("key.configurator_") || k.startsWith("tooltip.configurator.") ||
                         k.startsWith("message.configurator.") || k.startsWith("message.spiritaltar."))
                     translations.addProperty(k, v);
             });

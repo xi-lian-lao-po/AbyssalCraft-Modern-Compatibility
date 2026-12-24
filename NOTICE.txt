@@ -69,3 +69,6 @@ Adapted antimatter conversions, the eleven anti entities, charged explosions, ri
 
 2026-12-24  HP
 Adapted Dark Offspring, Lesser Shoggoths, acid, worship and cooperative monolith construction. Added read-only extraction of monolith layer offsets, mirrored model parts and metadata-sensitive loot conversion.
+
+2026-12-24  HP
+Adapted Asorah and the Spectral Dragon, including multi-part collision, flight history, healing links, death sequence and client rendering with the Minecraft dragon mesh.
