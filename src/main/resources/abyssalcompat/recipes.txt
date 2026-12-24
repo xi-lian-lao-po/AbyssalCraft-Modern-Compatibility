@@ -430,6 +430,7 @@ shadowshard_alt
 skin_0
 skin_1
 skin_2
+spawn_egg
 statetransformer
 stonetablet
 torch

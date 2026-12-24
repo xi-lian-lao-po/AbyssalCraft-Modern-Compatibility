@@ -117,7 +117,7 @@ final class Materials {
         if (id.equals("abyssalsandglass")) return new GlassBlock(Block.Properties.copy(Blocks.GLASS));
         if (id.equals("calcifiedstone")) return new Block(Block.Properties.of().mapColor(MapColor.COLOR_GRAY)
                 .strength(12, 30).requiresCorrectToolForDrops());
-        if (id.equals("odbcore")) return new OblivionCore();
+        if (id.equals("odbcore") || id.equals("odb")) return new OblivionCore(id.equals("odb"));
         if (id.equals("crate")) return new Storage.Crate();
         if (id.equals("engraver_on")) return new HouseTrigger();
         if (Catalog.GHOUL_HEADS.contains(id)) return new GhoulHead(Catalog.GHOUL_HEADS.indexOf(id));
@@ -170,7 +170,7 @@ final class Materials {
 
     private static Component title(String id, Component original) {
         ChatFormatting color = switch (id) {
-            case "odbcore", "dreadshard", "dreadchunk", "dreadiumingot", "dreadfragment", "dreadiumpickaxe", "dreadiumblock" -> ChatFormatting.DARK_RED;
+            case "odb", "odbcore", "dreadshard", "dreadchunk", "dreadiumingot", "dreadfragment", "dreadiumpickaxe", "dreadiumblock" -> ChatFormatting.DARK_RED;
             case "abyingot", "apick", "abyblock" -> ChatFormatting.DARK_AQUA;
             case "cpearl", "cingot", "ethaxiumingot", "corpick", "ethaxiumpickaxe", "ethaxiumblock", "corblock" -> ChatFormatting.AQUA;
             default -> null;
@@ -178,6 +178,7 @@ final class Materials {
         return color == null ? original : original.copy().withStyle(color);
     }
     private static void details(String id, List<Component> lines) {
+        if (id.equals("odb")) lines.add(Component.translatable("tooltip.odb"));
         if (Catalog.decorativeStatue(id)) lines.add(Component.translatable("tooltip.decorativestatue"));
         var crystal = Catalog.CRYSTALS.get(id);
         if (crystal != null) lines.add(Component.translatable("tooltip.abyssalcraft.crystal").append(": " + crystal.formula()));

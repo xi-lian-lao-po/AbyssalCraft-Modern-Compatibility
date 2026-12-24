@@ -51,3 +51,6 @@ Adapted solid lava, calcified stone, Abyssal Sand Glass, transmutator and materi
 
 2026-12-24  HP
 Adapted the Gatekeeper staff, Eye of the Abyss, Soul Reaper and Interdimensional Cage. Added Spirit Tablet, Spirit Altar, routed item transport and key bindings. Original models and sprites remain local runtime inputs.
+
+2026-12-24  HP
+Adapted Sacthoth, the Oblivion Deathbomb, fluid container crafting and the boss egg conversion. Blast processing is persisted per dimension and partitioned by chunk section.

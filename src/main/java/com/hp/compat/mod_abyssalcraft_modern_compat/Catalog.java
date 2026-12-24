@@ -69,6 +69,7 @@ final class Catalog {
         BLOCKS.add("energydepositioner");
         BLOCKS.add("shoggothblock");
         BLOCKS.add("odbcore");
+        BLOCKS.add("odb");
         BLOCKS.add("psdl");
         BLOCKS.addAll(List.of("abyssalsandglass", "solidlava", "calcifiedstone"));
         BLOCKS.add("cwater");

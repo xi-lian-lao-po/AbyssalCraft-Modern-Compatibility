@@ -44,7 +44,28 @@ final class CoreExplosion {
             }
         }
 
-        int diameter = 2 * RADIUS;
+        damage(world, source, blast, RADIUS);
+
+        // 只处理事件最终保留的坐标。内部走区块更新路径，外壳触发方块自身的爆炸回调。
+        for (var pos : List.copyOf(positions)) {
+            if (!world.hasChunkAt(pos)) continue;
+            var state = world.getBlockState(pos);
+            if (state.isAir() || state.getExplosionResistance(world, pos, blast) >= 600000) continue;
+            if (shell.contains(pos)) state.onBlockExploded(world, pos, blast);
+            else {
+                if (state.hasBlockEntity()) Clearable.tryClear(world.getBlockEntity(pos));
+                world.setBlock(pos, Blocks.AIR.defaultBlockState(), REMOVE);
+            }
+        }
+        // 方块变化由区块系统同步，避免客户端再次清除方块或多次收到击退。
+        for (var player : world.players()) if (player.distanceToSqr(center) < 4096)
+            player.connection.send(new ClientboundExplodePacket(center.x, center.y, center.z, RADIUS, List.of(),
+                    blast.getHitPlayers().get(player)));
+    }
+
+    static void damage(ServerLevel world, Entity source, Explosion blast, int radius) {
+        var center = source.position();
+        int diameter = 2 * radius;
         int width = 2 * (diameter + 1);
         var entities = world.getEntities(source, AABB.ofSize(center, width, width, width));
         ForgeEventFactory.onExplosionDetonate(world, blast, entities, diameter);
@@ -64,20 +85,5 @@ final class CoreExplosion {
                 blast.getHitPlayers().put(player, direction.scale(force));
         }
 
-        // 只处理事件最终保留的坐标。内部走区块更新路径，外壳触发方块自身的爆炸回调。
-        for (var pos : List.copyOf(positions)) {
-            if (!world.hasChunkAt(pos)) continue;
-            var state = world.getBlockState(pos);
-            if (state.isAir() || state.getExplosionResistance(world, pos, blast) >= 600000) continue;
-            if (shell.contains(pos)) state.onBlockExploded(world, pos, blast);
-            else {
-                if (state.hasBlockEntity()) Clearable.tryClear(world.getBlockEntity(pos));
-                world.setBlock(pos, Blocks.AIR.defaultBlockState(), REMOVE);
-            }
-        }
-        // 方块变化由区块系统同步，避免客户端再次清除方块或多次收到击退。
-        for (var player : world.players()) if (player.distanceToSqr(center) < 4096)
-            player.connection.send(new ClientboundExplodePacket(center.x, center.y, center.z, RADIUS, List.of(),
-                    blast.getHitPlayers().get(player)));
     }
 }

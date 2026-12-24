@@ -80,6 +80,8 @@ models/block/monolithstone.json
 models/block/nitreore.json
 models/block/nyarlathotepstatue.mtl
 models/block/nyarlathotepstatue.obj
+models/block/odb.mtl
+models/block/odb.obj
 models/block/odbcore.json
 models/block/ohead.json
 models/block/omotholportal_ew.json
@@ -500,6 +502,7 @@ sounds/shadow/death.ogg
 sounds/shadow/hurt1.ogg
 sounds/shadow/hurt2.ogg
 sounds/shadow/hurt3.ogg
+sounds/shadow/sacthoth/death.ogg
 textures/armor/abyssalnite_1.png
 textures/armor/abyssalnite_2.png
 textures/armor/coralium_1.png
@@ -997,8 +1000,10 @@ textures/model/blocks/engraver.png
 textures/model/blocks/hasturstatue.png
 textures/model/blocks/jzaharstatue.png
 textures/model/blocks/nyarlathotepstatue.png
+textures/model/blocks/odb.png
 textures/model/blocks/shubniggurathstatue.png
 textures/model/blocks/yogsothothstatue.png
+textures/model/boss/sacthoth.png
 textures/model/coraliumsquid.png
 textures/model/corarrow.png
 textures/model/cudgel.png

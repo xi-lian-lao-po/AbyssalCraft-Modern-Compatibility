@@ -24,7 +24,7 @@ final class CoreRenderer extends EntityRenderer<OblivionCore.Primed> {
         pose.translate(0, 0.5, 0);
         pose.scale(scale, scale, scale);
         pose.translate(-0.5, -0.5, -0.5);
-        TntMinecartRenderer.renderWhiteSolidBlock(models, Vegetation.block("odbcore").defaultBlockState(),
+        TntMinecartRenderer.renderWhiteSolidBlock(models, Vegetation.block(core.complete() ? "odb" : "odbcore").defaultBlockState(),
                 pose, buffer, light, core.getFuse() / 5 % 2 == 0);
         pose.popPose();
         super.render(core, yaw, partial, pose, buffer, light);

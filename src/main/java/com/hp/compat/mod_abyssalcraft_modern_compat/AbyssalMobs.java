@@ -47,6 +47,9 @@ final class AbyssalMobs {
     static final RegistryObject<EntityType<CoralSquid.Ink>> INK = TYPES.register("inkprojectile", () ->
             EntityType.Builder.<CoralSquid.Ink>of(CoralSquid.Ink::new, MobCategory.MISC).sized(0.25F, 0.25F)
                     .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "inkprojectile"));
+    static final RegistryObject<EntityType<Sacthoth>> SACTHOTH = TYPES.register("shadowboss", () ->
+            EntityType.Builder.of(Sacthoth::new, MobCategory.MONSTER).sized(1.2F, 3.8F).fireImmune()
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "shadowboss"));
     static final RegistryObject<EntityType<SkeletonGoliath>> GOLIATH = TYPES.register("gskeleton", () ->
             EntityType.Builder.of(SkeletonGoliath::new, MobCategory.MONSTER).sized(1, 4.5F)
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "gskeleton"));
@@ -65,6 +68,7 @@ final class AbyssalMobs {
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "remnant"));
     static final RegistryObject<SoundEvent> SCREAM = sound("remnant.scream"), YES = sound("remnant.yes"),
             NO = sound("remnant.no"), CHANT = sound("remnant.priest.chant"), SHADOW_DEATH = sound("shadow.death");
+    static final RegistryObject<SoundEvent> BOSS_DEATH = sound("sacthoth.death");
     static final RegistryObject<SoundEvent> SHADOW_HIT = sound("shadow.hit");
     static final java.util.Map<ShadowMob.Form, RegistryObject<EntityType<ShadowMob>>> SHADOWS =
             new java.util.EnumMap<>(ShadowMob.Form.class);
@@ -87,6 +91,7 @@ final class AbyssalMobs {
         ShadowMob.configure(cfg);
         OmotholGhoul.configure(cfg);
         SkeletonGoliath.configure(cfg);
+        Sacthoth.configure(cfg);
         infect = cfg.define("shouldInfect", false);
         ghoulDictionary = cfg.define("depthsGhoulBiomeDictSpawn", true);
         dictionary = cfg.define("abyssalZombieBiomeDictSpawn", true);
@@ -127,6 +132,8 @@ final class AbyssalMobs {
         bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(DEPTHS.get(), SpawnPlacements.Type.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules,
                 SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("shadowboss_spawn_egg", () -> new ForgeSpawnEggItem(SACTHOTH, 0, 0xffffff, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(SACTHOTH.get(), Sacthoth.attributes().build()));
         EGGS.register("gskeleton_spawn_egg", () -> new ForgeSpawnEggItem(GOLIATH, 0xD6D6C9, 0xC6C7AD, new Item.Properties()));
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(GOLIATH.get(), SkeletonGoliath.attributes().build()));
         bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(GOLIATH.get(), SpawnPlacements.Type.ON_GROUND,

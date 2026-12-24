@@ -44,6 +44,8 @@ final class ClientPalette {
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerEntityRenderer(OblivionCore.TYPE.get(), CoreRenderer::new));
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerEntityRenderer(OblivionCore.BOMB.get(), CoreRenderer::new));
+        bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerEntityRenderer(PowerstoneTracker.TYPE.get(), context ->
                         new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(context, 1, true)));
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
@@ -90,6 +92,8 @@ final class ClientPalette {
                         (stack, level, entity, seed) -> Antidote.appearance(stack));
         }));
         ToolKeys.register(bus);
+        bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerEntityRenderer(AbyssalMobs.SACTHOTH.get(), SacthothRenderer::new));
         bus.addListener((net.minecraftforge.client.event.RegisterParticleProvidersEvent event) ->
                 event.registerSpriteSet(Storage.BLUE_FLAME.get(), net.minecraft.client.particle.FlameParticle.Provider::new));
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->

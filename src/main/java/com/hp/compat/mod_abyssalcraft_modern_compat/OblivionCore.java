@@ -25,14 +25,23 @@ final class OblivionCore extends TntBlock {
     static final RegistryObject<EntityType<Primed>> TYPE = TYPES.register("primedodbcore",
             () -> EntityType.Builder.<Primed>of(Primed::new, MobCategory.MISC)
                     .sized(0.98F, 0.98F).clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "primedodbcore"));
-    static void register(IEventBus bus) { TYPES.register(bus); }
+    static final RegistryObject<EntityType<Primed>> BOMB = TYPES.register("primedodb",
+            () -> EntityType.Builder.<Primed>of(Primed::new, MobCategory.MISC)
+                    .sized(.98F, .98F).clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "primedodb"));
+    static void register(IEventBus bus) {
+        TYPES.register(bus);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(DeathbombQueue::tick);
+    }
+    private final boolean complete;
+    private static final VoxelShape BOMB_SHAPE = box(1.6, 0, 1.6, 16, 12.8, 16);
     private static final VoxelShape SHAPE = box(4, 0, 4, 12, 16, 12);
-    OblivionCore() {
+    OblivionCore(boolean complete) {
         super(Properties.of().mapColor(MapColor.COLOR_PURPLE).sound(SoundType.METAL)
                 .strength(3, 0).requiresCorrectToolForDrops().noOcclusion());
+        this.complete = complete;
     }
     @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPE;
+        return complete ? BOMB_SHAPE : SHAPE;
     }
     @Override public void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         if (!SurfaceOres.NO_ODB.get()) super.onPlace(state, level, pos, old, moved);
@@ -52,13 +61,14 @@ final class OblivionCore extends TntBlock {
     @Override public void wasExploded(Level level, BlockPos pos, Explosion blast) {
         prime(level, pos, blast.getIndirectSourceEntity(), true);
     }
-    private static void prime(Level level, BlockPos pos, LivingEntity owner, boolean chain) {
+    private void prime(Level level, BlockPos pos, LivingEntity owner, boolean chain) {
         if (!(level instanceof ServerLevel world) || SurfaceOres.NO_ODB.get()) return;
-        var core = new Primed(TYPE.get(), level);
+        var core = new Primed(complete ? BOMB.get() : TYPE.get(), level);
         core.moveTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
         double angle = level.random.nextDouble() * Math.PI * 2;
         core.setDeltaMovement(-Math.sin(angle) * 0.02, 0.2, -Math.cos(angle) * 0.02);
-        core.setFuse(chain ? 5 + level.random.nextInt(10) : 40);
+        int duration = complete ? 200 : 40;
+        core.setFuse(chain ? duration / 8 + level.random.nextInt(duration / 4) : duration);
         core.igniter = owner;
         if (world.addFreshEntity(core) && !chain) {
             world.playSound(null, pos, SoundEvents.TNT_PRIMED, SoundSource.BLOCKS, 1, 1);
@@ -71,8 +81,9 @@ final class OblivionCore extends TntBlock {
         private LivingEntity igniter;
         Primed(EntityType<? extends Primed> type, Level world) {
             super(type, world);
-            setFuse(40);
+            setFuse(complete() ? 200 : 40);
         }
+        boolean complete() { return getType() == BOMB.get(); }
         @Override public LivingEntity getOwner() { return igniter; }
         @Override protected float getEyeHeight(Pose pose, EntityDimensions size) { return 0; }
         @Override public void tick() {
@@ -87,11 +98,17 @@ final class OblivionCore extends TntBlock {
             }
             setFuse(getFuse() - 1);
             updateInWaterStateAndDoFluidPushing();
-            if (level().isClientSide && SurfaceOres.ENTITY_PARTICLES.get())
+            if (!SurfaceOres.ENTITY_PARTICLES.get()) return;
+            if (complete() && level() instanceof ServerLevel world) {
+                for (var player : world.players()) world.sendParticles(player, net.minecraft.core.particles.ParticleTypes.PORTAL,
+                        true, getX(), getY() + .5, getZ(), 10, 0, 0, 0, 1);
+            } else if (!complete() && level().isClientSide)
                 level().addParticle(CYAN, getRandomX(0.5), getRandomY() - 0.25, getRandomZ(0.5), 0, 0, 0);
         }
         @Override protected void explode() {
-            if (level() instanceof ServerLevel world && !SurfaceOres.NO_ODB.get()) CoreExplosion.detonate(world, this);
+            if (!(level() instanceof ServerLevel world) || SurfaceOres.NO_ODB.get()) return;
+            if (complete()) DeathbombQueue.ignite(world, this);
+            else CoreExplosion.detonate(world, this);
         }
     }
 }

@@ -44,7 +44,14 @@ final class LegacyPack {
             if (type.startsWith("forge:ore_")) recipe.addProperty("type", type.replace("forge:ore_", "minecraft:crafting_"));
             if (recipe.has("ingredients")) convert(recipe.get("ingredients"));
             if (recipe.has("key")) recipe.getAsJsonObject("key").entrySet().forEach(key -> convert(key.getValue()));
-            convert(recipe.get("result"));
+            if (id.equals("spawn_egg")) {
+                var outputEgg = recipe.getAsJsonObject("result");
+                if (!outputEgg.get("nbt").getAsString().contains("abyssalcraft:shadowboss"))
+                    throw new IllegalArgumentException("Unexpected boss egg");
+                outputEgg.remove("nbt");
+                outputEgg.remove("type");
+                outputEgg.addProperty("item", PREFIX + "shadowboss_spawn_egg");
+            } else convert(recipe.get("result"));
             if (id.startsWith("crystalbag_") && !id.equals("crystalbag_small"))
                 recipe.addProperty("type", PREFIX + "bag_upgrade");
             if (id.startsWith("necronomicon_") || id.equals("abyssalnomicon"))
@@ -192,7 +199,7 @@ final class LegacyPack {
         var soundNames = new ArrayList<>(List.of("abyssalzombie.idle", "abyssalzombie.hit", "abyssalzombie.death"));
         soundNames.addAll(RemnantData.SOUNDS);
         soundNames.addAll(List.of("ghoul.pete.idle", "ghoul.wilson.idle", "ghoul.orange.idle"));
-        soundNames.addAll(List.of("shadow.hit", "ghoul.normal.idle", "ghoul.hit", "ghoul.death"));
+        soundNames.addAll(List.of("sacthoth.death", "shadow.hit", "ghoul.normal.idle", "ghoul.hit", "ghoul.death"));
         for (String name : soundNames) {
             var entry = oldSounds.getAsJsonObject(name);
             entry.remove("category");
@@ -208,7 +215,7 @@ final class LegacyPack {
         files.put("models/item/abyssalzombie_spawn_egg.json", encode(egg));
         files.put("models/item/remnant_spawn_egg.json", encode(egg));
         files.put("models/item/jzaharminion_spawn_egg.json", encode(egg));
-        for (String mob : List.of("shadowcreature", "shadowmonster", "shadowbeast", "omotholghoul", "depthsghoul", "gskeleton", "coraliumsquid"))
+        for (String mob : List.of("shadowcreature", "shadowmonster", "shadowbeast", "omotholghoul", "depthsghoul", "gskeleton", "coraliumsquid", "shadowboss"))
             files.put("models/item/" + mob + "_spawn_egg.json", encode(egg));
         for (var entry : input.entrySet()) {
             String path = entry.getKey();
@@ -377,7 +384,7 @@ final class LegacyPack {
                 files.put("blockstates/" + id + ".json", encode(state));
                 continue;
             }
-            if (id.equals("engraver") || decorativeStatue(id) || activeStatue(id)) {
+            if (id.equals("odb") || id.equals("engraver") || decorativeStatue(id) || activeStatue(id)) {
                 String mesh = decorativeStatue(id) ? id.substring("decorative".length()) : id;
                 var model = new JsonObject();
                 model.addProperty("parent", "minecraft:block/block");
@@ -391,6 +398,14 @@ final class LegacyPack {
                 files.put("models/item/" + id + ".json", encode(model));
                 var state = new JsonObject();
                 var variants = new JsonObject();
+                if (id.equals("odb")) {
+                    var ref = new JsonObject();
+                    ref.addProperty("model", PREFIX + "block/odb");
+                    variants.add("", ref);
+                    state.add("variants", variants);
+                    files.put("blockstates/odb.json", encode(state));
+                    continue;
+                }
                 int rotation = mesh.equals("nyarlathotepstatue") ? 90 : 0;
                 for (String direction : List.of("north", "east", "south", "west")) {
                     var entry = new JsonObject();
@@ -476,7 +491,7 @@ final class LegacyPack {
             translations.addProperty("entity.abyssalcraft.abyssalzombie", zombie);
             translations.addProperty("item.abyssalcraft.abyssalzombie_spawn_egg",
                     path.startsWith("lang/zh_") ? zombie + "刷怪蛋" : zombie + " Spawn Egg");
-            for (String mob : List.of("shadowcreature", "shadowmonster", "shadowbeast", "omotholghoul", "depthsghoul", "gskeleton", "coraliumsquid")) {
+            for (String mob : List.of("shadowcreature", "shadowmonster", "shadowbeast", "omotholghoul", "depthsghoul", "gskeleton", "coraliumsquid", "shadowboss")) {
                 String entity = "entity.abyssalcraft." + mob;
                 String display = Objects.requireNonNull(keys.get(entity + ".name"));
                 translations.addProperty(entity, display);
@@ -493,8 +508,10 @@ final class LegacyPack {
                     path.startsWith("lang/zh_") ? citizen + "刷怪蛋" : citizen + " Spawn Egg");
             for (String key : keys.keySet()) if (key.startsWith("subtitle.abyssalcraft.abyssalzombie.")
                     || key.startsWith("subtitle.abyssalcraft.remnant.") || key.startsWith("subtitle.abyssalcraft.shadow.")
-                    || key.startsWith("subtitle.abyssalcraft.ghoul.") || key.startsWith("message.remnant."))
+                    || key.startsWith("subtitle.abyssalcraft.sacthoth.") || key.startsWith("subtitle.abyssalcraft.ghoul.") || key.startsWith("message.remnant."))
                 translations.addProperty(key, keys.get(key));
+            translations.addProperty("entity.abyssalcraft.primedodb", keys.get("entity.abyssalcraft.Primed ODB.name"));
+            translations.addProperty("tooltip.odb", keys.get("tooltip.odb"));
             translations.addProperty("entity.abyssalcraft.primedodbcore", keys.get("entity.abyssalcraft.Primed ODB Core.name"));
             keys.forEach((key, value) -> {
                 if (key.startsWith("necronomicon.")) translations.addProperty(key, value.replace("\\n", "\n"));
@@ -543,7 +560,7 @@ final class LegacyPack {
                     "tooltip.gatekeeperessence.2", "tooltip.corbow.1", "tooltip.corbow.2"))
                 translations.addProperty(key, Objects.requireNonNull(keys.get(key), key).replace("%d", "%s").replace("%1$d", "%1$s"));
             keys.forEach((k, v) -> {
-                if (k.startsWith("key.configurator_") || k.startsWith("tooltip.configurator.") ||
+                if (k.startsWith("message.sacthoth.") || k.startsWith("key.configurator_") || k.startsWith("tooltip.configurator.") ||
                         k.startsWith("message.configurator.") || k.startsWith("message.spiritaltar."))
                     translations.addProperty(k, v);
             });

@@ -423,3 +423,4 @@ soulreaper item.soulreaper.name
 interdimensionalcage item.interdimensionalcage.name
 spirit_altar tile.spirit_altar.name
 configurator item.configurator.name
+odb tile.odb.name

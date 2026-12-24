@@ -47,6 +47,7 @@ final class Storage {
             () -> BlockEntityType.Builder.of(Box::new, Materials.blocks.get("crate").get()).build(null));
     static final RegistryObject<MenuType<CrystalBag.Menu>> BAG = MENUS.register("crystalbag",
             () -> IForgeMenuType.create(CrystalBag.Menu::new));
+    static final RegistryObject<RecipeSerializer<FluidCrafting>> FLUID_CRAFTING = SERIALIZERS.register("fluid_crafting", FluidCrafting.Codec::new);
     static final RegistryObject<RecipeSerializer<Upgrade>> UPGRADE = SERIALIZERS.register("bag_upgrade", UpgradeCodec::new);
 
     static final RegistryObject<BlockEntityType<Engraver.Machine>> ENGRAVER = TILES.register("engraver",
