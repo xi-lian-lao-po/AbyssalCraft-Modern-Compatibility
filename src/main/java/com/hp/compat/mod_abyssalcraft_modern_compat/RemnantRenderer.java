@@ -36,7 +36,7 @@ final class RemnantRenderer extends MobRenderer<Remnant, RemnantRenderer.Model<R
             var b = shape.box();
             var p = shape.pivot();
             var r = shape.angles();
-            var cube = CubeListBuilder.create().texOffs(shape.u(), shape.v()).addBox(b[0], b[1], b[2], b[3], b[4], b[5], size);
+            var cube = CubeListBuilder.create().texOffs(shape.u(), shape.v()).mirror(shape.mirror()).addBox(b[0], b[1], b[2], b[3], b[4], b[5], size);
             var child = parent.addOrReplaceChild(id, cube, PartPose.offsetAndRotation(p[0], p[1], p[2], r[0], r[1], r[2]));
             add(data, child, id, size);
         });

@@ -32,6 +32,14 @@ final class LegacyLoot {
                     entry.remove("functions");
                     entry.addProperty("name", "minecraft:white_wool");
                 }
+                if (entry.has("name") && entry.get("name").getAsString().equals("abyssalcraft:shoggothflesh")) {
+                    var operations = entry.getAsJsonArray("functions");
+                    var op = operations.get(operations.size() - 1).getAsJsonObject();
+                    if (!op.get("function").getAsString().equals("set_data")) throw new IllegalArgumentException("Unknown flesh metadata");
+                    String mapped = Catalog.LEGACY.get("shoggothflesh/" + op.get("data").getAsInt());
+                    entry.addProperty("name", Catalog.PREFIX + java.util.Objects.requireNonNull(mapped));
+                    operations.remove(operations.size() - 1);
+                }
                 if (!entry.has("functions")) continue;
                 for (var function : entry.getAsJsonArray("functions")) {
                     var op = function.getAsJsonObject();

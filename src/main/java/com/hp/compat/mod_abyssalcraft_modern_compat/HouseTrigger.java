@@ -23,7 +23,10 @@ final class HouseTrigger extends Block {
     private static final VoxelShape SHAPE = box(3.2, 0, 3.2, 12.8, 12.8, 12.8);
     private static volatile HouseReader.Houses houses;
 
-    static void initialize(OriginalArchive.HouseData input) { houses = HouseReader.parse(input); }
+    static void initialize(OriginalArchive.HouseData input) {
+        houses = HouseReader.parse(input);
+        MonolithGoal.initialize(input.monolith());
+    }
 
     HouseTrigger() { super(Properties.of().strength(1F, Float.MAX_VALUE).sound(SoundType.WOOD).noOcclusion()); }
 

@@ -1,7 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.time.LocalDate;
-import java.util.EnumSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -81,41 +80,8 @@ final class Remnant extends Monster implements Merchant {
         goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8));
         goalSelector.addGoal(7, new LookAtPlayerGoal(this, Remnant.class, 8));
         goalSelector.addGoal(7, new LookAtPlayerGoal(this, GatekeeperMinion.class, 8));
-        goalSelector.addGoal(8, new Worship());
+        goalSelector.addGoal(8, new WorshipGoal(this));
         targetSelector.addGoal(1, new HurtByTargetGoal(this));
-    }
-
-    private final class Worship extends Goal {
-        private BlockPos statue;
-        private int ticks;
-        Worship() { setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK)); }
-        @Override public boolean canUse() {
-            if (random.nextFloat() >= 0.01F || customer != null) return false;
-            var at = blockPosition();
-            var probe = new BlockPos.MutableBlockPos();
-            for (int x = -8; x <= 8; x++) for (int y = -8; y <= 8; y++) for (int z = -8; z <= 8; z++) {
-                probe.set(at.getX()+x, at.getY()+y, at.getZ()+z);
-                if (level().hasChunkAt(probe) && level().getBlockState(probe).getBlock() instanceof DecorativeStatue) {
-                    statue = probe.immutable();
-                    return true;
-                }
-            }
-            return false;
-        }
-        @Override public void start() {
-            // 原版在挑选停留时间前先抽取闲置朝向，随后又把视线转向雕像。
-            random.nextDouble();
-            ticks = 20 + random.nextInt(20);
-            getNavigation().moveTo(statue.getX() + (random.nextBoolean() ? 1 : -1), getY(),
-                    statue.getZ() + (random.nextBoolean() ? 1 : -1), 0.5);
-            playSound(AbyssalMobs.CHANT.get(), 1, 1 + (random.nextFloat()-random.nextFloat())*0.2F);
-        }
-        @Override public boolean canContinueToUse() { return ticks >= 0 && customer == null; }
-        @Override public boolean requiresUpdateEveryTick() { return true; }
-        @Override public void tick() {
-            ticks--;
-            getLookControl().setLookAt(statue.getX(), statue.getY(), statue.getZ(), getHeadRotSpeed(), getMaxHeadXRot());
-        }
     }
 
     void angerAt(LivingEntity attacker) {

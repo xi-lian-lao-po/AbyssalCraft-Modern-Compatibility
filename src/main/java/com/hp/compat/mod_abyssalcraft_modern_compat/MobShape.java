@@ -8,7 +8,7 @@ import static org.objectweb.asm.Opcodes.*;
 record MobShape(int width, int height, Map<String, Part> parts) {
     private static final String RENDERER = "net/minecraft/client/model/ModelRenderer";
     private static final Map<String, MobShape> SHAPES = new HashMap<>();
-    record Part(int u, int v, float[] box, float[] pivot, float[] angles, String parent) {}
+    record Part(int u, int v, float[] box, float[] pivot, float[] angles, String parent, boolean mirror) {}
     static MobShape get(String name) { return Objects.requireNonNull(SHAPES.get(name), name); }
 
     static void initialize(String name, byte[] bytes) {
@@ -17,6 +17,8 @@ record MobShape(int width, int height, Map<String, Part> parts) {
             return;
         }
         var shape = switch (name) {
+            case "ModelShubOffspring" -> decode(bytes, name, 126, 125);
+            case "ModelLesserShoggoth" -> decode(bytes, name, 150, 148);
             case "ModelDreadling" -> decode(bytes, name, 6, 0);
             case "ModelChagaroth" -> decode(bytes, name, 107, 51);
             case "ModelDreadSpawn" -> decode(bytes, name, 20, 16);
@@ -55,17 +57,22 @@ record MobShape(int width, int height, Map<String, Part> parts) {
         var pivots = new HashMap<String, float[]>();
         var rotations = new HashMap<String, float[]>();
         var parents = new HashMap<String, String>();
+        var mirrors = new HashSet<String>();
+        boolean shoggoth = name.equals("ModelLesserShoggoth");
+        boolean offspring = name.equals("ModelShubOffspring") || shoggoth;
         // 仅提取字段引用旁的常量，不解释分支，不加载类，也不调用原包方法。
         for (var op : ctor.instructions) {
             var prev = op.getPrevious();
             if (op instanceof FieldInsnNode field && op.getOpcode() == PUTFIELD) {
+                if (field.owner.equals(RENDERER) && field.name.equals("field_78809_i") && prev.getOpcode() == ICONST_1)
+                    mirrors.add(part(field, 1));
                 if (field.name.equals("field_78090_t")) width = (int)number(prev);
                 if (field.name.equals("field_78089_u")) height = (int)number(prev);
                 if (prev instanceof MethodInsnNode m && m.name.equals("<init>") && m.owner.equals(RENDERER))
                     uv.put(field.name, args(m, 2));
             }
             if (!(op instanceof MethodInsnNode call)) continue;
-            if (call.owner.equals(node.name) && call.name.equals("setRotation")) {
+            if (call.owner.equals(node.name) && (call.name.equals("setRotation") || offspring && call.name.equals("setRotateAngle"))) {
                 var x = prev.getPrevious().getPrevious();
                 if (x.getOpcode() == FSUB) {
                     // 原模型用绝对角减去上臂初始角，只接受各自的前臂和上臂组合。
@@ -87,7 +94,8 @@ record MobShape(int width, int height, Map<String, Part> parts) {
             if (!call.owner.equals(RENDERER)) continue;
             switch (call.name) {
                 case "func_78790_a" -> {
-                    if (!expanded || !(prev instanceof VarInsnNode v) || v.getOpcode() != FLOAD || v.var != 1)
+                    if (offspring ? prev.getOpcode() != FCONST_0 :
+                            !expanded || !(prev instanceof VarInsnNode v) || v.getOpcode() != FLOAD || v.var != 1)
                         throw new IllegalArgumentException("Unexpected cube inflation in " + name);
                     boxes.put(part(call, 7), args(prev, 6));
                 }
@@ -95,6 +103,11 @@ record MobShape(int width, int height, Map<String, Part> parts) {
                 case "func_78793_a" -> pivots.put(part(call, 3), args(call, 3));
                 case "func_78792_a" -> parents.put(part(call, 0), part(call, 2));
             }
+        }
+        if (offspring) {
+            if (mirrors.size() != (shoggoth ? 50 : 61) || rotations.size() != (shoggoth ? 104 : 101))
+                throw new IllegalArgumentException("Unexpected pose for " + name);
+            for (String id : uv.keySet()) rotations.putIfAbsent(id, new float[3]);
         }
         if (expanded) {
             if (rotations.size() != (armor ? 0 : 14)) throw new IllegalArgumentException("Unexpected pose " + name);
@@ -105,7 +118,7 @@ record MobShape(int width, int height, Map<String, Part> parts) {
                 || !uv.keySet().equals(rotations.keySet())) throw new IllegalArgumentException("Unexpected model layout " + name);
         var parts = new LinkedHashMap<String, Part>();
         uv.forEach((id, tex) -> parts.put(id, new Part((int)tex[0], (int)tex[1], boxes.get(id),
-                pivots.get(id), rotations.get(id), parents.get(id))));
+                pivots.get(id), rotations.get(id), parents.get(id), mirrors.contains(id))));
         if (armor) parts.putAll(get("ModelDG").parts());
         return new MobShape(width, height, Collections.unmodifiableMap(parts));
     }

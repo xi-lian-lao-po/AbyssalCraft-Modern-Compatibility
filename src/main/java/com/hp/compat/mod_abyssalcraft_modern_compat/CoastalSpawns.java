@@ -23,6 +23,20 @@ record CoastalSpawns() implements BiomeModifier {
     @Override public void modify(Holder<Biome> biome, Phase phase, ModifiableBiomeInfo.BiomeInfo.Builder builder) {
         if (phase != Phase.ADD || biome.is(Biomes.MUSHROOM_FIELDS)) return;
         boolean defaults = SurfaceOres.spec == null || !SurfaceOres.spec.isLoaded();
+        if (biome.unwrapKey().map(k -> k.location().getNamespace().equals(Catalog.NS) && switch (k.location().getPath()) {
+            case "abyssal_wastelands", "dreadlands", "purified_dreadlands", "dreadlands_mountains",
+                    "dreadlands_forest", "omothol", "dark_realm" -> true;
+            default -> false;
+        }).orElse(false)) builder.getMobSpawnSettings().addSpawn(MobCategory.MONSTER,
+                new MobSpawnSettings.SpawnerData(AbyssalMobs.SHOGGOTH.get(), 3, 1, 1));
+        int offspring = defaults ? 5 : AbyssalMobs.offspringWeight.get();
+        boolean dense = biome.is(Biomes.DARK_FOREST) || biome.unwrapKey().map(k ->
+                k.location().toString().equals(Catalog.PREFIX + "darklands_forest")).orElse(false);
+        if (offspring > 0 && (dense || biome.is(Biomes.FOREST) || biome.is(Biomes.BIRCH_FOREST)
+                || biome.is(Biomes.FLOWER_FOREST) || biome.is(Biomes.OLD_GROWTH_BIRCH_FOREST)
+                || biome.is(Biomes.OLD_GROWTH_PINE_TAIGA) || biome.is(Biomes.OLD_GROWTH_SPRUCE_TAIGA)))
+            builder.getMobSpawnSettings().addSpawn(MobCategory.MONSTER, new MobSpawnSettings.SpawnerData(
+                    AbyssalMobs.OFFSPRING.get(), dense ? offspring * 2 : offspring, 1, 3));
         boolean nether = biome.is(BiomeTags.IS_NETHER);
         boolean disguised = biome.is(Biomes.TAIGA) || biome.is(Biomes.PLAINS) || biome.is(Biomes.FOREST)
                 || biome.is(Biomes.SAVANNA) || biome.is(Biomes.BEACH) || biome.is(Biomes.WINDSWEPT_HILLS)

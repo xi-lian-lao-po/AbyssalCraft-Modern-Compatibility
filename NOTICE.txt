@@ -66,3 +66,6 @@ Adapted the three portal flames, Mimic Fire, eight Evil and Demon animals, anima
 
 2026-12-24  HP
 Adapted antimatter conversions, the eleven anti entities, charged explosions, rider and group behavior, holiday gear and renderer layers. Large terrain changes are processed in batches and respect mob griefing.
+
+2026-12-24  HP
+Adapted Dark Offspring, Lesser Shoggoths, acid, worship and cooperative monolith construction. Added read-only extraction of monolith layer offsets, mirrored model parts and metadata-sensitive loot conversion.

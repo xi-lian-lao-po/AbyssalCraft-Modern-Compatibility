@@ -48,23 +48,24 @@ public final class OriginalArchive {
         return snapshot;
     }
 
-    public record HouseData(byte[] building, byte[] trigger) {}
+    public record HouseData(byte[] building, byte[] trigger, byte[] monolith) {}
 
     // 结构数据使用校验后的快照。结构类的字节只交给静态数据解析器，不进入资源包和游戏类路径。
     private static HouseData readHouse(byte[] snapshot) throws IOException {
-        byte[] building = null, trigger = null;
+        byte[] building = null, trigger = null, monolith = null;
         try (var zip = new ZipInputStream(new ByteArrayInputStream(snapshot))) {
             for (ZipEntry entry; (entry = zip.getNextEntry()) != null;) {
                 switch (entry.getName()) {
                     case "com/shinoow/abyssalcraft/common/structures/StructureHouse.class" -> building = zip.readNBytes(262145);
+                    case "com/shinoow/abyssalcraft/common/world/gen/WorldGenShoggothMonolith.class" -> monolith = zip.readNBytes(16385);
                     case "com/shinoow/abyssalcraft/common/blocks/BlockHouse.class" -> trigger = zip.readNBytes(32769);
                 }
-                if (building != null && trigger != null) break;
+                if (building != null && trigger != null && monolith != null) break;
             }
         }
-        if (building == null || trigger == null || building.length > 262144 || trigger.length > 32768)
+        if (building == null || trigger == null || building.length > 262144 || trigger.length > 32768 || monolith == null || monolith.length > 16384)
             throw new IOException("Invalid original house structure data");
-        return new HouseData(building, trigger);
+        return new HouseData(building, trigger, monolith);
     }
 
     // 1.12.2 的配方也存放在 assets，下游仅接收本期明确列出的路径。
@@ -87,7 +88,7 @@ public final class OriginalArchive {
         if (models != null) {
             pending.put("com/shinoow/abyssalcraft/common/blocks/tile/TileEntityMaterializer.class", "TileEntityMaterializer");
             pending.put("com/shinoow/abyssalcraft/client/model/block/ModelDGhead.class", "ModelDGhead");
-            for (String name : java.util.List.of("ModelRemnant", "ModelGatekeeperMinion", "ModelShadowCreature",
+            for (String name : java.util.List.of("ModelShubOffspring", "ModelLesserShoggoth", "ModelRemnant", "ModelGatekeeperMinion", "ModelShadowCreature",
                     "ModelShadowMonster", "ModelShadowBeast", "ModelDG", "ModelDGArmor", "ModelSkeletonGoliath", "ModelSacthoth", "ModelChagarothFist", "ModelChagarothSpawn", "ModelDreadSpawn", "ModelChagaroth", "ModelDreadling"))
                 pending.put("com/shinoow/abyssalcraft/client/model/entity/" + name + ".class", name);
         }
@@ -116,7 +117,7 @@ public final class OriginalArchive {
                 if (!allowed.contains(path)) continue;
                 if (path.contains("..") || path.startsWith("/") || (!path.matches("[a-z0-9_./-]+[.](png|mcmeta|json|lang)")
                         && !path.matches("structures/(chagarothlair|omothol|shoggothlair|temple)/[a-z0-9_]+[.]nbt")
-                        && !path.matches("sounds/(antiplayer/hurt|golem/(idle1|hit[12]|death)|dreadspawn/(idle[1-5]|hurt[1-5]|death)|dreadguard/(idle[1-3]|hit[1-4]|death|barf)|remnant/(scream|yes|no)|ghoul/((pete|wilson|orange)/idle[1-3]|normal/idle[1-5]|hurt[1-5]|death)|shadow/(death|hurt[1-3]|sacthoth/death)|chants/(cthulhu_1|yog_sothoth_(1|2_1)|hastur_(1|2_1)|sleeping_1|cthugha_1))[.]ogg")
+                        && !path.matches("sounds/(shoggoth/(idle[1-5]|hurt[1-5]|death)|antiplayer/hurt|golem/(idle1|hit[12]|death)|dreadspawn/(idle[1-5]|hurt[1-5]|death)|dreadguard/(idle[1-3]|hit[1-4]|death|barf)|remnant/(scream|yes|no)|ghoul/((pete|wilson|orange)/idle[1-3]|normal/idle[1-5]|hurt[1-5]|death)|shadow/(death|hurt[1-3]|sacthoth/death)|chants/(cthulhu_1|yog_sothoth_(1|2_1)|hastur_(1|2_1)|sleeping_1|cthugha_1))[.]ogg")
                         && !path.matches("sounds/abyzombie/(idle[1-5]|hurt[1-5]|death)[.]ogg")
                         && !path.matches("models/block/(dreadaltarbottom|dreadaltartop|odb|engraver|cthulhustatue|hasturstatue|jzaharstatue|azathothstatue|nyarlathotepstatue|yogsothothstatue|shubniggurathstatue)[.](obj|mtl)")
                         && !path.equals("models/item/staff.obj") && !path.equals("models/item/staff.mtl")

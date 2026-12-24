@@ -53,6 +53,12 @@ final class AbyssalMobs {
     static final RegistryObject<EntityType<DreadedCharge>> CHARGE = TYPES.register("dreadedcharge", () ->
             EntityType.Builder.<DreadedCharge>of(DreadedCharge::new, MobCategory.MISC).sized(1, 1)
                     .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "dreadedcharge"));
+    static final RegistryObject<EntityType<DarkOffspring>> OFFSPRING = TYPES.register("shuboffspring", () ->
+            EntityType.Builder.<DarkOffspring>of(DarkOffspring::new, MobCategory.MONSTER).sized(1F, 2.9F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "shuboffspring"));
+    static final RegistryObject<EntityType<Shoggoth>> SHOGGOTH = TYPES.register("lessershoggoth", () ->
+            EntityType.Builder.<Shoggoth>of(Shoggoth::new, MobCategory.MONSTER).sized(1.8F, 2.6F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "lessershoggoth"));
     static final RegistryObject<EntityType<Antimatter.Flying>> ANTI_BAT = TYPES.register("antibat", () ->
             EntityType.Builder.<Antimatter.Flying>of(Antimatter.Flying::new, MobCategory.AMBIENT).sized(.5F, .9F)
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "antibat"));
@@ -86,6 +92,9 @@ final class AbyssalMobs {
     static final RegistryObject<EntityType<AntiUndead.Ghoul>> ANTI_GHOUL = TYPES.register("antighoul", () ->
             EntityType.Builder.<AntiUndead.Ghoul>of(AntiUndead.Ghoul::new, MobCategory.MONSTER).sized(1F, 3F)
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "antighoul"));
+    static final RegistryObject<EntityType<AcidSpit>> ACID = TYPES.register("acidprojectile", () ->
+            EntityType.Builder.<AcidSpit>of(AcidSpit::new, MobCategory.MISC).sized(.25F, .25F)
+                    .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "acidprojectile"));
     static final RegistryObject<EntityType<DreadSlug>> SLUG = TYPES.register("dreadslug", () ->
             EntityType.Builder.<DreadSlug>of(DreadSlug::new, MobCategory.MISC).sized(.25F, .25F)
                     .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "dreadslug"));
@@ -156,7 +165,15 @@ final class AbyssalMobs {
     static final RegistryObject<SoundEvent> DEATH = sound("abyssalzombie.death");
     static final ResourceKey<DamageType> PIERCING = ResourceKey.create(Registries.DAMAGE_TYPE,
             ResourceLocation.fromNamespaceAndPath(Catalog.NS, "hardcore_hit"));
+    static ForgeConfigSpec.IntValue offspringWeight;
     static ForgeConfigSpec.BooleanValue antiLoot;
+    static final RegistryObject<SoundEvent> SHOG_IDLE = sound("shoggoth.idle");
+    static final RegistryObject<SoundEvent> SHOG_HIT = sound("shoggoth.hit");
+    static final RegistryObject<SoundEvent> SHOG_DEATH = sound("shoggoth.death");
+    static final RegistryObject<SoundEvent> SHOG_STEP = sound("shoggoth.step");
+    static final RegistryObject<SoundEvent> SHOG_SHOOT = sound("shoggoth.shoot");
+    static final RegistryObject<SoundEvent> SHOG_CONSUME = sound("shoggoth.consume");
+    static final RegistryObject<SoundEvent> SHOG_BIRTH = sound("shoggoth.birth");
     static final RegistryObject<SoundEvent> ANTI_HIT = sound("antiplayer.hurt");
     static ForgeConfigSpec.BooleanValue hardcore, infect, dictionary, ghoulDictionary;
     static ForgeConfigSpec.DoubleValue amplifier;
@@ -168,6 +185,8 @@ final class AbyssalMobs {
 
     static void configure(ForgeConfigSpec.Builder cfg) {
         hardcore = cfg.define("hardcoreMode", false);
+        Shoggoth.configure(cfg);
+        offspringWeight = cfg.defineInRange("darkOffspringSpawnWeight", 5, 0, 50);
         antiLoot = cfg.define("antiPlayersPickupLoot", true);
         GatekeeperMinion.configure(cfg);
         ShadowMob.configure(cfg);
@@ -251,6 +270,14 @@ final class AbyssalMobs {
         EGGS.register("dreadling_spawn_egg", () -> new ForgeSpawnEggItem(DREADLING, 0xE60000, 0xCC0000, new Item.Properties()));
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(DREADLING.get(), Golem.attributes(true).build()));
         bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(DREADLING.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("shuboffspring_spawn_egg", () -> new ForgeSpawnEggItem(OFFSPRING, 0x2B2929, 0x211F1D, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(OFFSPRING.get(), Monster.createMonsterAttributes().add(Attributes.MAX_HEALTH, 40).add(Attributes.ATTACK_DAMAGE, 4).build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(OFFSPRING.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("lessershoggoth_spawn_egg", () -> new ForgeSpawnEggItem(SHOGGOTH, 0x133133, 0x342122, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(SHOGGOTH.get(), Shoggoth.attributes().build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(SHOGGOTH.get(), SpawnPlacements.Type.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
         EGGS.register("antibat_spawn_egg", () -> new ForgeSpawnEggItem(ANTI_BAT, 0xFFFFFF, 0xFFFFFF, new Item.Properties()));
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(ANTI_BAT.get(), Bat.createAttributes().add(Attributes.MAX_HEALTH, 12).build()));
