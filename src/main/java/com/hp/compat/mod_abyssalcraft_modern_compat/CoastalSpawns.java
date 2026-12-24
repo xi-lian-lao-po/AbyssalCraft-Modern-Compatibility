@@ -23,6 +23,17 @@ record CoastalSpawns() implements BiomeModifier {
     @Override public void modify(Holder<Biome> biome, Phase phase, ModifiableBiomeInfo.BiomeInfo.Builder builder) {
         if (phase != Phase.ADD || biome.is(Biomes.MUSHROOM_FIELDS)) return;
         boolean defaults = SurfaceOres.spec == null || !SurfaceOres.spec.isLoaded();
+        boolean nether = biome.is(BiomeTags.IS_NETHER);
+        boolean disguised = biome.is(Biomes.TAIGA) || biome.is(Biomes.PLAINS) || biome.is(Biomes.FOREST)
+                || biome.is(Biomes.SAVANNA) || biome.is(Biomes.BEACH) || biome.is(Biomes.WINDSWEPT_HILLS)
+                || biome.is(Biomes.JUNGLE) || biome.is(Biomes.SAVANNA_PLATEAU) || biome.is(Biomes.SWAMP)
+                || biome.is(Biomes.SNOWY_PLAINS) || biome.is(Biomes.BIRCH_FOREST) || biome.is(Biomes.DARK_FOREST);
+        if (nether || disguised) {
+            int weight = defaults ? 15 : (nether ? WarpedAnimal.demonWeight : WarpedAnimal.evilWeight).get();
+            if (weight > 0) for (var species : WarpedAnimal.Species.values())
+                builder.getMobSpawnSettings().addSpawn(MobCategory.MONSTER, new MobSpawnSettings.SpawnerData(
+                        AbyssalMobs.ANIMALS.get(species.id(nether)).get(), weight, 1, 3));
+        }
         if (matches(biome, defaults || AbyssalMobs.ghoulDictionary.get())) builder.getMobSpawnSettings().addSpawn(
                 MobCategory.MONSTER, new MobSpawnSettings.SpawnerData(AbyssalMobs.DEPTHS.get(), 10, 1, 3));
         if (matches(biome, defaults || AbyssalMobs.dictionary.get())) builder.getMobSpawnSettings().addSpawn(

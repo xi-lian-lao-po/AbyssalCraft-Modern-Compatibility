@@ -426,3 +426,6 @@ configurator item.configurator.name
 odb tile.odb.name
 dreadaltarbottom tile.dreadaltarbottom.name
 dreadaltartop tile.dreadaltartop.name
+coraliumfire tile.coraliumfire.name
+dreadfire tile.dreadfire.name
+omotholfire tile.omotholfire.name

@@ -9,7 +9,8 @@ final class LegacyPack {
     private static final List<String> CREATURES = List.of("shadowcreature", "shadowmonster", "shadowbeast",
             "omotholghoul", "depthsghoul", "gskeleton", "coraliumsquid", "shadowboss", "dreadguard",
             "chagarothfist", "chagarothspawn", "dreadspawn", "greaterdreadspawn", "lesserdreadbeast",
-            "chagaroth", "abygolem", "dreadgolem", "dreadling");
+            "chagaroth", "abygolem", "dreadgolem", "dreadling",
+            "evilpig", "evilcow", "evilchicken", "evilsheep", "demonpig", "demoncow", "demonchicken", "demonsheep");
     private static final Map<String, String> MOB_LOOT = Map.ofEntries(
             Map.entry("chagarothspawn", "spawn_of_chagaroth"),
             Map.entry("dreadguard", "dreadguard"),
@@ -21,7 +22,15 @@ final class LegacyPack {
             Map.entry("jzaharminion", "minion_of_the_gatekeeper"),
             Map.entry("abygolem", "abyssalnite_golem"),
             Map.entry("dreadgolem", "dreaded_abyssalnite_golem"),
-            Map.entry("dreadling", "dreadling"));
+            Map.entry("dreadling", "dreadling"),
+            Map.entry("evilpig", "evil_pig"),
+            Map.entry("evilcow", "evil_cow"),
+            Map.entry("evilchicken", "evil_chicken"),
+            Map.entry("evilsheep", "evil_sheep"),
+            Map.entry("demonpig", "demon_pig"),
+            Map.entry("demoncow", "demon_cow"),
+            Map.entry("demonchicken", "demon_chicken"),
+            Map.entry("demonsheep", "demon_sheep"));
     private static final Map<String, String> OPTIONS = new HashMap<>();
     static {
         for (String row : lines("gates")) {
@@ -238,6 +247,10 @@ final class LegacyPack {
                 files.put(path, entry.getValue());
             } else if (path.startsWith("models/")) {
                 var model = parse(entry.getValue());
+                if (path.equals("models/item/fire.json"))
+                    model.getAsJsonObject("textures").addProperty("layer0", "minecraft:block/fire_0");
+                if (path.equals("models/block/coraliumfire.json") || path.equals("models/block/dreadfire.json")
+                        || path.equals("models/block/omotholfire.json")) model.addProperty("render_type", "minecraft:cutout");
                 if (path.equals("models/item/abyssalsandglass.json"))
                     model.addProperty("render_type", "minecraft:translucent");
                 if (path.equals("models/block/dltleaves.json") || path.equals("models/block/dreadleaves.json"))
@@ -287,6 +300,16 @@ final class LegacyPack {
                 bucket.addProperty("loader", "forge:fluid_container");
                 bucket.addProperty("fluid", PREFIX + (id.equals("cwater") ? "liquidcoralium" : "liquidantimatter"));
                 files.put("models/item/" + id + ".json", encode(bucket));
+                continue;
+            }
+            if (id.equals("fire")) {
+                var fire = parse(input.get("blockstates/fire.json"));
+                for (var part : fire.getAsJsonArray("multipart"))
+                    for (var raw : part.getAsJsonObject().getAsJsonArray("apply")) {
+                        var model = raw.getAsJsonObject();
+                        model.addProperty("model", "minecraft:block/" + model.get("model").getAsString());
+                    }
+                files.put("blockstates/fire.json", encode(fire));
                 continue;
             }
             if (GatewayRoute.PORTALS.contains(id)) {

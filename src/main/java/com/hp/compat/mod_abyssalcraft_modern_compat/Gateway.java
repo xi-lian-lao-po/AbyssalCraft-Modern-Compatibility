@@ -32,6 +32,7 @@ final class Gateway extends NetherPortalBlock {
         for (String id : GatewayRoute.PORTALS) POINTS.register(id, () -> new PoiType(
                 Set.copyOf(Vegetation.block(id).getStateDefinition().getPossibleStates()), 0, 1));
         POINTS.register(bus);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(GatewayFlame::extinguish);
     }
 
     final int type;
@@ -74,30 +75,48 @@ final class Gateway extends NetherPortalBlock {
     private boolean same(BlockState state, Direction side) {
         return state.is(this) && state.getValue(AXIS) == side.getAxis();
     }
+    private record Frame(BlockPos base, int width, int height) {}
+    private boolean matches(BlockState state, Direction side, GatewayFlame flame) {
+        return flame == null ? same(state, side) : state.isAir() || state.is(flame);
+    }
     private boolean intact(LevelAccessor level, BlockPos pos, Direction side) {
+        return findFrame(level, pos, side, null) != null;
+    }
+    boolean ignite(ServerLevel world, BlockPos pos, GatewayFlame flame) {
+        for (var side : List.of(Direction.EAST, Direction.SOUTH)) {
+            var frame = findFrame(world, pos, side, flame);
+            if (frame == null) continue;
+            var portal = defaultBlockState().setValue(AXIS, side.getAxis());
+            for (int y = 0; y < frame.height; y++) for (int x = 0; x < frame.width; x++)
+                world.setBlock(frame.base.above(y).relative(side, x), portal, UPDATE_CLIENTS | UPDATE_KNOWN_SHAPE);
+            return true;
+        }
+        return false;
+    }
+    private Frame findFrame(LevelAccessor level, BlockPos pos, Direction side, GatewayFlame flame) {
         var left = side.getOpposite();
-        for (int i = 0; i < 21 && same(level.getBlockState(pos.below()), side); i++) pos = pos.below();
-        for (int i = 0; i < 21 && same(level.getBlockState(pos.relative(left)), side); i++) pos = pos.relative(left);
+        for (int i = 0; i < 21 && matches(level.getBlockState(pos.below()), side, flame); i++) pos = pos.below();
+        for (int i = 0; i < 21 && matches(level.getBlockState(pos.relative(left)), side, flame); i++) pos = pos.relative(left);
         Block material = frame();
         int width = 0;
-        while (width <= 21 && same(level.getBlockState(pos.relative(side, width)), side)) {
-            if (!level.getBlockState(pos.relative(side, width).below()).is(material)) return false;
+        while (width <= 21 && matches(level.getBlockState(pos.relative(side, width)), side, flame)) {
+            if (!level.getBlockState(pos.relative(side, width).below()).is(material)) return null;
             width++;
         }
-        if (width < 2 || width > 21) return false;
+        if (width < 2 || width > 21) return null;
         for (int height = 0; height <= 21; height++) {
             var row = pos.above(height);
             boolean top = level.getBlockState(row).is(material);
-            if (top && height < 3) return false;
+            if (top && height < 3) return null;
             if (!top && (!level.getBlockState(row.relative(left)).is(material)
-                    || !level.getBlockState(row.relative(side, width)).is(material))) return false;
+                    || !level.getBlockState(row.relative(side, width)).is(material))) return null;
             for (int x = 0; x < width; x++) {
                 BlockState state = level.getBlockState(row.relative(side, x));
-                if (top ? !state.is(material) : !same(state, side)) return false;
+                if (top ? !state.is(material) : !matches(state, side, flame)) return null;
             }
-            if (top) return true;
+            if (top) return new Frame(pos, width, height);
         }
-        return false;
+        return null;
     }
     @Override public BlockState updateShape(BlockState state, Direction direction, BlockState neighbor,
                                             LevelAccessor world, BlockPos pos, BlockPos adjacent) {

@@ -24,6 +24,14 @@ final class LegacyLoot {
             for (var value : pool.getAsJsonArray("entries")) {
                 var entry = value.getAsJsonObject();
                 qualify(entry, "type");
+                if (entry.has("name") && entry.get("name").getAsString().equals("minecraft:wool")) {
+                    var operations = entry.getAsJsonArray("functions");
+                    var data = operations.get(0).getAsJsonObject();
+                    if (operations.size() != 1 || !data.get("function").getAsString().equals("minecraft:set_data")
+                            || data.get("data").getAsInt() != 0) throw new IllegalArgumentException("Unexpected sheep wool metadata");
+                    entry.remove("functions");
+                    entry.addProperty("name", "minecraft:white_wool");
+                }
                 if (!entry.has("functions")) continue;
                 for (var function : entry.getAsJsonArray("functions")) {
                     var op = function.getAsJsonObject();

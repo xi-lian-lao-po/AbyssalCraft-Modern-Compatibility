@@ -37,6 +37,30 @@
         "maxCount": 1
       },
       {
+        "type": "abyssalcraft:demonpig",
+        "weight": 5,
+        "minCount": 1,
+        "maxCount": 2
+      },
+      {
+        "type": "abyssalcraft:demoncow",
+        "weight": 5,
+        "minCount": 1,
+        "maxCount": 2
+      },
+      {
+        "type": "abyssalcraft:demonchicken",
+        "weight": 5,
+        "minCount": 1,
+        "maxCount": 2
+      },
+      {
+        "type": "abyssalcraft:demonsheep",
+        "weight": 5,
+        "minCount": 1,
+        "maxCount": 2
+      },
+      {
         "type": "abyssalcraft:greaterdreadspawn",
         "weight": 5,
         "minCount": 1,

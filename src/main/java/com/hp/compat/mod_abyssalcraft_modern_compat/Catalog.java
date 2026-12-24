@@ -34,6 +34,7 @@ final class Catalog {
     static final Set<String> ITEMS = new LinkedHashSet<>();
     static final List<String> TABS = List.of("acblocks", "acitems", "actools", "acctools", "acfood", "accrystals", "accoins", "acdblocks", "acspells");
 
+    static final List<String> FLAMES = List.of("coraliumfire", "dreadfire", "omotholfire", "fire");
     static final List<String> PLANTS = List.of("dltleaves", "dltsapling", "dreadleaves", "dreadsapling", "wastelandsthorn", "luminousthistle");
     static final List<String> SOILS = List.of("dreadgrass", "dreadlandsdirt", "abyssalsand", "fusedabyssalsand");
 
@@ -76,6 +77,7 @@ final class Catalog {
         BLOCKS.add("cwater");
         BLOCKS.add("antiwater");
         BLOCKS.addAll(GatewayRoute.PORTALS);
+        BLOCKS.addAll(FLAMES);
         BLOCKS.addAll(PLANTS);
         BLOCKS.addAll(SOILS);
         for (String row : lines("potential")) {
@@ -86,6 +88,7 @@ final class Catalog {
         BLOCKS.addAll(POWER.keySet());
         TRANSLATIONS.keySet().stream().filter(id -> activeStatue(id) || decorativeStatue(id)).forEach(BLOCKS::add);
         ITEMS.addAll(TRANSLATIONS.keySet());
+        ITEMS.add("fire");
         var elements = lines("elements");
         for (String kind : List.of("crystal", "crystalshard", "crystalfragment", "crystalcluster")) {
             for (int index = 0; index < elements.size(); index++) {

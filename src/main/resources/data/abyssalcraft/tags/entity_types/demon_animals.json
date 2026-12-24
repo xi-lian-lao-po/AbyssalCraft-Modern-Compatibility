@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "abyssalcraft:demonpig",
+    "abyssalcraft:demoncow",
+    "abyssalcraft:demonchicken",
+    "abyssalcraft:demonsheep"
+  ]
+}

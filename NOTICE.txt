@@ -60,3 +60,6 @@ Adapted the two-part Dreadlands altar, five lair pieces, Dreadguard, Chagaroth s
 
 2026-12-24  HP
 Adapted Cha'garoth, Dreaded Charge, Abyssalnite Golems and Dreadling. Biome mutations use modern biome cells and batching. Death animation timing follows each entity instead of a shared renderer counter.
+
+2026-12-24  HP
+Adapted the three portal flames, Mimic Fire, eight Evil and Demon animals, animal transformation rules and victim-dependent sheep rendering. Added modern vanilla wool metadata conversion and shared portal frame recognition.

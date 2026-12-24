@@ -112,6 +112,7 @@ final class AbyssalMobs {
             GUARD_DEATH = sound("dreadguard.death"), GUARD_SPEW = sound("dreadguard.barf");
     static final RegistryObject<SoundEvent> BOSS_DEATH = sound("sacthoth.death");
     static final RegistryObject<SoundEvent> SHADOW_HIT = sound("shadow.hit");
+    static final java.util.Map<String, RegistryObject<EntityType<WarpedAnimal>>> ANIMALS = new java.util.LinkedHashMap<>();
     static final java.util.Map<ShadowMob.Form, RegistryObject<EntityType<ShadowMob>>> SHADOWS =
             new java.util.EnumMap<>(ShadowMob.Form.class);
     static final RegistryObject<SoundEvent> IDLE = sound("abyssalzombie.idle");
@@ -138,6 +139,7 @@ final class AbyssalMobs {
         Dreadguard.configure(cfg);
         DreadServant.configure(cfg);
         DreadSpawn.configure(cfg);
+        WarpedAnimal.configure(cfg);
         infect = cfg.define("shouldInfect", false);
         ghoulDictionary = cfg.define("depthsGhoulBiomeDictSpawn", true);
         dictionary = cfg.define("abyssalZombieBiomeDictSpawn", true);
@@ -155,6 +157,27 @@ final class AbyssalMobs {
         EGGS.register("abyssalzombie_spawn_egg", () -> new ForgeSpawnEggItem(ZOMBIE, 0x36A880, 0x052824, new Item.Properties()));
         EGGS.register("remnant_spawn_egg", () -> new ForgeSpawnEggItem(REMNANT, 0x133133, 0x342122, new Item.Properties()));
         EGGS.register("jzaharminion_spawn_egg", () -> new ForgeSpawnEggItem(MINION, 0x133133, 0x342122, new Item.Properties()));
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, WarpedAnimal::death);
+        for (var species : WarpedAnimal.Species.values()) for (boolean demon : new boolean[]{false, true}) {
+            String animal = species.id(demon);
+            float width = species == WarpedAnimal.Species.CHICKEN ? .3F : .9F;
+            float height = switch (species) { case PIG -> .9F; case CHICKEN -> .7F; default -> 1.3F; };
+            var type = TYPES.register(animal, () -> EntityType.Builder.<WarpedAnimal>of(
+                    (entity, level) -> demon ? new WarpedAnimal(entity, level, species, true)
+                            : new WarpedAnimal.Evil(entity, level, species), MobCategory.MONSTER)
+                    .sized(width, height).fireImmune().clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + animal));
+            ANIMALS.put(animal, type);
+            int[] colors = switch (species) {
+                case PIG -> new int[]{15771042, 14377823};
+                case COW -> new int[]{4470310, 10592673};
+                case CHICKEN -> new int[]{10592673, 16711680};
+                case SHEEP -> new int[]{15198183, 16758197};
+            };
+            EGGS.register(animal + "_spawn_egg", () -> new ForgeSpawnEggItem(type, colors[0], colors[1], new Item.Properties()));
+            bus.addListener((EntityAttributeCreationEvent e) -> e.put(type.get(), species.attributes().build()));
+            bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(type.get(), SpawnPlacements.Type.ON_GROUND,
+                    Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        }
         for (var form : ShadowMob.Form.values()) {
             var type = TYPES.register(form.id, () -> EntityType.Builder.<ShadowMob>of(
                     (entity, world) -> new ShadowMob(entity, world, form), MobCategory.MONSTER)

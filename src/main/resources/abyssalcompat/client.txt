@@ -1,5 +1,6 @@
 blockstates/cudgel.json
 blockstates/dreadkatana.json
+blockstates/fire.json
 blockstates/staff.json
 blockstates/staff2.json
 clientvars.json
@@ -30,6 +31,7 @@ models/block/abytinore.json
 models/block/azathothstatue.mtl
 models/block/azathothstatue.obj
 models/block/chagarothspawner.json
+models/block/coraliumfire.json
 models/block/coraliumore.json
 models/block/coraliumstone.json
 models/block/corblock.json
@@ -52,6 +54,7 @@ models/block/dreadaltarbottom.mtl
 models/block/dreadaltarbottom.obj
 models/block/dreadaltartop.mtl
 models/block/dreadaltartop.obj
+models/block/dreadfire.json
 models/block/dreadgrass.json
 models/block/dreadgrass_snowed.json
 models/block/dreadguardspawner.json
@@ -88,6 +91,7 @@ models/block/odb.mtl
 models/block/odb.obj
 models/block/odbcore.json
 models/block/ohead.json
+models/block/omotholfire.json
 models/block/omotholportal_ew.json
 models/block/omotholportal_ns.json
 models/block/omotholstone.json
@@ -202,6 +206,7 @@ models/item/coralium_antidote_2.json
 models/item/coralium_antidote_3.json
 models/item/coralium_antidote_4.json
 models/item/coraliumcobblestone.json
+models/item/coraliumfire.json
 models/item/coraliumore.json
 models/item/coraliumstone.json
 models/item/coraliumu.json
@@ -275,6 +280,7 @@ models/item/dread_antidote_4.json
 models/item/dreadblade.json
 models/item/dreadchunk.json
 models/item/dreadcloth.json
+models/item/dreadfire.json
 models/item/dreadfragment.json
 models/item/dreadgrass.json
 models/item/dreadguardspawner.json
@@ -345,6 +351,7 @@ models/item/ethaxiumshovel.json
 models/item/ethaxiumsword.json
 models/item/ethaxiumu.json
 models/item/ethbrick.json
+models/item/fire.json
 models/item/fishp.json
 models/item/friedegg.json
 models/item/fusedabyssalsand.json
@@ -385,6 +392,7 @@ models/item/oblivionshard.json
 models/item/oc.json
 models/item/odbcore.json
 models/item/ohead.json
+models/item/omotholfire.json
 models/item/omotholflesh.json
 models/item/omotholportal.json
 models/item/omotholstone.json
@@ -611,6 +619,8 @@ textures/blocks/boc.png
 textures/blocks/bod.png
 textures/blocks/boe.png
 textures/blocks/calcifiedstone.png
+textures/blocks/cfire_layer_0.png
+textures/blocks/cfire_layer_0.png.mcmeta
 textures/blocks/cis.png
 textures/blocks/co.png
 textures/blocks/coraliumcobblestone.png
@@ -634,6 +644,8 @@ textures/blocks/debc.png
 textures/blocks/debcr.png
 textures/blocks/debp.png
 textures/blocks/debp_top.png
+textures/blocks/dfire_layer_0.png
+textures/blocks/dfire_layer_0.png.mcmeta
 textures/blocks/dg.png
 textures/blocks/dg.png.mcmeta
 textures/blocks/dghead.png
@@ -688,6 +700,8 @@ textures/blocks/monolithpillar.png
 textures/blocks/monolithstone.png
 textures/blocks/no.png
 textures/blocks/odbcsides.png
+textures/blocks/ofire_layer_0.png
+textures/blocks/ofire_layer_0.png.mcmeta
 textures/blocks/og.png
 textures/blocks/og.png.mcmeta
 textures/blocks/ohead.png
@@ -1039,6 +1053,11 @@ textures/model/chagarothfist.png
 textures/model/coraliumsquid.png
 textures/model/corarrow.png
 textures/model/cudgel.png
+textures/model/demon_chicken.png
+textures/model/demon_cow.png
+textures/model/demon_pig.png
+textures/model/demon_sheep.png
+textures/model/demon_sheep_fur.png
 textures/model/depths_ghoul.png
 textures/model/depths_ghoul_orange.png
 textures/model/depths_ghoul_pete.png
