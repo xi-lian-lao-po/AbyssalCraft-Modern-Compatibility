@@ -58,6 +58,7 @@ final class SurfaceOres extends Feature<NoneFeatureConfiguration> {
         DarklandsPlacement.configure(CONFIG);
         RealmFeatures.configure(CONFIG);
         AbyssalMobs.configure(CONFIG);
+        GatekeeperForce.configure(CONFIG);
         EncounterBlock.configure(CONFIG);
         ShoggothLair.configure(CONFIG);
         OmotholCity.configure(CONFIG);

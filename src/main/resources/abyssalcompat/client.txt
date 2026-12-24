@@ -532,6 +532,12 @@ sounds/golem/death.ogg
 sounds/golem/hit1.ogg
 sounds/golem/hit2.ogg
 sounds/golem/idle1.ogg
+sounds/jzahar/black_hole.ogg
+sounds/jzahar/blast.ogg
+sounds/jzahar/charge.ogg
+sounds/jzahar/earthquake.ogg
+sounds/jzahar/implosion.ogg
+sounds/jzahar/shout.ogg
 sounds/remnant/no.ogg
 sounds/remnant/scream.ogg
 sounds/remnant/yes.ogg
@@ -1061,6 +1067,7 @@ textures/model/anti/spider.png
 textures/model/anti/spider_eyes.png
 textures/model/anti/steve.png
 textures/model/anti/zombie.png
+textures/model/black_hole.png
 textures/model/blocks/azathothstatue.png
 textures/model/blocks/cthulhustatue.png
 textures/model/blocks/dreadaltar.png
@@ -1075,6 +1082,7 @@ textures/model/boss/chagaroth.png
 textures/model/boss/dragonboss.png
 textures/model/boss/dragonboss_exploding.png
 textures/model/boss/dragonboss_eyes.png
+textures/model/boss/j'zahar.png
 textures/model/boss/sacthoth.png
 textures/model/chagarothfist.png
 textures/model/coraliumsquid.png

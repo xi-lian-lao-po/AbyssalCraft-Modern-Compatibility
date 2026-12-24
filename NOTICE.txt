@@ -72,3 +72,6 @@ Adapted Dark Offspring, Lesser Shoggoths, acid, worship and cooperative monolith
 
 2026-12-24  HP
 Adapted Asorah and the Spectral Dragon, including multi-part collision, flight history, healing links, death sequence and client rendering with the Minecraft dragon mesh.
+
+2026-12-24  HP
+Adapted AbyssalCraft 1.11.3 EntityJzahar, EntityBlackHole, EntityImplosion, EntityGatekeeperEssence and their rendering and configuration for Forge 1.20.1. The model and audio are read from the verified local installation.

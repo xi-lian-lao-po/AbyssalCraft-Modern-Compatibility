@@ -97,6 +97,10 @@ final class ClientPalette {
             event.registerEntityRenderer(AbyssalMobs.ACID.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
             event.registerEntityRenderer(AbyssalMobs.SHOGGOTH.get(), ShoggothRenderer::new);
             event.registerEntityRenderer(AbyssalMobs.ASORAH.get(), ctx -> new AbyssDragonRenderer(ctx, true));
+            event.registerEntityRenderer(AbyssalMobs.JZAHAR.get(), JzaharRenderer::new);
+            event.registerEntityRenderer(AbyssalMobs.ESSENCE.get(), net.minecraft.client.renderer.entity.ItemEntityRenderer::new);
+            event.registerEntityRenderer(AbyssalMobs.BLACK_HOLE.get(), JzaharRenderer.Force::new);
+            event.registerEntityRenderer(AbyssalMobs.IMPLOSION.get(), JzaharRenderer.Force::new);
             event.registerEntityRenderer(AbyssalMobs.SPECTRAL.get(), ctx -> new AbyssDragonRenderer(ctx, false));
             AntiRenderers.register(event);
             AbyssalMobs.ANIMALS.forEach((id, type) ->

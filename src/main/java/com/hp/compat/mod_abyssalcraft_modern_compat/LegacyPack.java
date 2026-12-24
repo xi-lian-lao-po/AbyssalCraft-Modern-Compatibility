@@ -15,6 +15,7 @@ final class LegacyPack {
             "lessershoggoth",
             "dragonminion",
             "dragonboss",
+            "jzahar",
             "antiplayer", "antiskeleton",
             "antispider", "anticreeper",
             "antizombie", "antiabyssalzombie", "antighoul",
@@ -242,6 +243,7 @@ final class LegacyPack {
         soundNames.addAll(RemnantData.SOUNDS);
         soundNames.addAll(List.of("ghoul.pete.idle", "ghoul.wilson.idle", "ghoul.orange.idle"));
         soundNames.addAll(List.of("shoggoth.idle", "shoggoth.hit", "shoggoth.death", "shoggoth.step", "shoggoth.shoot", "shoggoth.consume", "shoggoth.birth"));
+        soundNames.addAll(List.of("jzahar.charge", "jzahar.blast", "jzahar.shout", "jzahar.earthquake", "jzahar.implosion", "jzahar.black_hole"));
         soundNames.add("antiplayer.hurt");
         soundNames.addAll(List.of("golem.idle", "golem.hit", "golem.death"));
         soundNames.addAll(List.of("dreadspawn.idle", "dreadspawn.hit", "dreadspawn.death"));
@@ -268,7 +270,7 @@ final class LegacyPack {
         for (var entry : input.entrySet()) {
             String path = entry.getKey();
             if (path.equals("textures/particles/blueflame.png")) files.put("textures/particle/blueflame.png", entry.getValue());
-            else if (path.startsWith("textures/")) files.put(modern(path), entry.getValue());
+            else if (path.startsWith("textures/")) files.put(modern(path).replace("boss/j'zahar.png", "boss/jzahar.png"), entry.getValue());
             if (path.endsWith(".obj") || path.endsWith(".mtl")) {
                 files.put(path, entry.getValue());
             } else if (path.startsWith("models/")) {
@@ -555,7 +557,7 @@ final class LegacyPack {
                     path.startsWith("lang/zh_") ? zombie + "刷怪蛋" : zombie + " Spawn Egg");
             for (String mob : CREATURES) {
                 String entity = "entity.abyssalcraft." + mob;
-                String display = Objects.requireNonNull(keys.get(entity + ".name"));
+                String display = Objects.requireNonNull(keys.get(mob.equals("jzahar") ? "entity.abyssalcraft.Jzahar.name" : entity + ".name"));
                 translations.addProperty(entity, display);
                 translations.addProperty("item.abyssalcraft." + mob + "_spawn_egg",
                         display + (path.startsWith("lang/zh_") ? "刷怪蛋" : " Spawn Egg"));
@@ -570,6 +572,7 @@ final class LegacyPack {
                     path.startsWith("lang/zh_") ? citizen + "刷怪蛋" : citizen + " Spawn Egg");
             for (String key : keys.keySet()) if (key.startsWith("subtitle.abyssalcraft.abyssalzombie.")
                     || key.startsWith("subtitle.abyssalcraft.remnant.") || key.startsWith("subtitle.abyssalcraft.shadow.")
+                    || key.startsWith("subtitle.abyssalcraft.jzahar.") || key.startsWith("message.jzahar.")
                     || key.startsWith("subtitle.abyssalcraft.shoggoth.") || key.startsWith("subtitle.abyssalcraft.antiplayer.") || key.startsWith("subtitle.abyssalcraft.golem.") || key.startsWith("subtitle.abyssalcraft.dreadspawn.") || key.startsWith("subtitle.abyssalcraft.dreadguard.") || key.startsWith("subtitle.abyssalcraft.sacthoth.") || key.startsWith("subtitle.abyssalcraft.ghoul.") || key.startsWith("message.remnant."))
                 translations.addProperty(key, keys.get(key));
             translations.addProperty("entity.abyssalcraft.primedodb", keys.get("entity.abyssalcraft.Primed ODB.name"));

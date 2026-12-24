@@ -44,6 +44,15 @@ final class AbyssalMobs {
     static final RegistryObject<EntityType<CoralSquid>> SQUID = TYPES.register("coraliumsquid", () ->
             EntityType.Builder.of(CoralSquid::new, MobCategory.WATER_CREATURE).sized(0.8F, 0.8F)
                     .clientTrackingRange(4).updateInterval(3).build(Catalog.PREFIX + "coraliumsquid"));
+    static final RegistryObject<EntityType<GatekeeperForce.Hole>> BLACK_HOLE = TYPES.register("blackhole", () ->
+            EntityType.Builder.<GatekeeperForce.Hole>of(GatekeeperForce.Hole::new, MobCategory.MISC).sized(2F, 2F)
+                    .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "blackhole"));
+    static final RegistryObject<EntityType<GatekeeperForce.Implosion>> IMPLOSION = TYPES.register("implosion", () ->
+            EntityType.Builder.<GatekeeperForce.Implosion>of(GatekeeperForce.Implosion::new, MobCategory.MISC).sized(2F, 2F)
+                    .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "implosion"));
+    static final RegistryObject<EntityType<GatekeeperForce.Essence>> ESSENCE = TYPES.register("gatekeeperessence", () ->
+            EntityType.Builder.<GatekeeperForce.Essence>of(GatekeeperForce.Essence::new, MobCategory.MISC).sized(0.25F, 0.25F)
+                    .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "gatekeeperessence"));
     static final RegistryObject<EntityType<SpiritItem>> SPIRIT = TYPES.register("spirititem", () ->
             EntityType.Builder.<SpiritItem>of(SpiritItem::new, MobCategory.MISC).sized(0.1F, 0.1F)
                     .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "spirititem"));
@@ -65,6 +74,9 @@ final class AbyssalMobs {
     static final RegistryObject<EntityType<AbyssDragon.Asorah>> ASORAH = TYPES.register("dragonboss", () ->
             EntityType.Builder.<AbyssDragon.Asorah>of(AbyssDragon.Asorah::new, MobCategory.MONSTER).fireImmune().sized(24F, 12F)
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "dragonboss"));
+    static final RegistryObject<EntityType<Jzahar>> JZAHAR = TYPES.register("jzahar", () ->
+            EntityType.Builder.<Jzahar>of(Jzahar::new, MobCategory.MONSTER).fireImmune().sized(1.5F, 5.7F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "jzahar"));
     static final RegistryObject<EntityType<Antimatter.Flying>> ANTI_BAT = TYPES.register("antibat", () ->
             EntityType.Builder.<Antimatter.Flying>of(Antimatter.Flying::new, MobCategory.AMBIENT).sized(.5F, .9F)
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "antibat"));
@@ -173,6 +185,12 @@ final class AbyssalMobs {
             ResourceLocation.fromNamespaceAndPath(Catalog.NS, "hardcore_hit"));
     static ForgeConfigSpec.IntValue offspringWeight;
     static ForgeConfigSpec.BooleanValue antiLoot;
+    static final RegistryObject<SoundEvent> JZ_CHARGE = sound("jzahar.charge");
+    static final RegistryObject<SoundEvent> JZ_BLAST = sound("jzahar.blast");
+    static final RegistryObject<SoundEvent> JZ_SHOUT = sound("jzahar.shout");
+    static final RegistryObject<SoundEvent> JZ_EARTHQUAKE = sound("jzahar.earthquake");
+    static final RegistryObject<SoundEvent> JZ_IMPLOSION = sound("jzahar.implosion");
+    static final RegistryObject<SoundEvent> JZ_BLACK_HOLE = sound("jzahar.black_hole");
     static final RegistryObject<SoundEvent> SHOG_IDLE = sound("shoggoth.idle");
     static final RegistryObject<SoundEvent> SHOG_HIT = sound("shoggoth.hit");
     static final RegistryObject<SoundEvent> SHOG_DEATH = sound("shoggoth.death");
@@ -192,6 +210,7 @@ final class AbyssalMobs {
     static void configure(ForgeConfigSpec.Builder cfg) {
         hardcore = cfg.define("hardcoreMode", false);
         AbyssDragon.configure(cfg);
+        Jzahar.configure(cfg);
         Shoggoth.configure(cfg);
         offspringWeight = cfg.defineInRange("darkOffspringSpawnWeight", 5, 0, 50);
         antiLoot = cfg.define("antiPlayersPickupLoot", true);
@@ -293,6 +312,10 @@ final class AbyssalMobs {
         EGGS.register("dragonboss_spawn_egg", () -> new ForgeSpawnEggItem(ASORAH, 0x476767, 0x768833, new Item.Properties()));
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(ASORAH.get(), AbyssDragon.attributes(true).build()));
         bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(ASORAH.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("jzahar_spawn_egg", () -> new ForgeSpawnEggItem(JZAHAR, 0x133133, 0x342122, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(JZAHAR.get(), Jzahar.attributes().build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(JZAHAR.get(), SpawnPlacements.Type.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules, SpawnPlacementRegisterEvent.Operation.REPLACE));
         EGGS.register("antibat_spawn_egg", () -> new ForgeSpawnEggItem(ANTI_BAT, 0xFFFFFF, 0xFFFFFF, new Item.Properties()));
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(ANTI_BAT.get(), Bat.createAttributes().add(Attributes.MAX_HEALTH, 12).build()));
