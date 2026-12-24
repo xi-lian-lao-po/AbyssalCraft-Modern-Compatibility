@@ -23,7 +23,9 @@ final class Knowledge {
         }
     }
     static int condition(String id) { return LOCKS.getOrDefault(id, -1); }
-    private static void sync(ServerPlayer player) {
+    private static final java.util.Map<ServerPlayer,Integer> pending = new java.util.WeakHashMap<>();
+
+    static void sync(ServerPlayer player) {
         var open = new java.util.BitSet(CONDITIONS.size());
         for (int i = 0; i < CONDITIONS.size(); i++)
             if (ModuleOption.enabled("displayItemNames") || known(player, CONDITIONS.get(i))) open.set(i);
@@ -31,6 +33,9 @@ final class Knowledge {
     }
     static void register() {
         var bus = MinecraftForge.EVENT_BUS;
+        bus.addListener((net.minecraftforge.event.entity.EntityJoinLevelEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player) pending.put(player, 0);
+        });
         bus.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) sync(player);
         });
@@ -54,7 +59,16 @@ final class Knowledge {
                 unlock(player, "entity", EntityType.getKey(event.getEntity().getType()).toString());
         });
         bus.addListener((TickEvent.PlayerTickEvent event) -> {
-            if (event.phase == TickEvent.Phase.END && event.player instanceof ServerPlayer player && player.tickCount % 200 == 0)
+            if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
+            Integer timer = pending.get(player);
+            if (timer != null) {
+                if (timer < SurfaceOres.SYNC_DELAY.get()) pending.put(player, timer + 1);
+                else {
+                    pending.remove(player);
+                    sync(player);
+                }
+            }
+            if (player.tickCount % 200 == 0)
                 player.level().getBiome(player.blockPosition()).unwrapKey().ifPresent(key ->
                         unlock(player, "biome", key.location().toString()));
         });
@@ -74,7 +88,7 @@ final class Knowledge {
         var known = child(entries(player), type);
         if (!known.getBoolean(id)) {
             known.putBoolean(id, true);
-            if (player instanceof ServerPlayer server && id.startsWith(Catalog.PREFIX)) sync(server);
+            if (player instanceof ServerPlayer server && (type.equals("misc") || id.startsWith(Catalog.PREFIX))) sync(server);
         }
     }
     static boolean known(Player player, String condition) {

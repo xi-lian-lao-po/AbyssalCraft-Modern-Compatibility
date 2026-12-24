@@ -39,6 +39,14 @@ final class RealmGenerator extends ChunkGenerator {
         var sources = DeferredRegister.create(Registries.BIOME_SOURCE, Catalog.NS);
         sources.register("realm", () -> Regions.CODEC);
         sources.register(bus);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.level.LevelEvent.Load event) -> {
+            if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel world
+                    && world.getChunkSource().getGenerator() instanceof RealmGenerator generator && generator.realm != OMOTHOL) {
+                var surface = world.getServer().overworld().getChunkSource().getGenerator();
+                generator.regions.noise.amplified = SurfaceOres.AMPLIFIED.get() && surface instanceof NoiseBasedChunkGenerator noise
+                        && noise.stable(NoiseGeneratorSettings.AMPLIFIED);
+            }
+        });
     }
 
     private static final class Regions extends BiomeSource {
@@ -98,6 +106,19 @@ final class RealmGenerator extends ChunkGenerator {
     @Override protected Codec<RealmGenerator> codec() { return CODEC; }
     @Override public int getMinY() { return 0; }
     @Override public int getGenDepth() { return 256; }
+    @Override public net.minecraft.util.random.WeightedRandomList<MobSpawnSettings.SpawnerData> getMobsAt(
+            Holder<Biome> biome, StructureManager structures, net.minecraft.world.entity.MobCategory category, BlockPos pos) {
+        if ((realm == WASTE || realm == DREAD) && pos.getY() <= 5) {
+            var registry = structures.registryAccess().registryOrThrow(Registries.BIOME);
+            biome = registry.getHolderOrThrow(net.minecraft.resources.ResourceKey.create(Registries.BIOME,
+                    net.minecraft.resources.ResourceLocation.parse("abyssalcraft:dark_realm")));
+        }
+        if (SurfaceOres.PURGE_SPAWNS.get() && category == net.minecraft.world.entity.MobCategory.MONSTER
+                && biome.unwrapKey().map(key -> key.location().getNamespace().equals(Catalog.NS)).orElse(false))
+            return biome.value().modifiableBiomeInfo().getOriginalBiomeInfo().mobSpawnSettings().getMobs(category);
+        return super.getMobsAt(biome, structures, category, pos);
+    }
+
     @Override public int getSeaLevel() { return 63; }
 
     private BlockState raw(Grid grid, int x, int y, int z) {

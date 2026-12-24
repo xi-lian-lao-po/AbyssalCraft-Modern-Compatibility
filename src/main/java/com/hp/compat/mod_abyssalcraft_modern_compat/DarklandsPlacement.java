@@ -12,9 +12,16 @@ import net.minecraftforge.common.ForgeConfigSpec;
 public final class DarklandsPlacement {
     private static final List<String> REGIONS = List.of("darklands", "darklands_forest", "darklands_plains",
             "darklands_hills", "darklands_mountains", "coralium_infested_swamp");
+    private static final List<ForgeConfigSpec.BooleanValue> GENERATE = new ArrayList<>(), SPAWN = new ArrayList<>();
     private static final List<ForgeConfigSpec.IntValue> WEIGHTS = new ArrayList<>();
 
     static void configure(ForgeConfigSpec.Builder config) {
+        config.push("biomeGeneration");
+        for (String name : REGIONS) GENERATE.add(config.define(name, true));
+        config.pop();
+        config.push("biomeSpawning");
+        for (String name : REGIONS) SPAWN.add(config.define(name, true));
+        config.pop();
         config.push("biomeWeight");
         for (String name : REGIONS) WEIGHTS.add(config.defineInRange(name, name.equals("coralium_infested_swamp") ? 6 : 4, 0, 100));
         config.pop();
@@ -25,6 +32,7 @@ public final class DarklandsPlacement {
                 || !(original.values().get(0).getSecond() instanceof Holder<?>)) return original;
         if (SurfaceOres.spec == null || !SurfaceOres.spec.isLoaded()) return original;
         int[] weights = WEIGHTS.stream().mapToInt(ForgeConfigSpec.IntValue::get).toArray();
+        for (int i = 0; i < weights.length; i++) if (!GENERATE.get(i).get()) weights[i] = 0;
         if (Arrays.stream(weights).sum() == 0) return original;
         List<T> regions = new ArrayList<>();
         for (String id : REGIONS) {
@@ -52,6 +60,27 @@ public final class DarklandsPlacement {
             }
         }
         return changed ? new Climate.ParameterList<>(entries) : original;
+    }
+
+    private static boolean allowed(Holder<Biome> biome) {
+        var id = biome.unwrapKey().orElseThrow().location();
+        int index = id.getNamespace().equals(Catalog.NS) ? REGIONS.indexOf(id.getPath()) : -1;
+        return index < 0 || SPAWN.get(index).get();
+    }
+
+    // 只调整新存档的初始搜索中心，重生点、床和奖励箱仍交给原版。
+    public static net.minecraft.world.level.ChunkPos spawn(net.minecraft.world.level.ChunkPos start,
+                                                           net.minecraft.server.level.ServerLevel world) {
+        if (SPAWN.stream().allMatch(ForgeConfigSpec.BooleanValue::get)) return start;
+        var source = world.getChunkSource();
+        var biomes = source.getGenerator().getBiomeSource();
+        var sampler = source.randomState().sampler();
+        int x = start.getMiddleBlockX(), z = start.getMiddleBlockZ(), y = world.getSeaLevel();
+        if (allowed(biomes.getNoiseBiome(x >> 2, y >> 2, z >> 2, sampler))) return start;
+        var candidate = biomes.findBiomeHorizontal(x, y, z, 2048, 8,
+                b -> allowed(b) && !b.is(net.minecraft.tags.BiomeTags.IS_OCEAN) && !b.is(net.minecraft.tags.BiomeTags.IS_RIVER),
+                world.random, true, sampler);
+        return candidate == null ? start : new net.minecraft.world.level.ChunkPos(candidate.getFirst());
     }
 
     static int select(Climate.ParameterPoint p, String biome, int[] weights) {

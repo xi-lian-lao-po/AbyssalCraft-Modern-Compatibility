@@ -126,6 +126,9 @@ final class Afflictions extends MobEffect {
         boolean dread = this == DREAD.get();
         if (this != ANTI.get() && entity.tickCount % (dread ? 100 : 200) == 0
                 && entity.getRandom().nextFloat() > (dread ? 0.3F : 0.7F) && !purged(entity)) spread(entity, dread);
+        if (dread && entity.tickCount % 100 == 0 && !SurfaceOres.DISABLE_DREAD_SPREAD.get()
+                && (amplifier > 0 || AbyssalMobs.hardcore.get()) && entity.level() instanceof net.minecraft.server.level.ServerLevel world)
+            RitualTerrain.plague(world, entity.blockPosition());
         if (this != ANTI.get() && entity.tickCount % 200 == 0 && entity instanceof Player p)
             Knowledge.unlock(p, "misc", dread ? "dread_plague" : "coralium_plague");
         if (immune(entity) || protectedByArmor(entity)) return;

@@ -111,3 +111,6 @@ Adapted the optional JEI categories, transfer rules and deity-specific disruptio
 
 2026-12-24  HP
 Adapted wasteland lake generation, chained pillars and small ruins from the original world generation behavior, and restored ritual offering particles.
+
+2026-12-24  HP
+Adapted disease-driven biome spread, dimension spawn tables, terrain amplification, research sync, and building and world generation options.

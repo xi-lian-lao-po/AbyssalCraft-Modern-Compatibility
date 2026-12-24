@@ -38,6 +38,38 @@ final class RitualTerrain extends SavedData {
             Map.entry("dltslab1", Blocks.OAK_SLAB), Map.entry("dltfence", Blocks.OAK_FENCE));
 
     private record Job(BlockPos origin, String mode, int radius, String replacement, boolean alternate, Deque<Long> chunks) {}
+    private final Map<Long, Set<Long>> infected = new HashMap<>();
+
+    static void plague(ServerLevel world, BlockPos center) {
+        String dimension = world.dimension().location().toString();
+        if (dimension.equals("abyssalcraft:dark_realm") || dimension.equals("abyssalcraft:omothol")) return;
+        var queue = get(world);
+        for (int qx = QuartPos.fromBlock(center.getX()-1); qx <= QuartPos.fromBlock(center.getX()+1); qx++)
+            for (int qz = QuartPos.fromBlock(center.getZ()-1); qz <= QuartPos.fromBlock(center.getZ()+1); qz++) {
+                long key = ChunkPos.asLong(qx >> 2, qz >> 2);
+                queue.infected.computeIfAbsent(key, ignored -> new HashSet<>()).add(BlockPos.asLong(qx,0,qz));
+            }
+    }
+
+    private void flushPlague(ServerLevel world) {
+        if (infected.isEmpty()) return;
+        var registry = world.registryAccess().registryOrThrow(Registries.BIOME);
+        var target = registry.getHolderOrThrow(ResourceKey.create(Registries.BIOME, ResourceLocation.parse("abyssalcraft:dreadlands")));
+        for (var entry : infected.entrySet()) {
+            long key = entry.getKey();
+            var chunk = world.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
+            if (chunk == null) continue;
+            Map<Long, Holder<Biome>> cells = new HashMap<>();
+            for (long column : entry.getValue()) {
+                var p = BlockPos.of(column);
+                String biome = chunk.getNoiseBiome(p.getX(), 0, p.getZ()).unwrapKey().orElseThrow().location().toString();
+                if (!DREAD.contains(biome) && !biome.equals("abyssalcraft:purged")) cells.put(column, target);
+            }
+            writeBiomes(world, chunk, cells);
+        }
+        infected.clear();
+    }
+
     private final Deque<Job> jobs = new ArrayDeque<>();
     private static RitualTerrain get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(RitualTerrain::load, RitualTerrain::new, "abyssalcraft_ritual_terrain");
@@ -104,9 +136,10 @@ final class RitualTerrain extends SavedData {
     }
 
     static void tick(TickEvent.LevelTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel world) || (world.getGameTime() & 1) != 0) return;
+        if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel world)) return;
         var queue = get(world);
-        if (queue.jobs.isEmpty()) return;
+        queue.flushPlague(world);
+        if ((world.getGameTime() & 1) != 0 || queue.jobs.isEmpty()) return;
         Job job = queue.jobs.removeFirst();
         // 每两刻最多处理一个区块。未加载的坐标保留在队尾，避免为仪式强制生成地形。
         for (int n = Math.min(128, job.chunks.size()); n > 0; n--) {
@@ -172,6 +205,10 @@ final class RitualTerrain extends SavedData {
             for (int bx = minX; bx <= maxX; bx++) for (int bz = minZ; bz <= maxZ; bz++)
                 changeColumn(world, chunk, bx, bz, job.mode);
         }
+        writeBiomes(world, chunk, cells);
+    }
+
+    private static void writeBiomes(ServerLevel world, LevelChunk chunk, Map<Long, Holder<Biome>> cells) {
         if (cells.isEmpty()) return;
         var source = world.getChunkSource();
         chunk.fillBiomesFromNoise((x, y, z, sampler) -> {

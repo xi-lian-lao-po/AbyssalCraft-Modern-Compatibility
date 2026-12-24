@@ -19,9 +19,17 @@ final class SurfaceOres extends Feature<NoneFeatureConfiguration> {
     private static final DeferredRegister<Feature<?>> FEATURES = DeferredRegister.create(ForgeRegistries.FEATURES, Catalog.NS);
     static ForgeConfigSpec spec;
     private static final ForgeConfigSpec.Builder CONFIG = new ForgeConfigSpec.Builder();
+    private static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> ORE_BLACKLIST =
+            CONFIG.defineListAllowEmpty("oreGenDimBlacklist", java.util.List.<String>of(),
+                    value -> value instanceof String id && net.minecraft.resources.ResourceLocation.tryParse(id) != null);
     static final ForgeConfigSpec.BooleanValue NUCLEAR_ANTI = CONFIG.define("nuclearAntimatterExplosions", false);
     static final ForgeConfigSpec.IntValue ANTI_SIZE = CONFIG.defineInRange("antimatterExplosionSize", 80, 40, 200);
     static final ForgeConfigSpec.IntValue ODB_SIZE = CONFIG.defineInRange("odbExplosionSize", 160, 80, 800);
+    static final ForgeConfigSpec.BooleanValue DISABLE_DREAD_SPREAD = CONFIG.define("disableDreadlandsSpread", false);
+    static final ForgeConfigSpec.BooleanValue AMPLIFIED = CONFIG.define("useAmplifiedWorldType", true);
+    static final ForgeConfigSpec.BooleanValue PURGE_SPAWNS = CONFIG.define("purgeMobSpawns", false);
+    static final ForgeConfigSpec.BooleanValue SYNC_BOOK = CONFIG.define("syncDataOnBookOpening", true);
+    static final ForgeConfigSpec.IntValue SYNC_DELAY = CONFIG.defineInRange("knowledgeSyncDelay", 60, 20, 400);
     static final ForgeConfigSpec.BooleanValue NO_ODB = CONFIG.define("disableODBExplosions", false);
     static final ForgeConfigSpec.IntValue PORTAL_COOLDOWN = CONFIG.defineInRange("portalCooldown", 100, 10, 300);
     static final ForgeConfigSpec.BooleanValue PORTAL_NEAR_PLAYER = CONFIG.define("portalSpawnsNearPlayer", true);
@@ -82,7 +90,9 @@ final class SurfaceOres extends Feature<NoneFeatureConfiguration> {
     }
 
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
-        if (!ctx.level().getLevel().dimension().equals(Level.OVERWORLD)) return false;
+        var dimension = ctx.level().getLevel().dimension();
+        if (!ctx.level().dimensionType().natural() || ORE_BLACKLIST.get().stream().anyMatch(
+                id -> dimension.location().equals(net.minecraft.resources.ResourceLocation.tryParse(id)))) return false;
         boolean placed = false;
         if (CORALIUM.get()) {
             int attempts = VEINS.get();

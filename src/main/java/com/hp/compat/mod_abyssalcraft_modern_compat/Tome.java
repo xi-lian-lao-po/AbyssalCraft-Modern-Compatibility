@@ -47,7 +47,8 @@ final class Tome extends Item implements PotentialItem.Transporter {
         ItemStack book = player.getItemInHand(hand);
         if (player.isShiftKeyDown()) return InteractionResultHolder.pass(book);
         if (player instanceof ServerPlayer server) {
-            // 只同步本次阅读的页码权限，不发送完整玩家研究记录。
+            if (SurfaceOres.SYNC_BOOK.get()) Knowledge.sync(server);
+            // 页码权限始终由服务端按当前研究计算。
             BitSet visible = new BitSet(), unlocked = new BitSet();
             for (int i = 0; i < Pages.ALL.size(); i++) {
                 Page page = Pages.ALL.get(i);

@@ -9,6 +9,7 @@ final class TerrainNoise {
     static final int WASTE = 1, DREAD = 2, OMOTHOL = 3, DARK = 4;
     static final long ISLAND_SEED = 1251393890L;
     private final int realm;
+    volatile boolean amplified;
     final DreadLayers layers;
     private final Field land, islands;
     private final ThreadLocal<Grid> last = new ThreadLocal<>();
@@ -174,10 +175,15 @@ final class TerrainNoise {
         for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
             boolean mountain = biomes != null && biomes[center + dx + dz*9] == 3;
             float h = mountain ? 1.3F : 0.1F;
+            float v = mountain ? .9F : .2F;
+            if (amplified) {
+                h = 1 + h * 2;
+                v = 1 + v * 4;
+            }
             float weight = 10F / (float) Math.sqrt(dx*dx + dz*dz + 0.2F) / (h + 2);
             if (mountain && biomes[center] != 3) weight *= 0.5F;
             height += h * weight;
-            variation += (mountain ? 0.9F : 0.2F) * weight;
+            variation += v * weight;
             total += weight;
         }
         double slope = variation / total * 0.9F + 0.1F;

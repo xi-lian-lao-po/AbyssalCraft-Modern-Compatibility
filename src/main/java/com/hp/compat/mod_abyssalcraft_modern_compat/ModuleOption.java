@@ -17,20 +17,21 @@ record ModuleOption(String option) implements ICondition {
     private static final Map<String, ForgeConfigSpec.BooleanValue> FLAGS = new HashMap<>();
     private static final Set<String> PLATES = Set.of("ironp", "dirtyplate", "cloth", "mre", "beefp",
             "porkp", "chickenp", "fishp", "friedegg", "eggp");
+    private static final Map<String,String> BUILDINGS = new LinkedHashMap<>();
+    static {
+        for (String row : Catalog.lines("building_options")) {
+            String[] pair = row.split(" ");
+            BUILDINGS.put(pair[0], pair[1]);
+        }
+    }
     static ForgeConfigSpec.DoubleValue overlay;
 
     static void configure(ForgeConfigSpec.Builder builder) {
         for (String name : List.of("foodstuff", "upgradeKits", "crystalRework", "smeltingRecipes", "armorPotionEffects", "nightVisionEverywhere", "plagueEnchantments", "lootTableContent"))
             FLAGS.put(name, builder.define(name, true));
-        for (String key : List.of("abyssal_stone_brick_slab", "abyssal_stone_brick_stairs", "abyssal_cobblestone_stairs"))
-            FLAGS.put(key, builder.define(key, true));
-        for (String key : List.of("darkstone_slab", "darklands_oak_stairs", "darklands_oak_slab",
-                "darkstone_brick_slab", "darkstone_cobblestone_slab", "darkstone_brick_stairs",
-                "darkstone_cobblestone_stairs", "darkstone_cobblestone_wall", "dreadstone_brick_stairs"))
-            FLAGS.put(key, builder.define(key, true));
+        for (String key : BUILDINGS.values()) FLAGS.put(key, builder.define(key, true));
         for (var spell : Scroll.Spell.ALL) FLAGS.put(spell.option(), builder.define(spell.option(), true));
         Afflictions.configure(builder);
-        FLAGS.put("ethaxium_brick_stairs", builder.define("ethaxium_brick_stairs", true));
         FLAGS.put("displayItemNames", builder.define("displayItemNames", false));
         FLAGS.put("noPotionClouds", builder.define("noPotionClouds", false));
         overlay = builder.defineInRange("depthsHelmetOverlayOpacity", 1.0D, 0.5D, 1.0D);
@@ -41,6 +42,8 @@ record ModuleOption(String option) implements ICondition {
     }
 
     static boolean visible(String name) {
+        String option = BUILDINGS.get(name);
+        if (option != null) return enabled(option);
         if (PLATES.contains(name)) return enabled("foodstuff");
         return !Equipment.isKit(name) || enabled("upgradeKits");
     }
