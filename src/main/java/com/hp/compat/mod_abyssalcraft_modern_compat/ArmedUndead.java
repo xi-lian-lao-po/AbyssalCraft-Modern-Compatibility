@@ -20,6 +20,22 @@ abstract class ArmedUndead extends Monster {
         return super.wantsToPickUp(stack) && !AbyssalMobs.blacklist.get().contains(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
     }
 
+    protected boolean wasteland() { return level().dimension().location().toString().equals(GatewayRoute.WORLDS.get(1)); }
+
+    protected void sunlight(int seconds) {
+        if (!level().isClientSide && !isBaby() && !wasteland() && isSunBurnTick()) {
+            ItemStack head = getItemBySlot(EquipmentSlot.HEAD);
+            if (head.isEmpty()) setSecondsOnFire(seconds);
+            else if (head.isDamageableItem() && random.nextBoolean()) {
+                head.setDamageValue(head.getDamageValue() + 1);
+                if (head.getDamageValue() >= head.getMaxDamage()) {
+                    broadcastBreakEvent(EquipmentSlot.HEAD);
+                    setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+                }
+            }
+        }
+    }
+
     private void equip(EquipmentSlot slot, Item item) {
         if (item != null && (slot == EquipmentSlot.MAINHAND || getItemBySlot(slot).isEmpty()))
             setItemSlot(slot, EnchantmentHelper.enchantItem(random, new ItemStack(item), 5 + random.nextInt(18) / 10, false));
@@ -39,6 +55,10 @@ abstract class ArmedUndead extends Monster {
             populateDefaultEquipmentSlots(random, difficulty);
             populateDefaultEquipmentEnchantments(random, difficulty);
         }
+        applyHoliday(holiday);
+    }
+
+    protected void applyHoliday(AttributeModifier holiday) {
         var today = LocalDate.now();
         if (today.getMonthValue() == 10 && today.getDayOfMonth() == 31) {
             if (getItemBySlot(EquipmentSlot.HEAD).isEmpty() && random.nextFloat() < 0.25F) {

@@ -13,6 +13,7 @@ record MobShape(int width, int height, Map<String, Part> parts) {
 
     static void initialize(String name, byte[] bytes) {
         var shape = switch (name) {
+            case "ModelSkeletonGoliath" -> decode(bytes, name, 72, 27);
             case "ModelDGhead" -> decode(bytes, name, 7, 0);
             case "ModelDG" -> decode(bytes, name, 34, 16);
             case "ModelDGArmor" -> decode(bytes, name, 1, 0);
@@ -34,7 +35,8 @@ record MobShape(int width, int height, Map<String, Part> parts) {
             throw new IllegalArgumentException(node.name);
         boolean armor = name.equals("ModelDGArmor");
         boolean expanded = name.equals("ModelDG") || armor;
-        String signature = expanded ? "(F)V" : "()V";
+        // 巨人渲染器固定选择带骨棒的构造分支，重复绑定的同一块下颚仅保留一份。
+        String signature = name.equals("ModelSkeletonGoliath") ? "(Z)V" : expanded ? "(F)V" : "()V";
         var ctor = node.methods.stream().filter(m -> m.name.equals("<init>") && m.desc.equals(signature)).findFirst().orElseThrow();
         int width = armor ? get("ModelDG").width() : 0;
         int height = armor ? get("ModelDG").height() : 0;

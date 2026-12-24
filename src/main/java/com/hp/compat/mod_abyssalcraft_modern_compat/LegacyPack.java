@@ -28,6 +28,8 @@ final class LegacyPack {
         paths.add("loot_tables/entities/minion_of_the_gatekeeper.json");
         for (String name : List.of("creature", "monster", "beast")) paths.add("loot_tables/entities/shadow_" + name + ".json");
         for (String name : GHOUL_VARIANTS) paths.add("loot_tables/entities/" + name + ".json");
+        paths.add("loot_tables/entities/coralium_infested_squid.json");
+        paths.add("loot_tables/entities/skeleton_goliath.json");
         paths.add("loot_tables/entities/omothol_ghoul.json");
         if (client) paths.addAll(lines("client"));
         return Set.copyOf(paths);
@@ -71,6 +73,10 @@ final class LegacyPack {
             String path = "loot_tables/entities/" + name + ".json";
             output.put(path, LegacyLoot.entity(parse(input.get(path))));
         }
+        output.put("loot_tables/entities/coraliumsquid.json",
+                LegacyLoot.squid(parse(input.get("loot_tables/entities/coralium_infested_squid.json"))));
+        output.put("loot_tables/entities/gskeleton.json",
+                LegacyLoot.entity(parse(input.get("loot_tables/entities/skeleton_goliath.json"))));
         output.put("loot_tables/entities/omotholghoul.json",
                 LegacyLoot.entity(parse(input.get("loot_tables/entities/omothol_ghoul.json"))));
         output.put("loot_tables/entities/jzaharminion.json",
@@ -140,14 +146,14 @@ final class LegacyPack {
         return result;
     }
 
-    private static byte[] katana(byte[] source) {
+    private static byte[] weaponModel(byte[] source, String name, String particle) {
         var root = parse(source);
         var model = new JsonObject();
         model.addProperty("loader", "forge:obj");
-        model.addProperty("model", PREFIX + "models/item/dreadkatana.obj");
+        model.addProperty("model", PREFIX + "models/item/" + name + ".obj");
         model.addProperty("flip_v", root.getAsJsonObject("defaults").getAsJsonObject("custom").get("flip-v").getAsBoolean());
         var textures = new JsonObject();
-        textures.addProperty("particle", PREFIX + "model/katana");
+        textures.addProperty("particle", PREFIX + "model/" + particle);
         model.add("textures", textures);
         var transforms = root.getAsJsonObject("variants").getAsJsonArray("inventory").get(0)
                 .getAsJsonObject().getAsJsonObject("transform");
@@ -202,7 +208,7 @@ final class LegacyPack {
         files.put("models/item/abyssalzombie_spawn_egg.json", encode(egg));
         files.put("models/item/remnant_spawn_egg.json", encode(egg));
         files.put("models/item/jzaharminion_spawn_egg.json", encode(egg));
-        for (String mob : List.of("shadowcreature", "shadowmonster", "shadowbeast", "omotholghoul", "depthsghoul"))
+        for (String mob : List.of("shadowcreature", "shadowmonster", "shadowbeast", "omotholghoul", "depthsghoul", "gskeleton", "coraliumsquid"))
             files.put("models/item/" + mob + "_spawn_egg.json", encode(egg));
         for (var entry : input.entrySet()) {
             String path = entry.getKey();
@@ -226,7 +232,8 @@ final class LegacyPack {
                 files.put(path, encode(model));
             }
         }
-        files.put("models/item/dreadkatana.json", katana(input.get("blockstates/dreadkatana.json")));
+        files.put("models/item/dreadkatana.json", weaponModel(input.get("blockstates/dreadkatana.json"), "dreadkatana", "katana"));
+        files.put("models/item/cudgel.json", weaponModel(input.get("blockstates/cudgel.json"), "cudgel", "cudgel"));
         for (String id : ITEMS) {
             if (id.equals("cwater") || id.equals("antiwater")) {
                 var model = new JsonObject();
@@ -455,7 +462,7 @@ final class LegacyPack {
             translations.addProperty("entity.abyssalcraft.abyssalzombie", zombie);
             translations.addProperty("item.abyssalcraft.abyssalzombie_spawn_egg",
                     path.startsWith("lang/zh_") ? zombie + "刷怪蛋" : zombie + " Spawn Egg");
-            for (String mob : List.of("shadowcreature", "shadowmonster", "shadowbeast", "omotholghoul", "depthsghoul")) {
+            for (String mob : List.of("shadowcreature", "shadowmonster", "shadowbeast", "omotholghoul", "depthsghoul", "gskeleton", "coraliumsquid")) {
                 String entity = "entity.abyssalcraft." + mob;
                 String display = Objects.requireNonNull(keys.get(entity + ".name"));
                 translations.addProperty(entity, display);

@@ -24,6 +24,7 @@ final class Relics {
         if (DIES.containsKey(id)) return new Die(DIES.get(id));
         return switch (id) {
             case "dreadhilt", "dreadkatana" -> new SwordItem(new Blade(id.equals("dreadhilt")), 3, -2.4F, new Item.Properties());
+            case "cudgel" -> new Cudgel();
             case "corbow" -> new CoralArrow.Longbow();
             case "oc" -> new Catalyst();
             case "transmutationgem" -> new Gem();

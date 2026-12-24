@@ -87,7 +87,7 @@ public final class OriginalArchive {
         if (models != null) {
             pending.put("com/shinoow/abyssalcraft/client/model/block/ModelDGhead.class", "ModelDGhead");
             for (String name : java.util.List.of("ModelRemnant", "ModelGatekeeperMinion", "ModelShadowCreature",
-                    "ModelShadowMonster", "ModelShadowBeast", "ModelDG", "ModelDGArmor"))
+                    "ModelShadowMonster", "ModelShadowBeast", "ModelDG", "ModelDGArmor", "ModelSkeletonGoliath"))
                 pending.put("com/shinoow/abyssalcraft/client/model/entity/" + name + ".class", name);
         }
         if (houses != null) houses.accept(readHouse(snapshot));
@@ -118,6 +118,7 @@ public final class OriginalArchive {
                         && !path.matches("sounds/(remnant/(scream|yes|no)|ghoul/((pete|wilson|orange)/idle[1-3]|normal/idle[1-5]|hurt[1-5]|death)|shadow/(death|hurt[1-3])|chants/(cthulhu_1|yog_sothoth_(1|2_1)|hastur_(1|2_1)|sleeping_1|cthugha_1))[.]ogg")
                         && !path.matches("sounds/abyzombie/(idle[1-5]|hurt[1-5]|death)[.]ogg")
                         && !path.matches("models/block/(engraver|cthulhustatue|hasturstatue|jzaharstatue|azathothstatue|nyarlathotepstatue|yogsothothstatue|shubniggurathstatue)[.](obj|mtl)")
+                        && !path.equals("models/item/cudgel.obj") && !path.equals("models/item/cudgel.mtl")
                         && !path.equals("models/item/dreadkatana.obj") && !path.equals("models/item/dreadkatana.mtl")))
                     throw new IOException("Invalid resource path: " + path);
                 byte[] bytes = zip.readNBytes(16 * 1024 * 1024 + 1);

@@ -42,3 +42,6 @@ Adapted Omothol Ghoul spawning, equipment, attacks, status effects, rendering an
 
 2026-12-24  HP
 Adapted Depths Ghoul variants, child poses, head trophies and the shared coral undead behavior. Added the corresponding local loot and skin mappings.
+
+2026-12-24  HP
+Adapted Skeleton Goliath, cudgel, Coralium Infested Squid and ink projectile, including local rendering, loot and Abyssal Wasteland spawning.

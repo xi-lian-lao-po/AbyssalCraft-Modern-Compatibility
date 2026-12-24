@@ -28,6 +28,12 @@ final class ClientPalette {
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerEntityRenderer(AbyssalMobs.DEPTHS.get(), GhoulRenderer::new));
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerEntityRenderer(AbyssalMobs.GOLIATH.get(), GoliathRenderer::new));
+        bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) -> {
+            event.registerEntityRenderer(AbyssalMobs.SQUID.get(), CoralSquidRenderer::new);
+            event.registerEntityRenderer(AbyssalMobs.INK.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
+        });
+        bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerBlockEntityRenderer(Storage.GHOUL_HEAD.get(), GhoulRenderer.Head::new));
         bus.addListener((net.minecraftforge.client.event.RegisterParticleProvidersEvent event) ->
                 event.registerSpriteSet(Storage.STREAM.get(), EnergyMote.Provider::new));

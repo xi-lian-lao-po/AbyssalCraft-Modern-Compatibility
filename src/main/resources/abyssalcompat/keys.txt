@@ -411,3 +411,4 @@ dghead tile.dghead.name
 phead tile.phead.name
 whead tile.whead.name
 ohead tile.ohead.name
+cudgel item.cudgel.name

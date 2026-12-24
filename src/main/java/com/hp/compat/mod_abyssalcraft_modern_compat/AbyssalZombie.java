@@ -31,6 +31,7 @@ final class AbyssalZombie extends CoralUndead {
         goalSelector.addGoal(8, new LookAtPlayerGoal(this, Zombie.class, 8));
         goalSelector.addGoal(8, new LookAtPlayerGoal(this, DepthsGhoul.class, 8));
         goalSelector.addGoal(8, new LookAtPlayerGoal(this, Skeleton.class, 8));
+        goalSelector.addGoal(8, new LookAtPlayerGoal(this, SkeletonGoliath.class, 8));
         targetSelector.addGoal(1, new HurtByTargetGoal(this));
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Zombie.class, true));
         targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Player.class, true));

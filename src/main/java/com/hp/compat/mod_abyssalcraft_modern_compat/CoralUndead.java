@@ -61,20 +61,8 @@ abstract class CoralUndead extends ArmedUndead {
     protected void chooseVariant(ServerLevelAccessor world) {}
     protected abstract int sunFireSeconds();
 
-    private boolean wasteland() { return level().dimension().location().toString().equals(GatewayRoute.WORLDS.get(1)); }
-
     @Override public void aiStep() {
-        if (!level().isClientSide && !isBaby() && !wasteland() && isSunBurnTick()) {
-            ItemStack head = getItemBySlot(EquipmentSlot.HEAD);
-            if (head.isEmpty()) setSecondsOnFire(sunFireSeconds());
-            else if (head.isDamageableItem() && random.nextBoolean()) {
-                head.setDamageValue(head.getDamageValue() + 1);
-                if (head.getDamageValue() >= head.getMaxDamage()) {
-                    broadcastBreakEvent(EquipmentSlot.HEAD);
-                    setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
-                }
-            }
-        }
+        sunlight(sunFireSeconds());
         super.aiStep();
     }
 

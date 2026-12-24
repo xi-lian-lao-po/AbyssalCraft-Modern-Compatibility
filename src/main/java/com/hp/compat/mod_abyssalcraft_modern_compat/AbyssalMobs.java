@@ -38,6 +38,15 @@ final class AbyssalMobs {
     static final RegistryObject<EntityType<GatekeeperMinion>> MINION = TYPES.register("jzaharminion", () ->
             EntityType.Builder.of(GatekeeperMinion::new, MobCategory.MONSTER).sized(0.8F, 2.7F)
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "jzaharminion"));
+    static final RegistryObject<EntityType<CoralSquid>> SQUID = TYPES.register("coraliumsquid", () ->
+            EntityType.Builder.of(CoralSquid::new, MobCategory.WATER_CREATURE).sized(0.8F, 0.8F)
+                    .clientTrackingRange(4).updateInterval(3).build(Catalog.PREFIX + "coraliumsquid"));
+    static final RegistryObject<EntityType<CoralSquid.Ink>> INK = TYPES.register("inkprojectile", () ->
+            EntityType.Builder.<CoralSquid.Ink>of(CoralSquid.Ink::new, MobCategory.MISC).sized(0.25F, 0.25F)
+                    .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "inkprojectile"));
+    static final RegistryObject<EntityType<SkeletonGoliath>> GOLIATH = TYPES.register("gskeleton", () ->
+            EntityType.Builder.of(SkeletonGoliath::new, MobCategory.MONSTER).sized(1, 4.5F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "gskeleton"));
     static final RegistryObject<EntityType<DepthsGhoul>> DEPTHS = TYPES.register("depthsghoul", () ->
             EntityType.Builder.of(DepthsGhoul::new, MobCategory.MONSTER).sized(1, 3)
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "depthsghoul"));
@@ -74,6 +83,7 @@ final class AbyssalMobs {
         GatekeeperMinion.configure(cfg);
         ShadowMob.configure(cfg);
         OmotholGhoul.configure(cfg);
+        SkeletonGoliath.configure(cfg);
         infect = cfg.define("shouldInfect", false);
         ghoulDictionary = cfg.define("depthsGhoulBiomeDictSpawn", true);
         dictionary = cfg.define("abyssalZombieBiomeDictSpawn", true);
@@ -109,6 +119,16 @@ final class AbyssalMobs {
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(DEPTHS.get(), DepthsGhoul.attributes().build()));
         bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(DEPTHS.get(), SpawnPlacements.Type.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules,
+                SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("gskeleton_spawn_egg", () -> new ForgeSpawnEggItem(GOLIATH, 0xD6D6C9, 0xC6C7AD, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(GOLIATH.get(), SkeletonGoliath.attributes().build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(GOLIATH.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules,
+                SpawnPlacementRegisterEvent.Operation.REPLACE));
+        EGGS.register("coraliumsquid_spawn_egg", () -> new ForgeSpawnEggItem(SQUID, 0x014e43, 0x148f7e, new Item.Properties()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(SQUID.get(), CoralSquid.attributes().build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(SQUID.get(), SpawnPlacements.Type.NO_RESTRICTIONS,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, CoralSquid::spawn,
                 SpawnPlacementRegisterEvent.Operation.REPLACE));
         CoastalSpawns.register(bus);
         TYPES.register(bus);

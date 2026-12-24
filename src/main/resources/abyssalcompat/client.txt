@@ -1,3 +1,4 @@
+blockstates/cudgel.json
 blockstates/dreadkatana.json
 clientvars.json
 lang/en_us.lang
@@ -219,6 +220,8 @@ models/item/crystalshard.json
 models/item/cstone.json
 models/item/cthulhucharm.json
 models/item/cthulhucoin.json
+models/item/cudgel.mtl
+models/item/cudgel.obj
 models/item/darkstone.json
 models/item/darkstone_cobble.json
 models/item/daxe.json
@@ -950,13 +953,16 @@ textures/model/blocks/jzaharstatue.png
 textures/model/blocks/nyarlathotepstatue.png
 textures/model/blocks/shubniggurathstatue.png
 textures/model/blocks/yogsothothstatue.png
+textures/model/coraliumsquid.png
 textures/model/corarrow.png
+textures/model/cudgel.png
 textures/model/depths_ghoul.png
 textures/model/depths_ghoul_orange.png
 textures/model/depths_ghoul_pete.png
 textures/model/depths_ghoul_wilson.png
 textures/model/elite/gatekeeperminion.png
 textures/model/elite/shadowbeast.png
+textures/model/elite/skeletongoliath.png
 textures/model/katana.png
 textures/model/omothol_ghoul.png
 textures/model/remnant/remnant.png

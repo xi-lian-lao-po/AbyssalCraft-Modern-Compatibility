@@ -35,6 +35,20 @@
         "weight": 60,
         "minCount": 1,
         "maxCount": 5
+      },
+      {
+        "type": "abyssalcraft:gskeleton",
+        "weight": 15,
+        "minCount": 1,
+        "maxCount": 1
+      }
+    ],
+    "water_creature": [
+      {
+        "type": "abyssalcraft:coraliumsquid",
+        "weight": 10,
+        "minCount": 4,
+        "maxCount": 4
       }
     ]
   },

@@ -38,6 +38,7 @@ final class DepthsGhoul extends CoralUndead {
         goalSelector.addGoal(7, new LookAtPlayerGoal(this, AbyssalZombie.class, 8));
         goalSelector.addGoal(7, new LookAtPlayerGoal(this, Zombie.class, 8));
         goalSelector.addGoal(7, new LookAtPlayerGoal(this, Skeleton.class, 8));
+        goalSelector.addGoal(7, new LookAtPlayerGoal(this, SkeletonGoliath.class, 8));
         targetSelector.addGoal(1, new HurtByTargetGoal(this));
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }

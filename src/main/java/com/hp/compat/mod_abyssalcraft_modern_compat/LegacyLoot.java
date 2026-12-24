@@ -4,6 +4,17 @@ import com.google.gson.JsonObject;
 import java.nio.charset.StandardCharsets;
 
 final class LegacyLoot {
+    static byte[] squid(JsonObject loot) {
+        var entry = loot.getAsJsonArray("pools").get(0).getAsJsonObject().getAsJsonArray("entries").get(0).getAsJsonObject();
+        var functions = entry.getAsJsonArray("functions");
+        var data = functions.get(1).getAsJsonObject();
+        if (!entry.get("name").getAsString().equals("minecraft:dye") || !data.get("function").getAsString().equals("set_data")
+                || data.get("data").getAsInt() != 0) throw new IllegalArgumentException("Unknown squid drop");
+        functions.remove(1);
+        entry.addProperty("name", "minecraft:ink_sac");
+        return entity(loot);
+    }
+
     static byte[] entity(JsonObject loot) {
         loot.addProperty("type", "minecraft:entity");
         for (var raw : loot.getAsJsonArray("pools")) {
