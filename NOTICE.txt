@@ -27,3 +27,6 @@ Adapted realm terrain, biome layers, ore generation, sky rendering and the Abyss
 
 2026-12-24  HP
 Adapted the seven J'zahar temple sections and three Shoggoth lair variants, including terrain checks, statue selection and biomass cooldowns. Corrected vertical sampling in the terrain generator. Structure data is read from the verified local archive.
+
+2026-12-24  HP
+Adapted Omothol city placement, building rotation, storage selection, loot functions and scroll variants. Structure, loot and artwork resources are supplied at runtime by the local original archive.

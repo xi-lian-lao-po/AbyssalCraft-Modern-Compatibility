@@ -23,6 +23,7 @@ final class LegacyPack {
         var paths = new HashSet<String>();
         for (String id : RECIPES) paths.add("recipes/" + id + ".json");
         paths.add("loot_tables/entities/abyssal_zombie.json");
+        for (String name : CityLoot.TABLES) paths.add(CityLoot.path(name));
         if (client) paths.addAll(lines("client"));
         return Set.copyOf(paths);
     }
@@ -53,6 +54,10 @@ final class LegacyPack {
         }
         String zombieLoot = "loot_tables/entities/abyssal_zombie.json";
         output.put("loot_tables/entities/abyssalzombie.json", LegacyLoot.entity(parse(input.get(zombieLoot))));
+        for (String name : CityLoot.TABLES) {
+            String path = CityLoot.path(name);
+            output.put(path, CityLoot.convert(parse(input.get(path))));
+        }
         return Map.of(NS, Map.copyOf(output));
     }
 

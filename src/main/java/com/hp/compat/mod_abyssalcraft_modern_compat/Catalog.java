@@ -30,7 +30,7 @@ final class Catalog {
             "gatekeeperminionspawner", "jzaharspawner", "shoggothbiomass");
     static final Set<String> BLOCKS = new LinkedHashSet<>();
     static final Set<String> ITEMS = new LinkedHashSet<>();
-    static final List<String> TABS = List.of("acblocks", "acitems", "actools", "acctools", "acfood", "accrystals", "accoins", "acdblocks");
+    static final List<String> TABS = List.of("acblocks", "acitems", "actools", "acctools", "acfood", "accrystals", "accoins", "acdblocks", "acspells");
 
     static final List<String> PLANTS = List.of("dltleaves", "dltsapling", "dreadleaves", "dreadsapling", "wastelandsthorn", "luminousthistle");
     static final List<String> SOILS = List.of("dreadgrass", "dreadlandsdirt", "abyssalsand", "fusedabyssalsand");

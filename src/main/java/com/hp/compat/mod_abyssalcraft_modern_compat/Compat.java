@@ -37,6 +37,7 @@ public final class Compat {
             AbyssalFluids.register(bus);
             RealmGenerator.register(bus);
             OmotholTemple.register(bus);
+            VariantLoot.register(bus);
             AbyssalMobs.register(bus);
             Knowledge.register();
             Storage.register(bus);

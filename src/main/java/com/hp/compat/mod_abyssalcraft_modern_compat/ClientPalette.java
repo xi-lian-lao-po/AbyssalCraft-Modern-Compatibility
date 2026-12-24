@@ -47,6 +47,9 @@ final class ClientPalette {
             net.minecraft.client.gui.screens.MenuScreens.register(Storage.RENDING_MENU.get(), EnergyScreen::new);
             ItemProperties.register(Materials.items.get("stonetablet").get(), ResourceLocation.parse("cursed"),
                     (stack, world, owner, seed) -> StoneTablet.cursed(stack) ? 1 : 0);
+            for (String variant : java.util.List.of("basic", "lesser", "moderate", "greater"))
+                ItemProperties.register(Materials.items.get("scroll_" + variant).get(), ResourceLocation.parse("inscribed"),
+                        (stack, world, owner, seed) -> stack.hasTag() && stack.getTag().contains("Spell") ? 1 : 0);
             var bow = Materials.items.get("corbow").get();
             ItemProperties.register(bow, ResourceLocation.parse("pulling"), (stack, world, owner, seed) ->
                     owner != null && owner.isUsingItem() && owner.getUseItem() == stack ? 1 : 0);

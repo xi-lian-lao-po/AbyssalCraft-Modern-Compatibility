@@ -401,3 +401,9 @@ dreadguardspawner tile.dreadguardspawner.name
 gatekeeperminionspawner tile.gatekeeperminionspawner.name
 jzaharspawner tile.jzaharspawner.name
 shoggothbiomass tile.shoggothbiomass.name
+scroll_basic item.scroll.basic.name
+scroll_lesser item.scroll.lesser.name
+scroll_moderate item.scroll.moderate.name
+scroll_greater item.scroll.greater.name
+scroll_unique_anti item.unique_scroll.antimatter.name
+scroll_unique_oblivion item.unique_scroll.oblivion.name

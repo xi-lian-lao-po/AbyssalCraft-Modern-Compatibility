@@ -47,7 +47,8 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
     private static ItemStack stack(String spec) {
         if (spec.equals("-")) return ItemStack.EMPTY;
         String[] parts = spec.split("[*]");
-        var key = ResourceLocation.parse(parts[0].contains(":") ? parts[0] : Catalog.PREFIX + parts[0]);
+        String id = Catalog.ITEMS.contains(parts[0]) ? parts[0] : Catalog.LEGACY.getOrDefault(parts[0] + "/0", parts[0]);
+        var key = ResourceLocation.parse(id.contains(":") ? id : Catalog.PREFIX + id);
         var item = ForgeRegistries.ITEMS.getValue(key);
         if (item == null || item == Items.AIR) return ItemStack.EMPTY;
         return new ItemStack(item, parts.length > 1 ? Integer.parseInt(parts[1]) : 1);

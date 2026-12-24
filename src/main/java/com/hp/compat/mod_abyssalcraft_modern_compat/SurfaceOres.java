@@ -49,6 +49,7 @@ final class SurfaceOres extends Feature<NoneFeatureConfiguration> {
         FEATURES.register("realm_ores", () -> new RealmFeatures(false));
         FEATURES.register("realm_surface", () -> new RealmFeatures(true));
         FEATURES.register("shoggoth_lair", ShoggothLair::new);
+        FEATURES.register("omothol_city", OmotholCity::new);
         FEATURES.register(bus);
         ModuleOption.configure(CONFIG);
         DarklandsPlacement.configure(CONFIG);
@@ -56,6 +57,7 @@ final class SurfaceOres extends Feature<NoneFeatureConfiguration> {
         AbyssalMobs.configure(CONFIG);
         EncounterBlock.configure(CONFIG);
         ShoggothLair.configure(CONFIG);
+        OmotholCity.configure(CONFIG);
         spec = CONFIG.build();
         context.registerConfig(ModConfig.Type.COMMON, spec);
     }

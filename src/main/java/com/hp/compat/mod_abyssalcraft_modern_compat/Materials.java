@@ -62,6 +62,7 @@ final class Materials {
         tab("acfood", "antibeef");
         tab("accoins", "coin");
         tab("acdblocks", "monolithpillar");
+        tab("acspells", "scroll_greater");
         BLOCKS.register(bus);
         ITEMS.register(bus);
         TABS.register(bus);
@@ -77,6 +78,7 @@ final class Materials {
 
     private static String group(String id) {
         if (id.equals("engraver_on") || Catalog.ENCOUNTERS.contains(id) && !id.equals("shoggothbiomass")) return "";
+        if (id.startsWith("scroll_")) return "acspells";
         if (Catalog.CRYSTALS.containsKey(id)) return "accrystals";
         if (id.equals("psdl") || id.equals("energydepositioner") || Catalog.POWER.containsKey(id) || Catalog.PLANTS.contains(id) || id.equals("statetransformer") || Catalog.decorativeStatue(id) || Catalog.activeStatue(id) || id.equals("monolithpillar") || id.equals("crate") || id.equals("engraver") || id.equals("crystallizer")) return "acdblocks";
         if (Catalog.BLOCKS.contains(id)) return "acblocks";
