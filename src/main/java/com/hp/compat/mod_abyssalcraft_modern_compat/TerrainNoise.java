@@ -23,12 +23,16 @@ final class TerrainNoise {
     private static final class Field {
         final ImprovedNoise[] low, high, blend, depth;
         final SimplexNoise[] surface = new SimplexNoise[4];
+        final double[][] lowOffsets, highOffsets, mixOffsets;
 
         Field(long seed, boolean island) {
             var rng = new LegacyRandomSource(seed);
             low = bank(rng, 16);
             high = bank(rng, 16);
             blend = bank(rng, 8);
+            lowOffsets = offsets(low, 684.412);
+            highOffsets = offsets(high, 684.412);
+            mixOffsets = offsets(blend, 684.412 / 160);
             if (!island) {
                 for (int i = 0; i < surface.length; i++) surface[i] = new SimplexNoise(rng);
                 bank(rng, 10);
@@ -47,10 +51,32 @@ final class TerrainNoise {
             return (integer % 16777216L) + (x - integer);
         }
 
-        private static double value(ImprovedNoise[] octaves, double x, double y, double z, boolean flat) {
+        // 旧版同一纵向噪声格沿用首个高度的梯度，插值权重仍随当前高度变化。
+        // 采样层固定为 33 层，提前计算每个倍频的梯度偏移，避免为每列重算。
+        private static double[][] offsets(ImprovedNoise[] bank, double step) {
+            var result = new double[33][bank.length];
+            for (int i = 0; i < bank.length; i++, step *= 0.5) {
+                int cell = -1;
+                double first = 0;
+                for (int y = 0; y <= 32; y++) {
+                    int next = (int)Math.floor(y * step + bank[i].yo) & 255;
+                    if (next != cell) {
+                        first = y * step;
+                        cell = next;
+                    }
+                    result[y][i] = y * step - first;
+                }
+            }
+            return result;
+        }
+
+        private static double value(ImprovedNoise[] octaves, double x, double y, double z, double[] offsets) {
             double sum = 0, scale = 1;
-            for (var octave : octaves) {
-                sum += octave.noise(wrap(x * scale), flat ? -octave.yo : y * scale, wrap(z * scale)) / scale;
+            for (int i = 0; i < octaves.length; i++) {
+                var octave = octaves[i];
+                double skip = offsets == null ? 0 : offsets[i];
+                double py = offsets == null ? -octave.yo : y * scale;
+                sum += octave.noise(wrap(x * scale), py, wrap(z * scale), skip, skip) / scale;
                 scale *= 0.5;
             }
             return sum;
@@ -58,14 +84,16 @@ final class TerrainNoise {
 
         double stone(int x, int y, int z, boolean floating) {
             double h = floating ? 1368.824 : 684.412;
-            double t = (value(blend, x * (h / 80), y * (684.412 / 160), z * (h / 80), false) / 10 + 1) / 2;
-            double a = t >= 1 ? 0 : value(low, x * h, y * 684.412, z * h, false);
-            double b = t <= 0 ? 0 : value(high, x * h, y * 684.412, z * h, false);
-            return lerp(a, b, Math.max(0, Math.min(1, t))) / 512;
+            double t = (value(blend, x * (h / 80), y * (684.412 / 160), z * (h / 80), mixOffsets[y]) / 10 + 1) / 2;
+            if (t <= 0) return value(low, x * h, y * 684.412, z * h, lowOffsets[y]) / 512;
+            if (t >= 1) return value(high, x * h, y * 684.412, z * h, highOffsets[y]) / 512;
+            double a = value(low, x * h, y * 684.412, z * h, lowOffsets[y]);
+            double b = value(high, x * h, y * 684.412, z * h, highOffsets[y]);
+            return lerp(a, b, t) / 512;
         }
 
         double relief(int x, int z) {
-            double d = value(depth, 200.0 * x, 0, 200.0 * z, true) / 8000;
+            double d = value(depth, 200.0 * x, 0, 200.0 * z, null) / 8000;
             d = (d < 0 ? -0.3 * d : d) * 3 - 2;
             return d < 0 ? Math.max(-1, d / 2) / 2.8 : Math.min(1, d) / 8;
         }
@@ -132,8 +160,8 @@ final class TerrainNoise {
         if (islands != null) {
             for (int x = 0; x < 3; x++) for (int z = 0; z < 3; z++) for (int y = 0; y <= 32; y++) {
                 double d = islands.stone(cx*2+x, y, cz*2+z, true) - 8;
-                if (y > 1) d = lerp(d, -30, (y-1)/31.0);
-                if (y < 8) d = lerp(d, -30, (8-y)/7.0);
+                if (y > 1) d = lerp(d, -30, (y-1)/31.0F);
+                if (y < 8) d = lerp(d, -30, (8-y)/7.0F);
                 out.islands[(x*3+z)*33+y] = d;
             }
         }
@@ -157,7 +185,7 @@ final class TerrainNoise {
         for (int y = 0; y <= 32; y++) {
             double fall = (y - mid) * 6 / slope;
             double d = land.stone(x, y, z, false) - (fall < 0 ? fall * 4 : fall);
-            dest[offset+y] = y > 29 ? lerp(d, -10, (y-29)/3.0) : d;
+            dest[offset+y] = y > 29 ? lerp(d, -10, (y-29)/3.0F) : d;
         }
     }
 }

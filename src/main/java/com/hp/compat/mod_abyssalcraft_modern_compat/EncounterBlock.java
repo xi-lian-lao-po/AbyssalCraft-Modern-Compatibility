@@ -69,6 +69,11 @@ final class EncounterBlock extends Block implements EntityBlock {
 
     static final class Trigger extends BlockEntity {
         private int cooldown, spawned;
+
+        void setCooldown(int value) {
+            cooldown = value;
+            setChanged();
+        }
         private boolean resolved;
         private EntityType<?> type;
 

@@ -24,3 +24,6 @@ Adapted portal routing, frame placement, travel cooldowns, return positioning an
 
 2026-12-24  HP
 Adapted realm terrain, biome layers, ore generation, sky rendering and the Abyssal Zombie. Added read-only structure data conversion, house placement and encounter triggers. Templates are built in memory from the player's verified archive. The original classes are never loaded or executed.
+
+2026-12-24  HP
+Adapted the seven J'zahar temple sections and three Shoggoth lair variants, including terrain checks, statue selection and biomass cooldowns. Corrected vertical sampling in the terrain generator. Structure data is read from the verified local archive.

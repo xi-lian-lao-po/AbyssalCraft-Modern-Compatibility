@@ -1,0 +1,8 @@
+{
+  "type": "abyssalcraft:jzahar_temple",
+  "biomes": [
+    "abyssalcraft:omothol"
+  ],
+  "spawn_overrides": {},
+  "step": "surface_structures"
+}

@@ -18,5 +18,13 @@
       "abyssalcraft:realm_canyon"
     ]
   },
-  "features": []
+  "features": [
+    [],
+    [],
+    [],
+    [],
+    [
+      "abyssalcraft:shoggoth_lair"
+    ]
+  ]
 }

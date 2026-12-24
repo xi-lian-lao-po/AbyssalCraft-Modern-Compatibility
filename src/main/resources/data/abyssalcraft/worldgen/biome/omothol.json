@@ -13,5 +13,13 @@
   "spawners": {},
   "spawn_costs": {},
   "carvers": {},
-  "features": []
+  "features": [
+    [],
+    [],
+    [],
+    [],
+    [
+      "abyssalcraft:shoggoth_lair"
+    ]
+  ]
 }

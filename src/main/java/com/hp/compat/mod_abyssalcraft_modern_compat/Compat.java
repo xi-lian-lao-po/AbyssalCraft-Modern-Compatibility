@@ -36,6 +36,7 @@ public final class Compat {
             Gateway.register(bus);
             AbyssalFluids.register(bus);
             RealmGenerator.register(bus);
+            OmotholTemple.register(bus);
             AbyssalMobs.register(bus);
             Knowledge.register();
             Storage.register(bus);

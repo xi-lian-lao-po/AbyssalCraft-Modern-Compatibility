@@ -1,0 +1,14 @@
+{
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 1251393890,
+    "spacing": 32,
+    "separation": 31
+  },
+  "structures": [
+    {
+      "structure": "abyssalcraft:jzahar_temple",
+      "weight": 1
+    }
+  ]
+}

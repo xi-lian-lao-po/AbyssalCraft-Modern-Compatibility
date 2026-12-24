@@ -24,7 +24,9 @@
     [],
     [],
     [],
-    [],
+    [
+      "abyssalcraft:shoggoth_lair"
+    ],
     [],
     [
       "abyssalcraft:realm_ores"
