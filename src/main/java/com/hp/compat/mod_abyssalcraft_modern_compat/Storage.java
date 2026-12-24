@@ -32,6 +32,12 @@ final class Storage {
     static final DeferredRegister<BlockEntityType<?>> TILES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, Catalog.NS);
     static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(ForgeRegistries.MENU_TYPES, Catalog.NS);
     static final DeferredRegister<RecipeSerializer<?>> SERIALIZERS = DeferredRegister.create(ForgeRegistries.RECIPE_SERIALIZERS, Catalog.NS);
+    static final RegistryObject<BlockEntityType<SpiritAltar.Controller>> SPIRIT_ALTAR = TILES.register("spirit_altar",
+            () -> BlockEntityType.Builder.of(SpiritAltar.Controller::new, Materials.blocks.get("spirit_altar").get()).build(null));
+    static final RegistryObject<MenuType<SpiritMenu>> FILTER = MENUS.register("configurator",
+            () -> IForgeMenuType.create(SpiritMenu::new));
+    static final RegistryObject<net.minecraft.core.particles.SimpleParticleType> BLUE_FLAME = PARTICLES.register("blue_flame",
+            () -> new net.minecraft.core.particles.SimpleParticleType(false));
     static final RegistryObject<BlockEntityType<Materializer.Machine>> MATERIALIZER = TILES.register("materializer",
             () -> BlockEntityType.Builder.of(Materializer.Machine::new, Materials.blocks.get("materializer").get()).build(null));
     static final RegistryObject<MenuType<MatterMenu>> MATERIALIZING = MENUS.register("materializer",

@@ -12,7 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.Tags;
 import net.minecraftforge.entity.PartEntity;
 
-final class RendingStaff extends Item {
+class RendingStaff extends Item {
     private final int tier;
     RendingStaff(int tier) {
         super(new Properties().stacksTo(1));

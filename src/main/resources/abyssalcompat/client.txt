@@ -1,5 +1,7 @@
 blockstates/cudgel.json
 blockstates/dreadkatana.json
+blockstates/staff.json
+blockstates/staff2.json
 clientvars.json
 lang/en_us.lang
 lang/es_es.lang
@@ -91,6 +93,7 @@ models/block/shoggothbiomass.json
 models/block/shubniggurathstatue.mtl
 models/block/shubniggurathstatue.obj
 models/block/solidlava.json
+models/block/spirit_altar.json
 models/block/statetransformer.json
 models/block/stonetablet.json
 models/block/tieredenergycollector_0.json
@@ -177,6 +180,10 @@ models/item/cingot.json
 models/item/cloth.json
 models/item/cobbleu.json
 models/item/coin.json
+models/item/configurator.json
+models/item/configurator_0.json
+models/item/configurator_1.json
+models/item/configurator_2.json
 models/item/configurator_shard_0.json
 models/item/configurator_shard_1.json
 models/item/configurator_shard_2.json
@@ -314,6 +321,7 @@ models/item/engraving_jzahar.json
 models/item/engraving_nyarlathotep.json
 models/item/engraving_shubniggurath.json
 models/item/engraving_yogsothoth.json
+models/item/eoa.json
 models/item/essence_abyssalwasteland.json
 models/item/essence_dreadlands.json
 models/item/essence_omothol.json
@@ -342,6 +350,8 @@ models/item/gatewaykeyjzh.json
 models/item/goldu.json
 models/item/hasturcharm.json
 models/item/hasturcoin.json
+models/item/interdimensionalcage.json
+models/item/interdimensionalcage_captured.json
 models/item/ironp.json
 models/item/ironu.json
 models/item/jzaharcharm.json
@@ -411,6 +421,12 @@ models/item/skin_abyssalwasteland.json
 models/item/skin_dreadlands.json
 models/item/skin_omothol.json
 models/item/solidlava.json
+models/item/soulreaper.json
+models/item/spirit_altar.json
+models/item/staff.mtl
+models/item/staff.obj
+models/item/staff2.mtl
+models/item/staff2.obj
 models/item/statetransformer.json
 models/item/stonetablet.json
 models/item/stonetablet_cursed.json
@@ -664,6 +680,7 @@ textures/environment/abyssal_wasteland_sky.png
 textures/environment/dreadlands_sky.png
 textures/environment/omothol_sky.png
 textures/gui/abyssalnomicon.png
+textures/gui/container/configurator.png
 textures/gui/container/crystalbag.png
 textures/gui/container/crystallizer.png
 textures/gui/container/energycontainer.png
@@ -815,10 +832,14 @@ textures/items/chip.png
 textures/items/cloth.png
 textures/items/cobu.png
 textures/items/coin.png
+textures/items/configurator/configurator.png
 textures/items/configurator/configurator_shard_0.png
 textures/items/configurator/configurator_shard_1.png
 textures/items/configurator/configurator_shard_2.png
 textures/items/configurator/configurator_shard_3.png
+textures/items/configurator/glyph_0.png
+textures/items/configurator/glyph_1.png
+textures/items/configurator/glyph_2.png
 textures/items/coralium_antidote.png
 textures/items/coralium_antidote_1.png
 textures/items/coralium_antidote_2.png
@@ -889,6 +910,7 @@ textures/items/engraving_jzahar.png
 textures/items/engraving_nyarlathotep.png
 textures/items/engraving_shubniggurath.png
 textures/items/engraving_yogsothoth.png
+textures/items/eoa.png
 textures/items/ep.png
 textures/items/es.png
 textures/items/essence_abyssalwasteland.png
@@ -906,6 +928,9 @@ textures/items/gatewaykeyjzh.png
 textures/items/golu.png
 textures/items/hasturcoin.png
 textures/items/ic.png
+textures/items/interdimensionalcage.png
+textures/items/interdimensionalcage_captured.png
+textures/items/interdimensionalcage_captured.png.mcmeta
 textures/items/irou.png
 textures/items/it.png
 textures/items/jzaharcoin.png
@@ -957,6 +982,7 @@ textures/items/shubniggurathcoin.png
 textures/items/skin_abyssalwasteland.png
 textures/items/skin_dreadlands.png
 textures/items/skin_omothol.png
+textures/items/soulreaper.png
 textures/items/ss.png
 textures/items/sulfur.png
 textures/items/transmutationgem.png
@@ -994,3 +1020,6 @@ textures/model/remnant/remnant_master_blacksmith.png
 textures/model/remnant/remnant_priest.png
 textures/model/shadowcreature.png
 textures/model/shadowmonster.png
+textures/model/staff.png
+textures/model/staff2.png
+textures/particles/blueflame.png

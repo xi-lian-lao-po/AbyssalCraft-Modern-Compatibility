@@ -212,7 +212,8 @@ final class LegacyPack {
             files.put("models/item/" + mob + "_spawn_egg.json", encode(egg));
         for (var entry : input.entrySet()) {
             String path = entry.getKey();
-            if (path.startsWith("textures/")) files.put(modern(path), entry.getValue());
+            if (path.equals("textures/particles/blueflame.png")) files.put("textures/particle/blueflame.png", entry.getValue());
+            else if (path.startsWith("textures/")) files.put(modern(path), entry.getValue());
             if (path.endsWith(".obj") || path.endsWith(".mtl")) {
                 files.put(path, entry.getValue());
             } else if (path.startsWith("models/")) {
@@ -235,6 +236,17 @@ final class LegacyPack {
             }
         }
         files.put("models/item/dreadkatana.json", weaponModel(input.get("blockstates/dreadkatana.json"), "dreadkatana", "katana"));
+        var staff = parse(weaponModel(input.get("blockstates/staff.json"), "staff", "staff"));
+        var staffMode = new JsonObject();
+        staffMode.addProperty("abyssalcraft:mode", 1);
+        var rendingView = new JsonObject();
+        rendingView.add("predicate", staffMode);
+        rendingView.addProperty("model", PREFIX + "item/staff2");
+        var alternate = new JsonArray();
+        alternate.add(rendingView);
+        staff.add("overrides", alternate);
+        files.put("models/item/staff.json", encode(staff));
+        files.put("models/item/staff2.json", weaponModel(input.get("blockstates/staff2.json"), "staff2", "staff2"));
         files.put("models/item/cudgel.json", weaponModel(input.get("blockstates/cudgel.json"), "cudgel", "cudgel"));
         for (String id : ITEMS) {
             if (id.equals("cwater") || id.equals("antiwater")) {
@@ -530,6 +542,16 @@ final class LegacyPack {
                     "tooltip.decorativestatue", "container.abyssalcraft.crystallizer", "container.abyssalcraft.transmutator", "container.abyssalcraft.materializer", "container.abyssalcraft.engraver", "tooltip.crystalbag", "container.abyssalcraft.crate", "tooltip.corb", "tooltip.oc", "tooltip.gatekeeperessence.1",
                     "tooltip.gatekeeperessence.2", "tooltip.corbow.1", "tooltip.corbow.2"))
                 translations.addProperty(key, Objects.requireNonNull(keys.get(key), key).replace("%d", "%s").replace("%1$d", "%1$s"));
+            keys.forEach((k, v) -> {
+                if (k.startsWith("key.configurator_") || k.startsWith("tooltip.configurator.") ||
+                        k.startsWith("message.configurator.") || k.startsWith("message.spiritaltar."))
+                    translations.addProperty(k, v);
+            });
+            for (String name : List.of("key.abyssalcraft.category", "key.staff_mode.desc", "key.use_cage.desc",
+                    "tooltip.staff", "tooltip.staff.mode.1", "tooltip.staff.mode.2", "tooltip.eoa", "tooltip.soulreaper"))
+                translations.addProperty(name, Objects.requireNonNull(keys.get(name), name));
+            translations.addProperty("tooltip.abyssalcraft.caged", path.startsWith("lang/zh_") ? "已捕获实体：%s" : "Captured Entity: %s");
+            translations.addProperty("tooltip.abyssalcraft.capture", path.startsWith("lang/zh_") ? "按 %s 捕获生物" : "Press %s to capture a mob");
             translations.addProperty("tooltip.abyssalcraft.antidote", path.startsWith("lang/zh_") ? "剩余 %s 次" : "%s uses left");
             translations.addProperty("tooltip.abyssalcraft.cloth", path.startsWith("lang/zh_") ? "已使用 %s / 20 次" : "Uses: %s / 20");
             translations.addProperty("tooltip.abyssalcraft.upgrade", "%s → %s");

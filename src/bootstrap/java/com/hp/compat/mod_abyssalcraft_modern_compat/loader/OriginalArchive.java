@@ -119,6 +119,8 @@ public final class OriginalArchive {
                         && !path.matches("sounds/(remnant/(scream|yes|no)|ghoul/((pete|wilson|orange)/idle[1-3]|normal/idle[1-5]|hurt[1-5]|death)|shadow/(death|hurt[1-3])|chants/(cthulhu_1|yog_sothoth_(1|2_1)|hastur_(1|2_1)|sleeping_1|cthugha_1))[.]ogg")
                         && !path.matches("sounds/abyzombie/(idle[1-5]|hurt[1-5]|death)[.]ogg")
                         && !path.matches("models/block/(engraver|cthulhustatue|hasturstatue|jzaharstatue|azathothstatue|nyarlathotepstatue|yogsothothstatue|shubniggurathstatue)[.](obj|mtl)")
+                        && !path.equals("models/item/staff.obj") && !path.equals("models/item/staff.mtl")
+                        && !path.equals("models/item/staff2.obj") && !path.equals("models/item/staff2.mtl")
                         && !path.equals("models/item/cudgel.obj") && !path.equals("models/item/cudgel.mtl")
                         && !path.equals("models/item/dreadkatana.obj") && !path.equals("models/item/dreadkatana.mtl")))
                     throw new IOException("Invalid resource path: " + path);

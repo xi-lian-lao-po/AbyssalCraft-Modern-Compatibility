@@ -41,6 +41,9 @@ final class AbyssalMobs {
     static final RegistryObject<EntityType<CoralSquid>> SQUID = TYPES.register("coraliumsquid", () ->
             EntityType.Builder.of(CoralSquid::new, MobCategory.WATER_CREATURE).sized(0.8F, 0.8F)
                     .clientTrackingRange(4).updateInterval(3).build(Catalog.PREFIX + "coraliumsquid"));
+    static final RegistryObject<EntityType<SpiritItem>> SPIRIT = TYPES.register("spirititem", () ->
+            EntityType.Builder.<SpiritItem>of(SpiritItem::new, MobCategory.MISC).sized(0.1F, 0.1F)
+                    .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "spirititem"));
     static final RegistryObject<EntityType<CoralSquid.Ink>> INK = TYPES.register("inkprojectile", () ->
             EntityType.Builder.<CoralSquid.Ink>of(CoralSquid.Ink::new, MobCategory.MISC).sized(0.25F, 0.25F)
                     .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "inkprojectile"));
@@ -88,6 +91,10 @@ final class AbyssalMobs {
         ghoulDictionary = cfg.define("depthsGhoulBiomeDictSpawn", true);
         dictionary = cfg.define("abyssalZombieBiomeDictSpawn", true);
         amplifier = cfg.defineInRange("damageAmpl", 1.0, 1.0, 10.0);
+        SpiritRoute.blacklist = cfg.defineListAllowEmpty("itemTransportBlacklist", List.<String>of(),
+                v -> v instanceof String s && ResourceLocation.tryParse(s) != null);
+        DimensionalCage.blacklist = cfg.defineListAllowEmpty("interdimensionalCageBlacklist", List.<String>of(),
+                v -> v instanceof String s && ResourceLocation.tryParse(s) != null);
         blacklist = cfg.defineListAllowEmpty("mobItemPickupBlacklist", List.of("minecraft:rotten_flesh", "minecraft:bone",
                 "abyssalcraft:antiflesh", "abyssalcraft:corflesh", "abyssalcraft:anticorflesh"),
                 v -> v instanceof String s && ResourceLocation.tryParse(s) != null);

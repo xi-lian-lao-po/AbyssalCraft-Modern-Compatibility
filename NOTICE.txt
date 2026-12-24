@@ -48,3 +48,6 @@ Adapted Skeleton Goliath, cudgel, Coralium Infested Squid and ink projectile, in
 
 2026-12-24  HP
 Adapted solid lava, calcified stone, Abyssal Sand Glass, transmutator and materializer recipes, automation and menus. Shared furnace processing and ported the coral particle. Materializer dialogue is read from the locally verified original at runtime.
+
+2026-12-24  HP
+Adapted the Gatekeeper staff, Eye of the Abyss, Soul Reaper and Interdimensional Cage. Added Spirit Tablet, Spirit Altar, routed item transport and key bindings. Original models and sprites remain local runtime inputs.

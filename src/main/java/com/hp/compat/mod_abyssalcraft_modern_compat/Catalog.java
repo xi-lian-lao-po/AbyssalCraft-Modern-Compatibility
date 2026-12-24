@@ -64,6 +64,7 @@ final class Catalog {
         BLOCKS.add("crystallizer");
         BLOCKS.add("transmutator");
         BLOCKS.add("materializer");
+        BLOCKS.add("spirit_altar");
         BLOCKS.add("statetransformer");
         BLOCKS.add("energydepositioner");
         BLOCKS.add("shoggothblock");

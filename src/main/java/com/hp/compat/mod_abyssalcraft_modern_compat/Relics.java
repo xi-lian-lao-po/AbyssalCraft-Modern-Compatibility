@@ -25,6 +25,18 @@ final class Relics {
         return switch (id) {
             case "dreadhilt", "dreadkatana" -> new SwordItem(new Blade(id.equals("dreadhilt")), 3, -2.4F, new Item.Properties());
             case "cudgel" -> new Cudgel();
+            case "soulreaper" -> new SoulReaper();
+            case "interdimensionalcage" -> new DimensionalCage();
+            case "configurator" -> new SpiritTablet();
+            case "staff" -> new GatekeeperStaff();
+            case "eoa" -> new Item(new Item.Properties().stacksTo(1)) {
+                @Override public Component getName(ItemStack stack) {
+                    return super.getName(stack).copy().withStyle(ChatFormatting.AQUA);
+                }
+                @Override public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
+                    lines.add(Component.translatable("tooltip.eoa"));
+                }
+            };
             case "corbow" -> new CoralArrow.Longbow();
             case "oc" -> new Catalyst();
             case "transmutationgem" -> new Gem();

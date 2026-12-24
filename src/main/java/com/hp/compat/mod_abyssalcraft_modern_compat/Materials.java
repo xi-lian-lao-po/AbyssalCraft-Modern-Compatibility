@@ -80,7 +80,7 @@ final class Materials {
         if (id.equals("engraver_on") || Catalog.ENCOUNTERS.contains(id) && !id.equals("shoggothbiomass")) return "";
         if (id.startsWith("scroll_")) return "acspells";
         if (Catalog.CRYSTALS.containsKey(id)) return "accrystals";
-        if (id.equals("materializer") || id.equals("solidlava") || Catalog.GHOUL_HEADS.contains(id) || id.equals("psdl") || id.equals("energydepositioner") || Catalog.POWER.containsKey(id) || Catalog.PLANTS.contains(id) || id.equals("statetransformer") || Catalog.decorativeStatue(id) || Catalog.activeStatue(id) || id.equals("monolithpillar") || id.equals("crate") || id.equals("engraver") || id.equals("crystallizer") || id.equals("transmutator")) return "acdblocks";
+        if (id.equals("spirit_altar") || id.equals("materializer") || id.equals("solidlava") || Catalog.GHOUL_HEADS.contains(id) || id.equals("psdl") || id.equals("energydepositioner") || Catalog.POWER.containsKey(id) || Catalog.PLANTS.contains(id) || id.equals("statetransformer") || Catalog.decorativeStatue(id) || Catalog.activeStatue(id) || id.equals("monolithpillar") || id.equals("crate") || id.equals("engraver") || id.equals("crystallizer") || id.equals("transmutator")) return "acdblocks";
         if (Catalog.BLOCKS.contains(id)) return "acblocks";
         if (GatewayRoute.KEYS.contains(id) || tiers.containsKey(id)) return "actools";
         return Equipment.group(id);
@@ -93,6 +93,8 @@ final class Materials {
                             out.accept(entry.get());
                             if (entry.get() instanceof EnergyBlock.Portable portable) out.accept(portable.full());
                             if (entry.get() instanceof Tome tome) out.accept(tome.full());
+                            if (entry.get() instanceof GatekeeperStaff staff) out.accept(staff.rendingStack());
+                            if (entry.get() instanceof DimensionalCage cage) out.accept(cage.full());
                             if (entry.get() instanceof StoneTablet tablet) {
                                 out.accept(tablet.example(false));
                                 out.accept(tablet.example(true));
@@ -110,6 +112,7 @@ final class Materials {
         if (GatewayRoute.PORTALS.contains(id)) return new Gateway(GatewayRoute.PORTALS.indexOf(id));
         if (id.equals("psdl")) return new Powerstone();
         if (id.equals("solidlava")) return new SolidLava();
+        if (id.equals("spirit_altar")) return new SpiritAltar();
         if (id.equals("materializer")) return new Materializer();
         if (id.equals("abyssalsandglass")) return new GlassBlock(Block.Properties.copy(Blocks.GLASS));
         if (id.equals("calcifiedstone")) return new Block(Block.Properties.of().mapColor(MapColor.COLOR_GRAY)

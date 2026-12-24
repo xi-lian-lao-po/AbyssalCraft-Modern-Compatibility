@@ -1,0 +1,82 @@
+package com.hp.compat.mod_abyssalcraft_modern_compat;
+
+import net.minecraft.core.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.items.ItemHandlerHelper;
+
+final class SpiritItem extends ItemEntity {
+    private long[] route = new long[0];
+    private Direction facing = Direction.DOWN;
+    private int index;
+
+    SpiritItem(EntityType<? extends SpiritItem> type, Level world) {
+        super(type, world);
+        setUnlimitedLifetime();
+        setNeverPickUp();
+        setNoGravity(true);
+        setDeltaMovement(Vec3.ZERO);
+        noPhysics = true;
+    }
+    void configure(BlockPos start, SpiritRoute plan) {
+        setPos(start.getX() + .5, start.getY(), start.getZ() + .5);
+        route = plan.route();
+        facing = plan.entry();
+    }
+
+    @Override public void move(MoverType type, Vec3 delta) { setPos(position().add(delta)); }
+    @Override protected void moveTowardsClosestSpace(double x, double y, double z) {}
+    @Override protected void checkInsideBlocks() {}
+
+    private void drop() {
+        if (getItem().isEmpty() || spawnAtLocation(getItem().copy(), 1) != null) discard();
+    }
+    private static double step(double from, double to, double speed) {
+        return Math.copySign(Math.min(Math.abs(to - from), speed), to - from);
+    }
+    @Override public void tick() {
+        super.tick();
+        if (level().isClientSide || isRemoved()) return;
+        if (route.length == 0) { drop(); return; }
+        var end = SpiritRoute.at(level(), BlockPos.of(route[route.length - 1]), facing);
+        if (end == null) { drop(); return; }
+        var pos = BlockPos.of(route[index]);
+        var feet = blockPosition();
+        if (index == route.length - 1 && feet.equals(pos)) {
+            var stack = getItem().copy();
+            var remaining = stack.isDamaged() ? ItemHandlerHelper.insertItem(end, stack, false)
+                    : ItemHandlerHelper.insertItemStacked(end, stack, false);
+            if (remaining.isEmpty()) discard();
+            else {
+                setItem(remaining);
+                drop();
+            }
+            return;
+        }
+        double dx = getX() - pos.getX(), dy = getY() - pos.getY(), dz = getZ() - pos.getZ();
+        if (index < route.length - 1 && dx * dx + dy * dy + dz * dz < 2) {
+            index++;
+            setDeltaMovement(Vec3.ZERO);
+            return;
+        }
+        double x = pos.getX() + .5, y = pos.getY() + .2, z = pos.getZ() + .5;
+        setPos(feet.getX() == pos.getX() ? x : getX(), feet.getY() == pos.getY() ? y : getY(),
+                feet.getZ() == pos.getZ() ? z : getZ());
+        setDeltaMovement(step(getX(), x, .1), step(getY(), y, .05), step(getZ(), z, .1));
+    }
+    @Override public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putLongArray("route", route);
+        tag.putInt("pathIndex", index);
+        tag.putInt("Facing", facing.get3DDataValue());
+    }
+    @Override public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        route = tag.getLongArray("route");
+        index = Math.max(0, Math.min(route.length - 1, tag.getInt("pathIndex")));
+        facing = Direction.from3DDataValue(tag.getInt("Facing"));
+    }
+}

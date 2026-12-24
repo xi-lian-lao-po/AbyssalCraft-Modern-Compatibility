@@ -50,9 +50,9 @@ final class Equipment {
     static boolean isKit(String name) { return KITS.containsKey(name); }
 
     static String group(String name) {
-        if (ARMOR.containsKey(name) || name.equals("cudgel") || name.equals("dreadkatana") || name.equals("dreadhilt") || name.equals("corbow")) return "acctools";
+        if (ARMOR.containsKey(name) || name.equals("soulreaper") || name.equals("cudgel") || name.equals("dreadkatana") || name.equals("dreadhilt") || name.equals("corbow")) return "acctools";
         if (name.endsWith("coin") || name.startsWith("engraving_")) return "accoins";
-        if (name.startsWith("drainstaff") || name.equals("transmutationgem")) return "actools";
+        if (name.equals("configurator") || name.equals("staff") || name.equals("interdimensionalcage") || name.startsWith("drainstaff") || name.equals("transmutationgem")) return "actools";
         Tool tool = TOOLS.get(name);
         if (tool != null) return tool.kind.equals("sword") ? "acctools" : "actools";
         return Provisions.isFood(name) ? "acfood" : "acitems";

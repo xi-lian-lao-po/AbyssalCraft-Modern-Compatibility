@@ -68,6 +68,13 @@ final class ClientPalette {
             net.minecraft.client.gui.screens.MenuScreens.register(Storage.ENERGY_MENU.get(), EnergyScreen::new);
             net.minecraft.client.gui.screens.MenuScreens.register(Storage.DEPOSITION.get(), DepositionScreen::new);
             net.minecraft.client.gui.screens.MenuScreens.register(Storage.RENDING_MENU.get(), EnergyScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(Storage.FILTER.get(), SpiritScreen::new);
+            ItemProperties.register(Materials.items.get("configurator").get(), ResourceLocation.parse("mode"),
+                    (stack, world, owner, seed) -> SpiritTablet.mode(stack) * 0.5F);
+            ItemProperties.register(Materials.items.get("staff").get(), ResourceLocation.fromNamespaceAndPath(Catalog.NS, "mode"),
+                    (stack, world, owner, seed) -> GatekeeperStaff.rending(stack) ? 1 : 0);
+            ItemProperties.register(Materials.items.get("interdimensionalcage").get(), ResourceLocation.parse("captured"),
+                    (stack, world, owner, seed) -> DimensionalCage.occupied(stack) ? 1 : 0);
             ItemProperties.register(Materials.items.get("stonetablet").get(), ResourceLocation.parse("cursed"),
                     (stack, world, owner, seed) -> StoneTablet.cursed(stack) ? 1 : 0);
             for (String variant : java.util.List.of("basic", "lesser", "moderate", "greater"))
@@ -82,6 +89,11 @@ final class ClientPalette {
                 ItemProperties.register(Materials.items.get(name).get(), ResourceLocation.parse("content"),
                         (stack, level, entity, seed) -> Antidote.appearance(stack));
         }));
+        ToolKeys.register(bus);
+        bus.addListener((net.minecraftforge.client.event.RegisterParticleProvidersEvent event) ->
+                event.registerSpriteSet(Storage.BLUE_FLAME.get(), net.minecraft.client.particle.FlameParticle.Provider::new));
+        bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerEntityRenderer(AbyssalMobs.SPIRIT.get(), net.minecraft.client.renderer.entity.ItemEntityRenderer::new));
         MinecraftForge.EVENT_BUS.addListener(ClientPalette::helmet);
         bus.addListener((RegisterColorHandlersEvent.Item event) -> Catalog.CRYSTALS.forEach((id, crystal) ->
                 event.register((stack, layer) -> colors[crystal.index()], Materials.items.get(id).get())));
