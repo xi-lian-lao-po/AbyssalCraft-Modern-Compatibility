@@ -650,6 +650,7 @@ final class LegacyPack {
             translations.addProperty("necronomicon.spellcost", zhSpells ? "每次消耗 %s PE" : "%s PE per cast");
             translations.addProperty("necronomicon.charged", zhSpells ? "蓄力施法" : "Charged cast");
             translations.addProperty("necronomicon.instant", zhSpells ? "瞬发" : "Instant cast");
+            translations.addProperty("biome.abyssalcraft.coralium_infested_swamp", zhSpells ? "珊瑚侵染沼泽" : "Coralium Infested Swamp");
             translations.addProperty("biome.abyssalcraft.purged", path.equals("lang/zh_cn.lang") ? "肃清之地" : "Purged");
             String[] regions = {"darklands", "darklands_forest", "darklands_plains", "darklands_hills", "darklands_mountains",
                     "abyssal_wastelands", "dreadlands", "purified_dreadlands", "dreadlands_forest", "dreadlands_mountains", "omothol", "dark_realm"};

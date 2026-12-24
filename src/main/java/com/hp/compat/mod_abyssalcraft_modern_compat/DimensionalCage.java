@@ -83,6 +83,7 @@ final class DimensionalCage extends Item implements PotentialItem {
         return InteractionResultHolder.consume(stack);
     }
     @Override public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
+        lines.add(Component.literal((int)energy(stack) + " / " + capacity(stack) + " PE"));
         if (occupied(stack)) lines.add(Component.translatable("tooltip.abyssalcraft.caged", stack.getTag().getString("EntityName")));
         lines.add(Component.translatable("tooltip.abyssalcraft.capture", Component.keybind("key.use_cage.desc").withStyle(ChatFormatting.GOLD)));
     }

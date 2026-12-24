@@ -36,6 +36,8 @@ final class Storage {
             () -> BlockEntityType.Builder.of(SpiritAltar.Controller::new, Materials.blocks.get("spirit_altar").get()).build(null));
     static final RegistryObject<MenuType<SpiritMenu>> FILTER = MENUS.register("configurator",
             () -> IForgeMenuType.create(SpiritMenu::new));
+    static final RegistryObject<net.minecraft.core.particles.SimpleParticleType> VOID_DUST = PARTICLES.register("void_dust",
+            () -> new net.minecraft.core.particles.SimpleParticleType(false));
     static final RegistryObject<net.minecraft.core.particles.SimpleParticleType> BLUE_FLAME = PARTICLES.register("blue_flame",
             () -> new net.minecraft.core.particles.SimpleParticleType(false));
     static final RegistryObject<BlockEntityType<Materializer.Machine>> MATERIALIZER = TILES.register("materializer",

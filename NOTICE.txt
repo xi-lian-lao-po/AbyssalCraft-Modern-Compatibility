@@ -99,3 +99,6 @@ Adapted advancement loading, knowledge override, purge restrictions, tilling and
 
 2026-12-24  HP
 Adapted realm travel, shadow transformations, immunity, crystal furnace fuels, boss scrolls, Darklands village materials and weighted loot from AbyssalCraft 1.11.3.
+
+2026-12-24  HP
+Ported Coralium Infested Swamp and antimatter lake generation, research-based item name display, longbow field of view and dimension particles.

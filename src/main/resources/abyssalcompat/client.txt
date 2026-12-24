@@ -792,6 +792,7 @@ textures/blocks/whead.png
 textures/environment/abyssal_wasteland_sky.png
 textures/environment/dreadlands_sky.png
 textures/environment/omothol_sky.png
+textures/font/aklo.png
 textures/gui/abyssalnomicon.png
 textures/gui/container/configurator.png
 textures/gui/container/crystalbag.png

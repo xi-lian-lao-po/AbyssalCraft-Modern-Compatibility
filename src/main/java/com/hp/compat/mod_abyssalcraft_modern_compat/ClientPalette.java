@@ -95,6 +95,9 @@ final class ClientPalette {
                         (stack, level, entity, seed) -> Antidote.appearance(stack));
         }));
         ToolKeys.register(bus);
+        ClientKnowledge.register();
+        bus.addListener((net.minecraftforge.client.event.RegisterParticleProvidersEvent event) ->
+                event.registerSpriteSet(Storage.VOID_DUST.get(), VoidDust.Provider::new));
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) -> {
             event.registerEntityRenderer(AbyssalMobs.OFFSPRING.get(), DarkOffspringRenderer::new);
             event.registerEntityRenderer(AbyssalMobs.ACID.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);

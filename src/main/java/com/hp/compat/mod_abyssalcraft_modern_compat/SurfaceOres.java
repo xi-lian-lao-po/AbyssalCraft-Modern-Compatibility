@@ -45,7 +45,8 @@ final class SurfaceOres extends Feature<NoneFeatureConfiguration> {
     static final ForgeConfigSpec.BooleanValue NO_DISRUPTIONS = CONFIG.define("disableDisruptions", false);
     static final ForgeConfigSpec.BooleanValue ABYSSALNITE = CONFIG.define("generateAbyssalniteOre", true);
     static final ForgeConfigSpec.BooleanValue SPREAD = CONFIG.define("dreadGrassSpread", true);
-    private static final ForgeConfigSpec.BooleanValue CORALIUM = CONFIG.define("generateCoraliumOre", true);
+    static final ForgeConfigSpec.BooleanValue LAKES = CONFIG.define("generateAntimatterLake", true);
+    static final ForgeConfigSpec.BooleanValue CORALIUM = CONFIG.define("generateCoraliumOre", true);
     private static final ForgeConfigSpec.BooleanValue NITRE = CONFIG.define("generateNitreOre", true);
     private static final ForgeConfigSpec.IntValue VEINS = CONFIG.defineInRange("coraliumVeins", 12, 0, 128);
     private static final ForgeConfigSpec.IntValue SIZE = CONFIG.defineInRange("coraliumVeinSize", 8, 1, 64);
@@ -57,6 +58,7 @@ final class SurfaceOres extends Feature<NoneFeatureConfiguration> {
         FEATURES.register("surface_ores", SurfaceOres::new);
         FEATURES.register("darklands_oak", () -> new BranchingTree(false));
         FEATURES.register("dreadlands_tree", () -> new BranchingTree(true));
+        FEATURES.register("coralium_swamp", CoralSwamp::new);
         FEATURES.register("darklands_stone", () -> new DarklandsFeatures(false));
         FEATURES.register("darklands_trees", () -> new DarklandsFeatures(true));
         FEATURES.register("darklands_ruins", DarklandsRuins::new);

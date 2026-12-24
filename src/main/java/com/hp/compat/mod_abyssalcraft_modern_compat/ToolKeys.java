@@ -35,6 +35,7 @@ final class ToolKeys {
         if (event.phase != TickEvent.Phase.END) return;
         var mc = Minecraft.getInstance();
         var player = mc.player;
+        if (player != null && mc.level != null && !mc.isPaused()) VoidDust.scatter(mc.level, player.blockPosition());
         boolean active = player != null && mc.screen == null && !player.isSpectator();
         boolean tablet = active && player.isHolding(stack -> stack.getItem() instanceof SpiritTablet);
         while (TABLET.consumeClick()) if (tablet) ToolAction.TABLET.send();

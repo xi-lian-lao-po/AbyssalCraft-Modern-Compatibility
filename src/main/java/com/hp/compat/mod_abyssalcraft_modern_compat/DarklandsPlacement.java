@@ -11,12 +11,12 @@ import net.minecraftforge.common.ForgeConfigSpec;
 
 public final class DarklandsPlacement {
     private static final List<String> REGIONS = List.of("darklands", "darklands_forest", "darklands_plains",
-            "darklands_hills", "darklands_mountains");
+            "darklands_hills", "darklands_mountains", "coralium_infested_swamp");
     private static final List<ForgeConfigSpec.IntValue> WEIGHTS = new ArrayList<>();
 
     static void configure(ForgeConfigSpec.Builder config) {
         config.push("biomeWeight");
-        for (String name : REGIONS) WEIGHTS.add(config.defineInRange(name, 4, 0, 100));
+        for (String name : REGIONS) WEIGHTS.add(config.defineInRange(name, name.equals("coralium_infested_swamp") ? 6 : 4, 0, 100));
         config.pop();
     }
 
@@ -67,7 +67,8 @@ public final class DarklandsPlacement {
         if (middle < -9000 || middle > 11000) return -1;
         boolean cool = middle < -3000;
         int start = cool ? 3 : 0, end = cool ? 5 : 3;
-        int total = 0;
+        int swamp = cool || weights.length <= 5 ? 0 : weights[5];
+        int total = swamp;
         for (int i = start; i < end; i++) total += weights[i];
         if (total == 0) return -1;
         // 两个地表深度端点使用相同抽签结果，防止同一气候带在上下层断开。
@@ -79,6 +80,6 @@ public final class DarklandsPlacement {
             roll -= weights[i];
             if (roll < 0) return i;
         }
-        return -1;
+        return roll < swamp ? 5 : -1;
     }
 }

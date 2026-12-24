@@ -9,15 +9,22 @@ import net.minecraftforge.network.simple.SimpleChannel;
 enum ToolAction {
     STAFF, CAPTURE, TABLET, FILTER, CLEAR;
 
+    record Names(java.util.BitSet open) {}
+    static void names(ServerPlayer player, java.util.BitSet open) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Names(open));
+    }
     record Display(long[] path) {}
     static void display(ServerPlayer player, long[] path) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Display(path));
     }
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            ResourceLocation.fromNamespaceAndPath(Compat.MOD_ID, "tools"), () -> "1", "1"::equals, "1"::equals);
+            ResourceLocation.fromNamespaceAndPath(Compat.MOD_ID, "tools"), () -> "2", "2"::equals, "2"::equals);
 
     static void register() {
+        CHANNEL.messageBuilder(Names.class, 2, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((message, buf) -> buf.writeBitSet(message.open())).decoder(buf -> new Names(buf.readBitSet()))
+                .consumerMainThread((message, ctx) -> ClientKnowledge.receive(message.open())).add();
         CHANNEL.messageBuilder(Display.class, 1, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((message, buf) -> buf.writeLongArray(message.path())).decoder(buf -> new Display(buf.readLongArray()))
                 .consumerMainThread((message, ctx) -> ToolKeys.display(message.path())).add();

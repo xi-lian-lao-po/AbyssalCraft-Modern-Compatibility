@@ -13,8 +13,30 @@ import net.minecraftforge.eventbus.api.EventPriority;
 // 使用玩家持久数据，按资源名记录首次触发，跨维度和克隆保持同一份研究记录。
 final class Knowledge {
     private static final String KEY = Compat.MOD_ID + "_knowledge";
+    private static final java.util.List<String> CONDITIONS = new java.util.ArrayList<>();
+    private static final java.util.Map<String, Integer> LOCKS = new java.util.HashMap<>();
+    static {
+        for (String line : Catalog.lines("name_locks")) {
+            var parts = line.split(" ", 2);
+            if (!CONDITIONS.contains(parts[1])) CONDITIONS.add(parts[1]);
+            LOCKS.put(parts[0], CONDITIONS.indexOf(parts[1]));
+        }
+    }
+    static int condition(String id) { return LOCKS.getOrDefault(id, -1); }
+    private static void sync(ServerPlayer player) {
+        var open = new java.util.BitSet(CONDITIONS.size());
+        for (int i = 0; i < CONDITIONS.size(); i++)
+            if (ModuleOption.enabled("displayItemNames") || known(player, CONDITIONS.get(i))) open.set(i);
+        ToolAction.names(player, open);
+    }
     static void register() {
         var bus = MinecraftForge.EVENT_BUS;
+        bus.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player) sync(player);
+        });
+        bus.addListener((PlayerEvent.PlayerRespawnEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player) sync(player);
+        });
         bus.addListener((net.minecraftforge.event.RegisterCommandsEvent event) ->
                 event.getDispatcher().register(net.minecraft.commands.Commands.literal("acunlockallknowledge")
                         .requires(source -> source.hasPermission(4)).executes(context -> {
@@ -22,6 +44,7 @@ final class Knowledge {
                             var data = entries(player);
                             boolean all = !data.getBoolean("All");
                             data.putBoolean("All", all);
+                            sync(player);
                             player.displayClientMessage(net.minecraft.network.chat.Component.literal(all
                                     ? "All knowledge has been unlocked!" : "All knowledge has been re-locked... kinda!"), false);
                             return 1;
@@ -49,7 +72,10 @@ final class Knowledge {
     }
     static void unlock(Player player, String type, String id) {
         var known = child(entries(player), type);
-        if (!known.getBoolean(id)) known.putBoolean(id, true);
+        if (!known.getBoolean(id)) {
+            known.putBoolean(id, true);
+            if (player instanceof ServerPlayer server && id.startsWith(Catalog.PREFIX)) sync(server);
+        }
     }
     static boolean known(Player player, String condition) {
         if (condition.equals("-") || entries(player).getBoolean("All")) return true;

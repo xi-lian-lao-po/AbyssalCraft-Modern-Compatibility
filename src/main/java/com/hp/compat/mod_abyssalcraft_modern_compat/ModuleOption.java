@@ -31,6 +31,7 @@ record ModuleOption(String option) implements ICondition {
         for (var spell : Scroll.Spell.ALL) FLAGS.put(spell.option(), builder.define(spell.option(), true));
         Afflictions.configure(builder);
         FLAGS.put("ethaxium_brick_stairs", builder.define("ethaxium_brick_stairs", true));
+        FLAGS.put("displayItemNames", builder.define("displayItemNames", false));
         FLAGS.put("noPotionClouds", builder.define("noPotionClouds", false));
         overlay = builder.defineInRange("depthsHelmetOverlayOpacity", 1.0D, 0.5D, 1.0D);
     }
