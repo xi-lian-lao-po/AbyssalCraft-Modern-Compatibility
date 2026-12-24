@@ -1,0 +1,111 @@
+package com.hp.compat.mod_abyssalcraft_modern_compat;
+
+import java.time.LocalDate;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.sounds.*;
+import net.minecraft.world.*;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.*;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.*;
+import net.minecraft.world.entity.ai.goal.*;
+import net.minecraft.world.entity.ai.goal.target.*;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.ForgeConfigSpec;
+
+final class GatekeeperMinion extends Monster {
+    private static final AttributeModifier HOLIDAY = new AttributeModifier(UUID.fromString("648d7064-6a60-4f59-8abe-c2c23a6dd7a9"),
+            "Halloween attack boost", 5, AttributeModifier.Operation.ADDITION);
+    private static ForgeConfigSpec.DoubleValue health, damage;
+    private boolean initialized;
+
+    GatekeeperMinion(EntityType<? extends GatekeeperMinion> type, Level world) { super(type, world); }
+
+    static void configure(ForgeConfigSpec.Builder config) {
+        config.push("gatekeeperMinion");
+        health = config.defineInRange("health", 250.0, 1.0, 512.0);
+        damage = config.defineInRange("attackDamage", 18.0, 0.0, 1024.0);
+        config.pop();
+    }
+    static AttributeSupplier.Builder attributes() {
+        return createMonsterAttributes().add(Attributes.FOLLOW_RANGE, 64).add(Attributes.KNOCKBACK_RESISTANCE, 0.2)
+                .add(Attributes.MAX_HEALTH, 250).add(Attributes.ATTACK_DAMAGE, 18);
+    }
+    @Override protected void registerGoals() {
+        goalSelector.addGoal(0, new FloatGoal(this));
+        goalSelector.addGoal(2, new MeleeAttackGoal(this, 0.35, false));
+        goalSelector.addGoal(3, new MoveTowardsRestrictionGoal(this, 0.35));
+        goalSelector.addGoal(4, new RandomStrollGoal(this, 0.35));
+        goalSelector.addGoal(7, new RandomLookAroundGoal(this));
+        goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8));
+        goalSelector.addGoal(7, new LookAtPlayerGoal(this, GatekeeperMinion.class, 8));
+        goalSelector.addGoal(7, new LookAtPlayerGoal(this, Remnant.class, 8));
+        targetSelector.addGoal(1, new HurtByTargetGoal(this));
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+    }
+
+    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType type,
+            SpawnGroupData group, CompoundTag tag) {
+        if (initialized) return group;
+        var result = super.finalizeSpawn(world, difficulty, type, group, tag);
+        initialized = true;
+        double factor = AbyssalMobs.hardcore.get() ? 2 : 1;
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(health.get()*factor);
+        var attack = getAttribute(Attributes.ATTACK_DAMAGE);
+        attack.setBaseValue(damage.get()*factor);
+        setHealth(getMaxHealth());
+        LocalDate date = LocalDate.now();
+        if (date.getMonthValue() == 10 && date.getDayOfMonth() == 31) {
+            if (getItemBySlot(EquipmentSlot.HEAD).isEmpty() && random.nextFloat() < 0.25F) {
+                setItemSlot(EquipmentSlot.HEAD, new ItemStack(random.nextFloat() < 0.1F ? Blocks.JACK_O_LANTERN : Blocks.CARVED_PUMPKIN));
+                setDropChance(EquipmentSlot.HEAD, 0);
+            }
+            if (!attack.hasModifier(HOLIDAY)) attack.addPermanentModifier(HOLIDAY);
+        }
+        return result;
+    }
+
+    @Override public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putBoolean("AbyssalSpawnApplied", initialized);
+    }
+    @Override public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        initialized = tag.getBoolean("AbyssalSpawnApplied");
+    }
+
+    @Override public boolean doHurtTarget(Entity target) {
+        swing(InteractionHand.MAIN_HAND);
+        swing(InteractionHand.OFF_HAND);
+        boolean attacked = super.doHurtTarget(target);
+        AbyssalMobs.pierce(this, target, (float)getAttributeValue(Attributes.ATTACK_DAMAGE) / 12F);
+        return attacked;
+    }
+
+    @Override public boolean hurt(DamageSource source, float amount) {
+        if (!level().isClientSide && random.nextInt(10) == 0) {
+            if (source.getEntity() instanceof LivingEntity attacker) {
+                for (var ally : level().getEntitiesOfClass(Remnant.class, getBoundingBox().inflate(16)))
+                    ally.angerAt(attacker);
+            }
+            playSound(AbyssalMobs.SCREAM.get(), 3, 1);
+        }
+        return super.hurt(source, amount);
+    }
+
+    @Override public boolean canBreatheUnderwater() { return true; }
+    @Override public boolean removeWhenFarAway(double distance) { return false; }
+    @Override public boolean canBeAffected(MobEffectInstance effect) {
+        return effect.getEffect() != MobEffects.POISON && super.canBeAffected(effect);
+    }
+    @Override protected SoundEvent getDeathSound() { return AbyssalMobs.SHADOW_DEATH.get(); }
+    @Override protected void playStepSound(BlockPos pos, BlockState state) { playSound(SoundEvents.SPIDER_STEP, 0.15F, 1); }
+    @Override protected float getStandingEyeHeight(Pose pose, EntityDimensions size) { return size.height * 0.925F; }
+}

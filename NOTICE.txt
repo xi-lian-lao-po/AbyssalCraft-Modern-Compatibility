@@ -30,3 +30,6 @@ Adapted the seven J'zahar temple sections and three Shoggoth lair variants, incl
 
 2026-12-24  HP
 Adapted Omothol city placement, building rotation, storage selection, loot functions and scroll variants. Structure, loot and artwork resources are supplied at runtime by the local original archive.
+
+2026-12-24  HP
+Adapted Remnant professions and trading, city residents, the Gatekeeper minion and their encounter behavior. The new renderers read geometry parameters from the player's verified archive without loading the original classes. Model geometry, dialogue, textures, sounds and original loot tables are excluded from the distribution.

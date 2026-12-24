@@ -16,6 +16,10 @@ final class ClientPalette {
         bus.addListener(RealmSky::register);
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerEntityRenderer(AbyssalMobs.ZOMBIE.get(), AbyssalZombieRenderer::new));
+        bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerEntityRenderer(AbyssalMobs.REMNANT.get(), RemnantRenderer::new));
+        bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerEntityRenderer(AbyssalMobs.MINION.get(), RemnantRenderer.GuardRenderer::new));
         bus.addListener((net.minecraftforge.client.event.RegisterParticleProvidersEvent event) ->
                 event.registerSpriteSet(Storage.STREAM.get(), EnergyMote.Provider::new));
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->

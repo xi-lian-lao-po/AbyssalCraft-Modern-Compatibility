@@ -35,6 +35,14 @@ final class AbyssalMobs {
     static final RegistryObject<EntityType<AbyssalZombie>> ZOMBIE = TYPES.register("abyssalzombie", () ->
             EntityType.Builder.of(AbyssalZombie::new, MobCategory.MONSTER).sized(0.6F, 1.8F)
                     .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "abyssalzombie"));
+    static final RegistryObject<EntityType<GatekeeperMinion>> MINION = TYPES.register("jzaharminion", () ->
+            EntityType.Builder.of(GatekeeperMinion::new, MobCategory.MONSTER).sized(0.8F, 2.7F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "jzaharminion"));
+    static final RegistryObject<EntityType<Remnant>> REMNANT = TYPES.register("remnant", () ->
+            EntityType.Builder.of(Remnant::new, MobCategory.MONSTER).sized(0.6F, 1.95F)
+                    .clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "remnant"));
+    static final RegistryObject<SoundEvent> SCREAM = sound("remnant.scream"), YES = sound("remnant.yes"),
+            NO = sound("remnant.no"), CHANT = sound("remnant.priest.chant"), SHADOW_DEATH = sound("shadow.death");
     static final RegistryObject<SoundEvent> IDLE = sound("abyssalzombie.idle");
     static final RegistryObject<SoundEvent> HIT = sound("abyssalzombie.hit");
     static final RegistryObject<SoundEvent> DEATH = sound("abyssalzombie.death");
@@ -50,6 +58,7 @@ final class AbyssalMobs {
 
     static void configure(ForgeConfigSpec.Builder cfg) {
         hardcore = cfg.define("hardcoreMode", false);
+        GatekeeperMinion.configure(cfg);
         infect = cfg.define("shouldInfect", false);
         dictionary = cfg.define("abyssalZombieBiomeDictSpawn", true);
         amplifier = cfg.defineInRange("damageAmpl", 1.0, 1.0, 10.0);
@@ -60,6 +69,8 @@ final class AbyssalMobs {
 
     static void register(IEventBus bus) {
         EGGS.register("abyssalzombie_spawn_egg", () -> new ForgeSpawnEggItem(ZOMBIE, 0x36A880, 0x052824, new Item.Properties()));
+        EGGS.register("remnant_spawn_egg", () -> new ForgeSpawnEggItem(REMNANT, 0x133133, 0x342122, new Item.Properties()));
+        EGGS.register("jzaharminion_spawn_egg", () -> new ForgeSpawnEggItem(MINION, 0x133133, 0x342122, new Item.Properties()));
         CoastalSpawns.register(bus);
         TYPES.register(bus);
         SOUNDS.register(bus);
@@ -68,6 +79,14 @@ final class AbyssalMobs {
             if (e.getTabKey() == CreativeModeTabs.SPAWN_EGGS) EGGS.getEntries().forEach(item -> e.accept(item.get()));
         });
         bus.addListener((EntityAttributeCreationEvent e) -> e.put(ZOMBIE.get(), AbyssalZombie.attributes().build()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(REMNANT.get(), Remnant.attributes().build()));
+        bus.addListener((EntityAttributeCreationEvent e) -> e.put(MINION.get(), GatekeeperMinion.attributes().build()));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(MINION.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules,
+                SpawnPlacementRegisterEvent.Operation.REPLACE));
+        bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(REMNANT.get(), SpawnPlacements.Type.ON_GROUND,
+                Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules,
+                SpawnPlacementRegisterEvent.Operation.REPLACE));
         bus.addListener((SpawnPlacementRegisterEvent e) -> e.register(ZOMBIE.get(), SpawnPlacements.Type.ON_GROUND,
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Monster::checkMonsterSpawnRules,
                 SpawnPlacementRegisterEvent.Operation.REPLACE));

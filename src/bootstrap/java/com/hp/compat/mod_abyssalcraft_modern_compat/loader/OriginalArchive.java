@@ -74,18 +74,47 @@ public final class OriginalArchive {
 
     public static Map<String, byte[]> open(Path mods, java.util.Set<String> allowed,
             java.util.function.Consumer<HouseData> houses) throws IOException {
+        return open(mods, allowed, houses, null, null, null);
+    }
+
+    public static Map<String, byte[]> open(Path mods, java.util.Set<String> allowed,
+            java.util.function.Consumer<HouseData> houses, java.util.function.Consumer<byte[]> remnant,
+            java.util.function.Consumer<byte[]> dialogue, java.util.function.Consumer<byte[]> guard) throws IOException {
         byte[] snapshot = verify(mods);
+        boolean modelRead = false, dialogueRead = false, guardRead = false;
         if (houses != null) houses.accept(readHouse(snapshot));
         String root = "assets/abyssalcraft/";
         var entries = new HashMap<String, byte[]>();
         long total = 0;
         try (var zip = new ZipInputStream(new ByteArrayInputStream(snapshot))) {
             for (ZipEntry entry; (entry = zip.getNextEntry()) != null;) {
+                if (dialogue != null && entry.getName().equals("com/shinoow/abyssalcraft/common/entity/EntityRemnant.class")) {
+                    byte[] raw = zip.readNBytes(65537);
+                    if (dialogueRead || raw.length > 65536) throw new IOException("Invalid original dialogue");
+                    dialogue.accept(raw);
+                    dialogueRead = true;
+                    continue;
+                }
+                if (guard != null && entry.getName().equals("com/shinoow/abyssalcraft/client/model/entity/ModelGatekeeperMinion.class")) {
+                    byte[] raw = zip.readNBytes(65537);
+                    if (guardRead || raw.length > 65536) throw new IOException("Invalid original minion geometry");
+                    guard.accept(raw);
+                    guardRead = true;
+                    continue;
+                }
+                if (remnant != null && entry.getName().equals("com/shinoow/abyssalcraft/client/model/entity/ModelRemnant.class")) {
+                    byte[] shape = zip.readNBytes(65537);
+                    if (modelRead || shape.length > 65536) throw new IOException("Invalid original Remnant geometry");
+                    remnant.accept(shape);
+                    modelRead = true;
+                    continue;
+                }
                 if (entry.isDirectory() || !entry.getName().startsWith(root)) continue;
                 String path = entry.getName().substring(root.length());
                 if (!allowed.contains(path)) continue;
                 if (path.contains("..") || path.startsWith("/") || (!path.matches("[a-z0-9_./-]+[.](png|mcmeta|json|lang)")
                         && !path.matches("structures/(chagarothlair|omothol|shoggothlair|temple)/[a-z0-9_]+[.]nbt")
+                        && !path.matches("sounds/(remnant/(scream|yes|no)|shadow/death|chants/(cthulhu_1|yog_sothoth_(1|2_1)|hastur_(1|2_1)|sleeping_1|cthugha_1))[.]ogg")
                         && !path.matches("sounds/abyzombie/(idle[1-5]|hurt[1-5]|death)[.]ogg")
                         && !path.matches("models/block/(engraver|cthulhustatue|hasturstatue|jzaharstatue|azathothstatue|nyarlathotepstatue|yogsothothstatue|shubniggurathstatue)[.](obj|mtl)")
                         && !path.equals("models/item/dreadkatana.obj") && !path.equals("models/item/dreadkatana.mtl")))
@@ -96,6 +125,9 @@ public final class OriginalArchive {
                     throw new IOException("Oversized or duplicate resource: " + path);
             }
         }
+        if (dialogue != null && !dialogueRead) throw new IOException("Missing original dialogue");
+        if (guard != null && !guardRead) throw new IOException("Missing original minion geometry");
+        if (remnant != null && !modelRead) throw new IOException("Missing original Remnant geometry");
         if (!entries.keySet().equals(allowed)) throw new IOException("Incomplete original resources in " + root);
         return Map.copyOf(entries);
     }

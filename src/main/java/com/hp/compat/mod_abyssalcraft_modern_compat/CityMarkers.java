@@ -2,7 +2,6 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.Map;
 import net.minecraft.core.*;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.*;
@@ -67,13 +66,11 @@ final class CityMarkers {
     }
 
     private static void resident(WorldGenLevel world, BlockPos at, int job) {
-        var type = EntityType.byString(Catalog.PREFIX + "remnant").orElse(null);
-        if (type == null || !(type.create(world.getLevel()) instanceof Mob mob)) return;
+        var mob = AbyssalMobs.REMNANT.get().create(world.getLevel());
+        if (mob == null) return;
         mob.moveTo(at, 0, 0);
         mob.finalizeSpawn(world, world.getCurrentDifficultyAt(at), MobSpawnType.STRUCTURE, null, null);
-        var data = mob.saveWithoutId(new CompoundTag());
-        data.putInt("Profession", job);
-        mob.load(data);
+        mob.profession(job);
         world.addFreshEntity(mob);
     }
 }
