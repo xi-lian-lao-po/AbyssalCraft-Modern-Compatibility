@@ -80,7 +80,7 @@ final class Materials {
         if (id.equals("engraver_on") || Catalog.ENCOUNTERS.contains(id) && !id.equals("shoggothbiomass")) return "";
         if (id.startsWith("scroll_")) return "acspells";
         if (Catalog.CRYSTALS.containsKey(id)) return "accrystals";
-        if (Catalog.GHOUL_HEADS.contains(id) || id.equals("psdl") || id.equals("energydepositioner") || Catalog.POWER.containsKey(id) || Catalog.PLANTS.contains(id) || id.equals("statetransformer") || Catalog.decorativeStatue(id) || Catalog.activeStatue(id) || id.equals("monolithpillar") || id.equals("crate") || id.equals("engraver") || id.equals("crystallizer")) return "acdblocks";
+        if (id.equals("materializer") || id.equals("solidlava") || Catalog.GHOUL_HEADS.contains(id) || id.equals("psdl") || id.equals("energydepositioner") || Catalog.POWER.containsKey(id) || Catalog.PLANTS.contains(id) || id.equals("statetransformer") || Catalog.decorativeStatue(id) || Catalog.activeStatue(id) || id.equals("monolithpillar") || id.equals("crate") || id.equals("engraver") || id.equals("crystallizer") || id.equals("transmutator")) return "acdblocks";
         if (Catalog.BLOCKS.contains(id)) return "acblocks";
         if (GatewayRoute.KEYS.contains(id) || tiers.containsKey(id)) return "actools";
         return Equipment.group(id);
@@ -109,6 +109,11 @@ final class Materials {
         if (Catalog.CRYSTALS.containsKey(id)) return new Cluster();
         if (GatewayRoute.PORTALS.contains(id)) return new Gateway(GatewayRoute.PORTALS.indexOf(id));
         if (id.equals("psdl")) return new Powerstone();
+        if (id.equals("solidlava")) return new SolidLava();
+        if (id.equals("materializer")) return new Materializer();
+        if (id.equals("abyssalsandglass")) return new GlassBlock(Block.Properties.copy(Blocks.GLASS));
+        if (id.equals("calcifiedstone")) return new Block(Block.Properties.of().mapColor(MapColor.COLOR_GRAY)
+                .strength(12, 30).requiresCorrectToolForDrops());
         if (id.equals("odbcore")) return new OblivionCore();
         if (id.equals("crate")) return new Storage.Crate();
         if (id.equals("engraver_on")) return new HouseTrigger();
@@ -118,7 +123,7 @@ final class Materials {
         if (Catalog.activeStatue(id)) return new Statue(id);
         if (Catalog.decorativeStatue(id)) return new DecorativeStatue();
         if (id.equals("statetransformer")) return new StateTransformer();
-        if (id.equals("crystallizer")) return new Crystallizer();
+        if (id.equals("crystallizer") || id.equals("transmutator")) return new ProcessingFurnace(id.equals("transmutator"));
         var building = Catalog.BUILDINGS.get(id);
         if (building != null) return Construction.create(id, building);
         var data = Catalog.ROCKS.get(id);

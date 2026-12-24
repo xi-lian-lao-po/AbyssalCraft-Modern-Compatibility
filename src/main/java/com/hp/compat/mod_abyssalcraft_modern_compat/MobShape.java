@@ -12,6 +12,10 @@ record MobShape(int width, int height, Map<String, Part> parts) {
     static MobShape get(String name) { return Objects.requireNonNull(SHAPES.get(name), name); }
 
     static void initialize(String name, byte[] bytes) {
+        if (name.equals("TileEntityMaterializer")) {
+            MaterializerText.initialize(bytes);
+            return;
+        }
         var shape = switch (name) {
             case "ModelSkeletonGoliath" -> decode(bytes, name, 72, 27);
             case "ModelDGhead" -> decode(bytes, name, 7, 0);

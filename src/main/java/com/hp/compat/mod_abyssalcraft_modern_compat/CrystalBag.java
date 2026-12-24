@@ -16,7 +16,7 @@ import net.minecraft.world.level.Level;
 import net.minecraftforge.network.NetworkHooks;
 
 final class CrystalBag extends Item {
-    private static final TagKey<Item> ACCEPTED = TagKey.create(Registries.ITEM,
+    static final TagKey<Item> ACCEPTED = TagKey.create(Registries.ITEM,
             ResourceLocation.fromNamespaceAndPath(Catalog.NS, "bag_crystals"));
     final int capacity;
 

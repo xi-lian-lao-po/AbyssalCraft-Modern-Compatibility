@@ -73,6 +73,7 @@ models/block/hasturstatue.obj
 models/block/jzaharspawner.json
 models/block/jzaharstatue.mtl
 models/block/jzaharstatue.obj
+models/block/materializer.json
 models/block/monolithstone.json
 models/block/nitreore.json
 models/block/nyarlathotepstatue.mtl
@@ -89,6 +90,7 @@ models/block/sacrificialaltar.json
 models/block/shoggothbiomass.json
 models/block/shubniggurathstatue.mtl
 models/block/shubniggurathstatue.obj
+models/block/solidlava.json
 models/block/statetransformer.json
 models/block/stonetablet.json
 models/block/tieredenergycollector_0.json
@@ -107,6 +109,8 @@ models/block/tieredsacrificialaltar_0.json
 models/block/tieredsacrificialaltar_1.json
 models/block/tieredsacrificialaltar_2.json
 models/block/tieredsacrificialaltar_3.json
+models/block/transmutator.json
+models/block/transmutator_on.json
 models/block/whead.json
 models/block/yogsothothstatue.mtl
 models/block/yogsothothstatue.obj
@@ -132,6 +136,7 @@ models/item/abyssalnitecobblestone.json
 models/item/abyssalniteu.json
 models/item/abyssalnomicon.json
 models/item/abyssalsand.json
+models/item/abyssalsandglass.json
 models/item/abystone.json
 models/item/abytinore.json
 models/item/ahelmet.json
@@ -153,6 +158,7 @@ models/item/awenergyrelay.json
 models/item/azathothcharm.json
 models/item/azathothcoin.json
 models/item/beefp.json
+models/item/calcifiedstone.json
 models/item/carboncluster.json
 models/item/cbrick.json
 models/item/cchunk.json
@@ -343,6 +349,7 @@ models/item/jzaharcoin.json
 models/item/jzaharspawner.json
 models/item/lifecrystal.json
 models/item/luminousthistle.json
+models/item/materializer.json
 models/item/methane.json
 models/item/monolithstone.json
 models/item/mre.json
@@ -403,6 +410,7 @@ models/item/shubniggurathcoin.json
 models/item/skin_abyssalwasteland.json
 models/item/skin_dreadlands.json
 models/item/skin_omothol.json
+models/item/solidlava.json
 models/item/statetransformer.json
 models/item/stonetablet.json
 models/item/stonetablet_cursed.json
@@ -425,6 +433,7 @@ models/item/tieredsacrificialaltar_2.json
 models/item/tieredsacrificialaltar_3.json
 models/item/tiningot.json
 models/item/transmutationgem.json
+models/item/transmutator.json
 models/item/wastelandsthorn.json
 models/item/whead.json
 models/item/yogsothothcharm.json
@@ -529,6 +538,7 @@ textures/blocks/abydrso.png
 textures/blocks/abyssalcobblestone.png
 textures/blocks/abyssalnitecobblestone.png
 textures/blocks/abyssalsand.png
+textures/blocks/abyssalsandglass.png
 textures/blocks/aco.png
 textures/blocks/acoro.png
 textures/blocks/ado.png
@@ -553,6 +563,7 @@ textures/blocks/boa.png
 textures/blocks/boc.png
 textures/blocks/bod.png
 textures/blocks/boe.png
+textures/blocks/calcifiedstone.png
 textures/blocks/cis.png
 textures/blocks/co.png
 textures/blocks/coraliumcobblestone.png
@@ -623,6 +634,9 @@ textures/blocks/eth.png
 textures/blocks/fusedabyssalsand.png
 textures/blocks/fusedabyssalsand_side.png
 textures/blocks/luminousthistle.png
+textures/blocks/materializer_front.png
+textures/blocks/materializer_side.png
+textures/blocks/materializer_top.png
 textures/blocks/monolithpillar.png
 textures/blocks/monolithstone.png
 textures/blocks/no.png
@@ -640,6 +654,10 @@ textures/blocks/shoggothbiomass.png
 textures/blocks/shoggothooze.png
 textures/blocks/statetransformer.png
 textures/blocks/statetransformer_front.png
+textures/blocks/transmutator_front_off.png
+textures/blocks/transmutator_front_on.png
+textures/blocks/transmutator_side.png
+textures/blocks/transmutator_top.png
 textures/blocks/wastelandsthorn.png
 textures/blocks/whead.png
 textures/environment/abyssal_wasteland_sky.png
@@ -651,8 +669,10 @@ textures/gui/container/crystallizer.png
 textures/gui/container/energycontainer.png
 textures/gui/container/energydepositioner.png
 textures/gui/container/engraver.png
+textures/gui/container/materializer.png
 textures/gui/container/rendingpedestal.png
 textures/gui/container/statetransformer.png
+textures/gui/container/transmutator.png
 textures/gui/necronomicon.png
 textures/gui/necronomicon/abyssal-zombie.png
 textures/gui/necronomicon/abyssalcraft_1.png

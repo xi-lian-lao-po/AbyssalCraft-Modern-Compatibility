@@ -35,6 +35,7 @@
     "abyssalcraft:abytinore",
     "abyssalcraft:awenergyrelay",
     "abyssalcraft:azathothstatue",
+    "abyssalcraft:calcifiedstone",
     "abyssalcraft:chiseled_abybrick",
     "abyssalcraft:chiseled_abydreadbrick",
     "abyssalcraft:chiseled_cstonebrick",
@@ -145,6 +146,7 @@
     "abyssalcraft:ethaxiumpillar",
     "abyssalcraft:hasturstatue",
     "abyssalcraft:jzaharstatue",
+    "abyssalcraft:materializer",
     "abyssalcraft:monolithpillar",
     "abyssalcraft:monolithstone",
     "abyssalcraft:nitreore",
@@ -157,6 +159,7 @@
     "abyssalcraft:rendingpedestal",
     "abyssalcraft:sacrificialaltar",
     "abyssalcraft:shubniggurathstatue",
+    "abyssalcraft:solidlava",
     "abyssalcraft:statetransformer",
     "abyssalcraft:tieredenergycollector_0",
     "abyssalcraft:tieredenergycollector_1",
@@ -174,6 +177,7 @@
     "abyssalcraft:tieredsacrificialaltar_1",
     "abyssalcraft:tieredsacrificialaltar_2",
     "abyssalcraft:tieredsacrificialaltar_3",
+    "abyssalcraft:transmutator",
     "abyssalcraft:yogsothothstatue"
   ]
 }

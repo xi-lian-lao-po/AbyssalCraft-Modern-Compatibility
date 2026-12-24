@@ -62,11 +62,14 @@ final class Catalog {
         BLOCKS.addAll(ENCOUNTERS);
         BLOCKS.addAll(GHOUL_HEADS);
         BLOCKS.add("crystallizer");
+        BLOCKS.add("transmutator");
+        BLOCKS.add("materializer");
         BLOCKS.add("statetransformer");
         BLOCKS.add("energydepositioner");
         BLOCKS.add("shoggothblock");
         BLOCKS.add("odbcore");
         BLOCKS.add("psdl");
+        BLOCKS.addAll(List.of("abyssalsandglass", "solidlava", "calcifiedstone"));
         BLOCKS.add("cwater");
         BLOCKS.add("antiwater");
         BLOCKS.addAll(GatewayRoute.PORTALS);

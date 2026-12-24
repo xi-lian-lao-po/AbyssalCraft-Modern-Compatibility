@@ -37,6 +37,8 @@ final class ClientPalette {
                 event.registerBlockEntityRenderer(Storage.GHOUL_HEAD.get(), GhoulRenderer.Head::new));
         bus.addListener((net.minecraftforge.client.event.RegisterParticleProvidersEvent event) ->
                 event.registerSpriteSet(Storage.STREAM.get(), EnergyMote.Provider::new));
+        bus.addListener((net.minecraftforge.client.event.RegisterParticleProvidersEvent event) ->
+                event.registerSpriteSet(Storage.CORAL_DUST.get(), CoralDust.Provider::new));
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
                 event.registerBlockEntityRenderer(Storage.ENERGY.get(), EnergyPedestalRenderer::new));
         bus.addListener((net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers event) ->
@@ -56,7 +58,9 @@ final class ClientPalette {
                 net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(family.source.get(), translucent);
                 net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(family.moving.get(), translucent);
             }
-            net.minecraft.client.gui.screens.MenuScreens.register(Storage.CRYSTALLIZING.get(), CrystallizerScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(Storage.CRYSTALLIZING.get(), ProcessingScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(Storage.TRANSMUTING.get(), ProcessingScreen::new);
+            net.minecraft.client.gui.screens.MenuScreens.register(Storage.MATERIALIZING.get(), MatterScreen::new);
             net.minecraft.client.gui.screens.MenuScreens.register(Storage.ENGRAVING.get(), EngraverScreen::new);
             net.minecraft.client.gui.screens.MenuScreens.register(Storage.BAG.get(), CrystalBagScreen::new);
             net.minecraft.client.gui.screens.MenuScreens.register(Storage.TOME.get(), TomeScreen::new);

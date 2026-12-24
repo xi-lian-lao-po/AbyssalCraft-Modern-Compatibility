@@ -15,54 +15,68 @@ import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.level.block.state.properties.*;
 import net.minecraft.world.level.material.MapColor;
 
-final class Crystallizer extends WorkshopBlock {
+final class ProcessingFurnace extends WorkshopBlock {
     private static final BooleanProperty LIT = BlockStateProperties.LIT;
-    Crystallizer() {
+    private final boolean transmute;
+
+    ProcessingFurnace(boolean transmute) {
         super(Properties.of().strength(2.5F, 12).sound(SoundType.STONE).mapColor(MapColor.STONE)
                 .requiresCorrectToolForDrops().lightLevel(state -> state.getValue(LIT) ? 13 : 0));
+        this.transmute = transmute;
         registerDefaultState(defaultBlockState().setValue(LIT, false));
     }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(FACING, LIT); }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new Machine(pos, state); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : createTickerHelper(type, Storage.CRYSTALLIZER.get(), Machine::process);
+        return level.isClientSide ? null : createTickerHelper(type, transmute ? Storage.TRANSMUTATOR.get() : Storage.CRYSTALLIZER.get(), Machine::process);
     }
     @Override public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        if (!state.getValue(LIT)) return;
+        if (!state.getValue(LIT) || !SurfaceOres.BLOCK_PARTICLES.get()) return;
         Direction facing = state.getValue(FACING);
+        double y = pos.getY() + random.nextDouble() * 0.375;
         double shift = random.nextDouble() * 0.6 - 0.3;
         double x = pos.getX() + 0.5 + (facing.getStepX() == 0 ? shift : facing.getStepX() * 0.52);
         double z = pos.getZ() + 0.5 + (facing.getStepZ() == 0 ? shift : facing.getStepZ() * 0.52);
-        double y = pos.getY() + random.nextDouble() * 0.375;
         level.addParticle(ParticleTypes.SMOKE, x, y, z, 0, 0, 0);
-        level.addParticle(ParticleTypes.FLAME, x, y, z, 0, 0, 0);
+        level.addParticle(transmute ? Storage.CORAL_DUST.get() : ParticleTypes.FLAME, x, y, z, 0, 0, 0);
     }
 
     static final class Machine extends MachineInventory {
-        private static final int[] TOP = {0}, BOTTOM = {2, 1, 3}, SIDE = {1};
+        private static final int[] TOP = {0}, BOTTOM = {2, 1, 3}, SINGLE = {2, 1}, SIDE = {1};
         private final SimpleContainerData data = new SimpleContainerData(3);
-        Machine(BlockPos pos, BlockState state) { super(Storage.CRYSTALLIZER.get(), pos, state, 4); }
-        @Override protected Component getDefaultName() { return Component.translatable("container.abyssalcraft.crystallizer"); }
+        private final boolean transmute;
+
+        Machine(BlockPos pos, BlockState state) {
+            this(pos, state, ((ProcessingFurnace)state.getBlock()).transmute);
+        }
+        private Machine(BlockPos pos, BlockState state, boolean transmute) {
+            super(transmute ? Storage.TRANSMUTATOR.get() : Storage.CRYSTALLIZER.get(), pos, state, transmute ? 3 : 4);
+            this.transmute = transmute;
+        }
+        private int burnTime(ItemStack stack) {
+            return transmute ? Transmutation.fuel(stack) : CrystalRecipes.fuel(stack);
+        }
+        @Override protected Component getDefaultName() { return Component.translatable(transmute ? "container.abyssalcraft.transmutator" : "container.abyssalcraft.crystallizer"); }
         @Override protected AbstractContainerMenu createMenu(int id, Inventory player) {
-            return new CrystallizerMenu(id, player, this, data);
+            return new ProcessingMenu(id, player, this, data);
         }
         @Override protected void saveAdditional(CompoundTag tag) {
             super.saveAdditional(tag);
-            tag.putInt("ShapeTime", data.get(0));
-            tag.putInt("FormTime", data.get(1));
+            tag.putInt(transmute ? "BurnTime" : "ShapeTime", data.get(0));
+            tag.putInt(transmute ? "ProcessTime" : "FormTime", data.get(1));
             tag.putInt("FuelLength", data.get(2));
         }
         @Override public void load(CompoundTag tag) {
             super.load(tag);
-            data.set(0, Math.max(0, tag.getInt("ShapeTime")));
-            data.set(1, Math.max(0, Math.min(199, tag.getInt("FormTime"))));
+            data.set(0, Math.max(0, tag.getInt(transmute ? "BurnTime" : "ShapeTime")));
+            data.set(1, Math.max(0, Math.min(199, tag.getInt(transmute ? "ProcessTime" : "FormTime"))));
             data.set(2, Math.max(data.get(0), tag.getInt("FuelLength")));
         }
         @Override public int[] getSlotsForFace(Direction face) {
-            return face == Direction.UP ? TOP : face == Direction.DOWN ? BOTTOM : SIDE;
+            return face == Direction.UP ? TOP : face == Direction.DOWN ? (transmute ? SINGLE : BOTTOM) : SIDE;
         }
         @Override public boolean canPlaceItem(int slot, ItemStack item) {
-            return slot == 0 || slot == 1 && CrystalRecipes.fuel(item) > 0;
+            return slot == 0 || slot == 1 && burnTime(item) > 0;
         }
         @Override public boolean canPlaceItemThroughFace(int slot, ItemStack item, Direction face) { return canPlaceItem(slot, item); }
         @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction face) {
@@ -90,12 +104,13 @@ final class Crystallizer extends WorkshopBlock {
             if (heat == 0 && progress == 0 && !state.getValue(LIT)
                     && (machine.items.get(0).isEmpty() || machine.items.get(1).isEmpty())) return;
             int fuel = Math.max(0, heat - 1);
-            var products = CrystalRecipes.get(machine.items.get(0));
+            var input = machine.items.get(0);
+            var products = machine.transmute ? Transmutation.get(input) : CrystalRecipes.get(input);
             boolean ready = products != null && machine.fits(2, products.first(), products.amount())
-                    && machine.fits(3, products.second(), products.extra());
+                    && (machine.transmute || machine.fits(3, products.second(), products.extra()));
             boolean changed = false;
             if (fuel == 0 && ready) {
-                fuel = CrystalRecipes.fuel(machine.items.get(1));
+                fuel = machine.burnTime(machine.items.get(1));
                 if (fuel > 0) {
                     data.set(2, fuel);
                     machine.consume(1);
@@ -105,8 +120,13 @@ final class Crystallizer extends WorkshopBlock {
             int next = fuel > 0 && ready ? progress + 1 : 0;
             if (next == 200) {
                 machine.deposit(2, products.first(), products.amount());
-                machine.deposit(3, products.second(), products.extra());
-                machine.consume(0);
+                if (machine.transmute) {
+                    // 旧转化器只在燃料槽退回容器，水桶和熔岩桶作原料时整体消耗。
+                    input.shrink(1);
+                } else {
+                    machine.deposit(3, products.second(), products.extra());
+                    machine.consume(0);
+                }
                 next = 0;
                 changed = true;
             }

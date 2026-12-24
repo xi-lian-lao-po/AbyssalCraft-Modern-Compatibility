@@ -1,0 +1,120 @@
+package com.hp.compat.mod_abyssalcraft_modern_compat;
+
+import java.util.*;
+import net.minecraft.core.registries.*;
+import net.minecraft.nbt.*;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.*;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TagsUpdatedEvent;
+
+final class MatterRecipes {
+    record Recipe(Item output, Map<Item, Integer> costs) {
+        int available(Map<Item, Integer> owned) {
+            int count = output.getMaxStackSize();
+            for (var part : costs.entrySet()) {
+                count = Math.min(count, owned.getOrDefault(part.getKey(), 0) / part.getValue());
+                if (count == 0) break;
+            }
+            return count;
+        }
+    }
+
+    static volatile List<Recipe> recipes = List.of();
+    private static final List<String> RULES = Catalog.lines("materialization");
+
+    static void prepare() {
+        MinecraftForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> {
+            if (event.shouldUpdateStaticData()) reload();
+        });
+    }
+
+    private static Item item(String key) {
+        var result = BuiltInRegistries.ITEM.get(ResourceLocation.parse(key));
+        if (result == Items.AIR) throw new IllegalArgumentException("Invalid materialization item " + key);
+        return result;
+    }
+
+    private static void reload() {
+        var list = new ArrayList<Recipe>();
+        for (String row : RULES) {
+            String[] v = row.split(" ");
+            var parts = new IdentityHashMap<Item, Integer>();
+            for (int i = 1; i < v.length; i += 2) parts.merge(item(v[i]), Integer.parseInt(v[i + 1]), Integer::sum);
+            var costs = Map.copyOf(parts);
+            if (v[0].startsWith("#")) {
+                var key = TagKey.create(Registries.ITEM, ResourceLocation.parse(v[0].substring(1)));
+                for (var holder : BuiltInRegistries.ITEM.getTagOrEmpty(key)) {
+                    if (holder.value() != Items.AIR) list.add(new Recipe(holder.value(), costs));
+                }
+            } else list.add(new Recipe(item(v[0]), costs));
+        }
+        recipes = List.copyOf(list);
+    }
+
+    // 仅把袋中真实的水晶槽计入库存。槽号冲突或含非水晶物品时不允许改写。
+    private static ItemStack[] read(ItemStack bag) {
+        if (!(bag.getItem() instanceof CrystalBag type) || bag.getCount() != 1 || !bag.hasTag()) return null;
+        var entries = bag.getTag().getList("ItemInventory", 10);
+        if (entries.isEmpty() || entries.size() > type.capacity) return null;
+        var slots = new ItemStack[type.capacity];
+        for (int i = 0; i < entries.size(); i++) {
+            var entry = entries.getCompound(i);
+            int slot = entry.getInt("Slot");
+            if (slot < 0 || slot >= slots.length || slots[slot] != null) return null;
+            ItemStack crystal = ItemStack.of(entry);
+            if (crystal.isEmpty() || !crystal.is(CrystalBag.ACCEPTED) || crystal.getItem() instanceof CrystalBag) return null;
+            slots[slot] = crystal;
+        }
+        return slots;
+    }
+
+    static List<Recipe> available(ItemStack bag, List<Recipe> registry) {
+        var slots = read(bag);
+        if (slots == null) return List.of();
+        var counts = new IdentityHashMap<Item, Integer>();
+        for (var crystal : slots) if (crystal != null) counts.merge(crystal.getItem(), crystal.getCount(), Integer::sum);
+        var results = new ArrayList<Recipe>();
+        for (var recipe : registry) {
+            if (recipe.available(counts) > 0) results.add(recipe);
+            if (results.size() == 548) break;
+        }
+        return List.copyOf(results);
+    }
+
+    static ItemStack make(ItemStack bag, Recipe recipe, int limit, boolean simulate) {
+        if (limit <= 0) return ItemStack.EMPTY;
+        var slots = read(bag);
+        if (slots == null) return ItemStack.EMPTY;
+        var counts = new IdentityHashMap<Item, Integer>();
+        for (var crystal : slots) if (crystal != null) counts.merge(crystal.getItem(), crystal.getCount(), Integer::sum);
+        int amount = Math.min(limit, recipe.available(counts));
+        if (amount <= 0) return ItemStack.EMPTY;
+        if (!simulate) {
+            var needs = new IdentityHashMap<Item, Integer>();
+            recipe.costs.forEach((type, cost) -> needs.put(type, amount * cost));
+            var remaining = new ListTag();
+            for (int i = 0; i < slots.length; i++) {
+                var stack = slots[i];
+                if (stack == null) continue;
+                var type = stack.getItem();
+                int missing = needs.getOrDefault(type, 0);
+                if (missing > 0) {
+                    int used = Math.min(missing, stack.getCount());
+                    stack.shrink(used);
+                    if (used == missing) needs.remove(type);
+                    else needs.put(type, missing - used);
+                }
+                if (!stack.isEmpty()) {
+                    var entry = stack.save(new CompoundTag());
+                    entry.putInt("Slot", i);
+                    remaining.add(entry);
+                }
+            }
+            if (!needs.isEmpty()) return ItemStack.EMPTY;
+            bag.getOrCreateTag().put("ItemInventory", remaining);
+        }
+        return new ItemStack(recipe.output, amount);
+    }
+}

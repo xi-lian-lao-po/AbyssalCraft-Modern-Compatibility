@@ -217,6 +217,8 @@ final class LegacyPack {
                 files.put(path, entry.getValue());
             } else if (path.startsWith("models/")) {
                 var model = parse(entry.getValue());
+                if (path.equals("models/item/abyssalsandglass.json"))
+                    model.addProperty("render_type", "minecraft:translucent");
                 if (path.equals("models/block/dltleaves.json") || path.equals("models/block/dreadleaves.json"))
                     model.addProperty("render_type", "minecraft:cutout_mipped");
                 if (path.equals("models/block/dltsapling.json") || path.equals("models/block/dreadsapling.json")
@@ -346,21 +348,21 @@ final class LegacyPack {
                 files.put("blockstates/statetransformer.json", encode(state));
                 continue;
             }
-            if (id.equals("crystallizer")) {
+            if (id.equals("crystallizer") || id.equals("transmutator") || id.equals("materializer")) {
                 var state = new JsonObject();
                 var variants = new JsonObject();
                 int rotation = 0;
                 for (String direction : List.of("north", "east", "south", "west")) {
-                    for (boolean lit : List.of(false, true)) {
+                    for (boolean lit : id.equals("materializer") ? List.of(false) : List.of(false, true)) {
                         var entry = new JsonObject();
-                        entry.addProperty("model", PREFIX + "block/crystallizer" + (lit ? "_on" : ""));
+                        entry.addProperty("model", PREFIX + "block/" + id + (lit ? "_on" : ""));
                         entry.addProperty("y", rotation);
-                        variants.add("facing=" + direction + ",lit=" + lit, entry);
+                        variants.add("facing=" + direction + (id.equals("materializer") ? "" : ",lit=" + lit), entry);
                     }
                     rotation += 90;
                 }
                 state.add("variants", variants);
-                files.put("blockstates/crystallizer.json", encode(state));
+                files.put("blockstates/" + id + ".json", encode(state));
                 continue;
             }
             if (id.equals("engraver") || decorativeStatue(id) || activeStatue(id)) {
@@ -525,7 +527,7 @@ final class LegacyPack {
                     "ac.text.amplifier", "container.abyssalcraft.energydepositioner", "container.abyssalcraft.rendingpedestal", "container.abyssalcraft.energycontainer", "container.abyssalcraft.tieredenergycontainer",
                     "container.abyssalcraft.statetransformer", "gui.abyssalcraft.statetransformer.insert",
                     "gui.abyssalcraft.statetransformer.extract", "tooltip.stonetablet.cursed", "tooltip.stonetablet.contents",
-                    "tooltip.decorativestatue", "container.abyssalcraft.crystallizer", "container.abyssalcraft.engraver", "tooltip.crystalbag", "container.abyssalcraft.crate", "tooltip.corb", "tooltip.oc", "tooltip.gatekeeperessence.1",
+                    "tooltip.decorativestatue", "container.abyssalcraft.crystallizer", "container.abyssalcraft.transmutator", "container.abyssalcraft.materializer", "container.abyssalcraft.engraver", "tooltip.crystalbag", "container.abyssalcraft.crate", "tooltip.corb", "tooltip.oc", "tooltip.gatekeeperessence.1",
                     "tooltip.gatekeeperessence.2", "tooltip.corbow.1", "tooltip.corbow.2"))
                 translations.addProperty(key, Objects.requireNonNull(keys.get(key), key).replace("%d", "%s").replace("%1$d", "%1$s"));
             translations.addProperty("tooltip.abyssalcraft.antidote", path.startsWith("lang/zh_") ? "剩余 %s 次" : "%s uses left");

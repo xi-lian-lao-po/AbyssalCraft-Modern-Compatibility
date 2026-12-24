@@ -412,3 +412,8 @@ phead tile.phead.name
 whead tile.whead.name
 ohead tile.ohead.name
 cudgel item.cudgel.name
+abyssalsandglass tile.abyssalsandglass.name
+solidlava tile.solidlava.name
+calcifiedstone tile.calcifiedstone.name
+transmutator tile.transmutator.name
+materializer tile.materializer.name

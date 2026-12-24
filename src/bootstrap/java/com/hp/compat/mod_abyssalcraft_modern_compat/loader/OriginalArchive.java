@@ -82,9 +82,10 @@ public final class OriginalArchive {
             java.util.function.BiConsumer<String, byte[]> models) throws IOException {
         byte[] snapshot = verify(mods);
         boolean dialogueRead = false;
-        // 仅客户端按精确名单提取几何参数。类文件始终与资源包条目分开。
+        // 仅客户端按精确名单提取几何参数和界面文本。类文件始终与资源包条目分开。
         var pending = new HashMap<String, String>();
         if (models != null) {
+            pending.put("com/shinoow/abyssalcraft/common/blocks/tile/TileEntityMaterializer.class", "TileEntityMaterializer");
             pending.put("com/shinoow/abyssalcraft/client/model/block/ModelDGhead.class", "ModelDGhead");
             for (String name : java.util.List.of("ModelRemnant", "ModelGatekeeperMinion", "ModelShadowCreature",
                     "ModelShadowMonster", "ModelShadowBeast", "ModelDG", "ModelDGArmor", "ModelSkeletonGoliath"))

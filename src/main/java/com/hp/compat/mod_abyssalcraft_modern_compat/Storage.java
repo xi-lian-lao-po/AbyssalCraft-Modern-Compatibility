@@ -25,11 +25,18 @@ import net.minecraftforge.registries.*;
 final class Storage {
     private static final DeferredRegister<net.minecraft.core.particles.ParticleType<?>> PARTICLES =
             DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, Catalog.NS);
+    static final RegistryObject<net.minecraft.core.particles.SimpleParticleType> CORAL_DUST = PARTICLES.register("coral_dust",
+            () -> new net.minecraft.core.particles.SimpleParticleType(false));
     static final RegistryObject<net.minecraft.core.particles.SimpleParticleType> STREAM = PARTICLES.register("pe_stream",
             () -> new net.minecraft.core.particles.SimpleParticleType(false));
     static final DeferredRegister<BlockEntityType<?>> TILES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, Catalog.NS);
     static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(ForgeRegistries.MENU_TYPES, Catalog.NS);
     static final DeferredRegister<RecipeSerializer<?>> SERIALIZERS = DeferredRegister.create(ForgeRegistries.RECIPE_SERIALIZERS, Catalog.NS);
+    static final RegistryObject<BlockEntityType<Materializer.Machine>> MATERIALIZER = TILES.register("materializer",
+            () -> BlockEntityType.Builder.of(Materializer.Machine::new, Materials.blocks.get("materializer").get()).build(null));
+    static final RegistryObject<MenuType<MatterMenu>> MATERIALIZING = MENUS.register("materializer",
+            () -> new MenuType<>((id, inventory) -> new MatterMenu(id, inventory, new SimpleContainer(2)),
+                    net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
     static final RegistryObject<BlockEntityType<Box>> BOX = TILES.register("crate",
             () -> BlockEntityType.Builder.of(Box::new, Materials.blocks.get("crate").get()).build(null));
     static final RegistryObject<MenuType<CrystalBag.Menu>> BAG = MENUS.register("crystalbag",
@@ -41,10 +48,15 @@ final class Storage {
     static final RegistryObject<MenuType<EngraverMenu>> ENGRAVING = MENUS.register("engraver",
             () -> new MenuType<>((id, inventory) -> new EngraverMenu(id, inventory, new SimpleContainer(3), DataSlot.standalone()), net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
 
-    static final RegistryObject<BlockEntityType<Crystallizer.Machine>> CRYSTALLIZER = TILES.register("crystallizer",
-            () -> BlockEntityType.Builder.of(Crystallizer.Machine::new, Materials.blocks.get("crystallizer").get()).build(null));
-    static final RegistryObject<MenuType<CrystallizerMenu>> CRYSTALLIZING = MENUS.register("crystallizer",
-            () -> new MenuType<>((id, inventory) -> new CrystallizerMenu(id, inventory, new SimpleContainer(4), new SimpleContainerData(3)),
+    static final RegistryObject<BlockEntityType<ProcessingFurnace.Machine>> CRYSTALLIZER = TILES.register("crystallizer",
+            () -> BlockEntityType.Builder.of(ProcessingFurnace.Machine::new, Materials.blocks.get("crystallizer").get()).build(null));
+    static final RegistryObject<MenuType<ProcessingMenu>> CRYSTALLIZING = MENUS.register("crystallizer",
+            () -> new MenuType<>((id, inventory) -> new ProcessingMenu(id, inventory, new SimpleContainer(4), new SimpleContainerData(3)),
+                    net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
+    static final RegistryObject<BlockEntityType<ProcessingFurnace.Machine>> TRANSMUTATOR = TILES.register("transmutator",
+            () -> BlockEntityType.Builder.of(ProcessingFurnace.Machine::new, Materials.blocks.get("transmutator").get()).build(null));
+    static final RegistryObject<MenuType<ProcessingMenu>> TRANSMUTING = MENUS.register("transmutator",
+            () -> new MenuType<>((id, inventory) -> new ProcessingMenu(id, inventory, new SimpleContainer(3), new SimpleContainerData(3)),
                     net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
 
     static final RegistryObject<BlockEntityType<StateTransformer.Machine>> TRANSFORMER = TILES.register("statetransformer",
@@ -86,6 +98,8 @@ final class Storage {
         bus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(() -> {
             Engraver.prepare();
             CrystalRecipes.prepare();
+            Transmutation.prepare();
+            MatterRecipes.prepare();
         }));
         PARTICLES.register(bus);
         TILES.register(bus);

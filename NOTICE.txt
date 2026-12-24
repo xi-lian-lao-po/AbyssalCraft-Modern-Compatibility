@@ -45,3 +45,6 @@ Adapted Depths Ghoul variants, child poses, head trophies and the shared coral u
 
 2026-12-24  HP
 Adapted Skeleton Goliath, cudgel, Coralium Infested Squid and ink projectile, including local rendering, loot and Abyssal Wasteland spawning.
+
+2026-12-24  HP
+Adapted solid lava, calcified stone, Abyssal Sand Glass, transmutator and materializer recipes, automation and menus. Shared furnace processing and ported the coral particle. Materializer dialogue is read from the locally verified original at runtime.
