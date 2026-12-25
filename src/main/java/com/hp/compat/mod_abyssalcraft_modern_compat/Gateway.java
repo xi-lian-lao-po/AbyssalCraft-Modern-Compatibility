@@ -142,7 +142,7 @@ final class Gateway extends NetherPortalBlock {
     @Override public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         if (!(level instanceof ServerLevel world) || !entity.isAlive() || entity.isPassenger() || entity.isVehicle()
                 || !entity.canChangeDimensions() || entity.getType() == EntityType.WITHER || entity.getType() == EntityType.ENDER_DRAGON) return;
-        int cooldown = entity instanceof ServerPlayer ? SurfaceOres.PORTAL_COOLDOWN.get() : entity.getPortalCooldown();
+        int cooldown = entity instanceof ServerPlayer ? SurfaceOres.PORTAL_COOLDOWN.get() : entity.getDimensionChangingDelay();
         if (entity.isOnPortalCooldown()) {
             entity.setPortalCooldown(cooldown);
             return;
@@ -159,5 +159,7 @@ final class Gateway extends NetherPortalBlock {
         entity.setPortalCooldown(cooldown);
         var moved = entity.changeDimension(target, exit);
         if (moved != null) moved.setPortalCooldown(cooldown);
+        com.mojang.logging.LogUtils.getLogger().debug("Gateway {} transferred {} from {} to {} at {} with cooldown {}",
+                type, entity.getUUID(), world.dimension().location(), destination, moved == null ? null : moved.blockPosition(), cooldown);
     }
 }

@@ -14,10 +14,7 @@ final class ProcessingScreen extends AbstractContainerScreen<ProcessingMenu> {
                 + (menu.transmute ? "transmutator" : "crystallizer") + ".png");
     }
     @Override protected void renderLabels(GuiGraphics graphics, int x, int y) {
-        if (!menu.transmute) {
-            super.renderLabels(graphics, x, y);
-            return;
-        }
+        // 原版转化器与结晶器均为深色底图，标题居中且两行文字均使用白色。
         graphics.drawString(font, title, (imageWidth - font.width(title)) / 2, 6, 0xffffff, false);
         graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xffffff, false);
     }

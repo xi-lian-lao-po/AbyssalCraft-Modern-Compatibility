@@ -87,7 +87,7 @@ abstract class GatekeeperForce extends Entity {
     static void transfer(LivingEntity living, ServerLevel world, boolean scatter) {
         if (!living.canChangeDimensions()) return;
         if (scatter && living.isOnPortalCooldown()) {
-            living.setPortalCooldown(living.getPortalCooldown());
+            living.setPortalCooldown();
             return;
         }
         var server = world.getServer();
@@ -105,7 +105,7 @@ abstract class GatekeeperForce extends Entity {
             }
         }
         if (target == null) return;
-        int delay = living instanceof Player ? SurfaceOres.PORTAL_COOLDOWN.get() : living.getPortalCooldown();
+        int delay = living instanceof Player ? SurfaceOres.PORTAL_COOLDOWN.get() : living.getDimensionChangingDelay();
         Vec3 point = new Vec3(scatter ? rng.nextInt(100) : living.getBlockX(), 80, scatter ? rng.nextInt(100) : living.getBlockZ());
         Entity result;
         if (target == world) {

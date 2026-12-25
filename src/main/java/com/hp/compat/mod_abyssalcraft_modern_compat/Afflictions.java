@@ -53,13 +53,13 @@ final class Afflictions extends MobEffect {
     static void register(IEventBus bus) {
         EFFECTS.register(bus);
         POTIONS.register(bus);
-        var c = potion("cplague", "Cplague", CORAL, 3600, 0);
-        var cl = potion("cplague_long", "Cplague", CORAL, 9600, 0);
-        var d = potion("dplague", "Dplague", DREAD, 3600, 0);
-        var dl = potion("dplague_long", "Dplague", DREAD, 9600, 0);
-        var ds = potion("dplague_strong", "Dplague", DREAD, 432, 1);
-        potion("antimatter", "Antimatter", ANTI, 3600, 0);
-        potion("antimatter_long", "Antimatter", ANTI, 9600, 0);
+        var c = potion("cplague", "cplague", CORAL, 3600, 0);
+        var cl = potion("cplague_long", "cplague", CORAL, 9600, 0);
+        var d = potion("dplague", "dplague", DREAD, 3600, 0);
+        var dl = potion("dplague_long", "dplague", DREAD, 9600, 0);
+        var ds = potion("dplague_strong", "dplague", DREAD, 432, 1);
+        potion("antimatter", "antimatter", ANTI, 3600, 0);
+        potion("antimatter_long", "antimatter", ANTI, 9600, 0);
         bus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(() -> {
             mix(Potions.AWKWARD, Materials.items.get("corflesh").get(), c.get());
             mix(Potions.AWKWARD, Materials.items.get("corbone").get(), c.get());

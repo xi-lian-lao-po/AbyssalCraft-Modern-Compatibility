@@ -301,10 +301,23 @@ final class LegacyPack {
         files.put("models/item/jzaharminion_spawn_egg.json", encode(egg));
         for (String mob : CREATURES)
             files.put("models/item/" + mob + "_spawn_egg.json", encode(egg));
+        int cleanedEyeTextures = 0;
+        int cleanedEyePixels = 0;
         for (var entry : input.entrySet()) {
             String path = entry.getKey();
             if (path.equals("textures/particles/blueflame.png")) files.put("textures/particle/blueflame.png", entry.getValue());
-            else if (path.startsWith("textures/")) files.put(modern(path).replace("boss/j'zahar.png", "boss/jzahar.png"), entry.getValue());
+            else if (path.startsWith("textures/")) {
+                byte[] texture = entry.getValue();
+                if (path.startsWith("textures/model/") && path.endsWith("_eyes.png")) {
+                    int[] stats = new int[1];
+                    texture = clearTransparentRgb(texture, stats);
+                    if (stats[0] > 0) {
+                        cleanedEyeTextures++;
+                        cleanedEyePixels += stats[0];
+                    }
+                }
+                files.put(modern(path).replace("boss/j'zahar.png", "boss/jzahar.png"), texture);
+            }
             if (path.endsWith(".obj") || path.endsWith(".mtl")) {
                 files.put(path, entry.getValue());
             } else if (path.startsWith("models/")) {
@@ -640,6 +653,15 @@ final class LegacyPack {
                 if (key.startsWith("necronomicon.")) translations.addProperty(key, value.replace("\\n", "\n"));
             });
             boolean chinese = path.startsWith("lang/zh_");
+            translations.addProperty("entity.abyssalcraft.coraliumarrow", chinese ? "珊瑚箭" : "Coralium Arrow");
+            translations.addProperty("entity.abyssalcraft.blackhole", chinese ? "黑洞" : "Black Hole");
+            translations.addProperty("entity.abyssalcraft.implosion", chinese ? "内爆" : "Implosion");
+            translations.addProperty("entity.abyssalcraft.gatekeeperessence", keys.get("item.gatekeeperessence.name"));
+            translations.addProperty("entity.abyssalcraft.spirititem", chinese ? "灵体运输物品" : "Spirit Item");
+            translations.addProperty("entity.abyssalcraft.inkprojectile", chinese ? "墨汁弹" : "Ink Projectile");
+            translations.addProperty("entity.abyssalcraft.dreadedcharge", chinese ? "恐惧能量弹" : "Dreaded Charge");
+            translations.addProperty("entity.abyssalcraft.acidprojectile", chinese ? "酸液弹" : "Acid Projectile");
+            translations.addProperty("entity.abyssalcraft.dreadslug", chinese ? "恐惧弹" : "Dread Slug");
             translations.addProperty("house.abyssalcraft.aborted", chinese ? "测试建筑未触发。" : "Structure test did not trigger.");
             translations.addProperty("house.abyssalcraft.inverted", chinese ? "反转小屋，还是没有门窗。" : "Inverted house, still missing its door and windows.");
             translations.addProperty("house.abyssalcraft.small", chinese ? "一间没有门窗的小屋。" : "A little house without a door or windows.");
@@ -688,7 +710,7 @@ final class LegacyPack {
                 translations.addProperty("effect.abyssalcraft." + effect.toLowerCase(Locale.ROOT), keys.get("potion." + effect));
                 for (String container : List.of("potion", "splash_potion", "lingering_potion", "tipped_arrow")) {
                     String name = container + ".effect." + effect;
-                    translations.addProperty("item.minecraft." + name, keys.get(name));
+                    translations.addProperty("item.minecraft." + name.toLowerCase(Locale.ROOT), keys.get(name));
                 }
             }
             for (String damage : List.of("coralium", "dread", "antimatter", "shadow", "shoggoth_acid")) {
@@ -731,7 +753,38 @@ final class LegacyPack {
             translations.addProperty("tooltip.abyssalcraft.gems", path.startsWith("lang/zh_") ? "%s 颗宝石" : "%s Gems");
             files.put(path.replace(".lang", ".json"), encode(translations));
         }
+        com.mojang.logging.LogUtils.getLogger().debug("Prepared {} OBJ materials for the block atlas, {} local language files, and cleared {} transparent RGB pixels across {} emissive eye textures",
+                files.keySet().stream().filter(path -> path.endsWith(".mtl")).count(),
+                files.keySet().stream().filter(path -> path.startsWith("lang/")).count(),
+                cleanedEyePixels, cleanedEyeTextures);
         return Map.of(NS, Map.copyOf(files));
+    }
+
+    // 1.20.1 的 RenderType.eyes 采用加法混合且不做 Alpha 裁切，需在内存中清除完全透明像素的隐藏 RGB。
+    private static byte[] clearTransparentRgb(byte[] raw, int[] cleared) {
+        try {
+            var source = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(raw));
+            if (source == null) return raw;
+            int width = source.getWidth(), height = source.getHeight();
+            int count = 0;
+            var cleaned = new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    int argb = source.getRGB(x, y);
+                    if ((argb >>> 24) == 0) {
+                        if ((argb & 0x00ffffff) != 0) count++;
+                        cleaned.setRGB(x, y, 0);
+                    } else cleaned.setRGB(x, y, argb);
+                }
+            }
+            if (count == 0) return raw;
+            cleared[0] = count;
+            var buffer = new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(cleaned, "png", buffer);
+            return buffer.toByteArray();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     private static String translation(String id) {

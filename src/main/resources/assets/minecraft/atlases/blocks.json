@@ -1,0 +1,18 @@
+{
+  "sources": [
+    {"type": "single", "resource": "abyssalcraft:model/blocks/azathothstatue"},
+    {"type": "single", "resource": "abyssalcraft:model/blocks/cthulhustatue"},
+    {"type": "single", "resource": "abyssalcraft:model/blocks/dreadaltar"},
+    {"type": "single", "resource": "abyssalcraft:model/blocks/engraver"},
+    {"type": "single", "resource": "abyssalcraft:model/blocks/hasturstatue"},
+    {"type": "single", "resource": "abyssalcraft:model/blocks/jzaharstatue"},
+    {"type": "single", "resource": "abyssalcraft:model/blocks/nyarlathotepstatue"},
+    {"type": "single", "resource": "abyssalcraft:model/blocks/odb"},
+    {"type": "single", "resource": "abyssalcraft:model/blocks/shubniggurathstatue"},
+    {"type": "single", "resource": "abyssalcraft:model/blocks/yogsothothstatue"},
+    {"type": "single", "resource": "abyssalcraft:model/cudgel"},
+    {"type": "single", "resource": "abyssalcraft:model/katana"},
+    {"type": "single", "resource": "abyssalcraft:model/staff"},
+    {"type": "single", "resource": "abyssalcraft:model/staff2"}
+  ]
+}

@@ -129,6 +129,7 @@ record Rite(String id, String kind, int tier, String dimension, int cost, boolea
                 mob.moveTo(pos.getX(), pos.getY() + 1, pos.getZ());
                 mob.finalizeSpawn(world, world.getCurrentDifficultyAt(pos.above()), MobSpawnType.MOB_SUMMONED, null, null);
                 if (world.addFreshEntity(mob)) {
+                    mob.setPortalCooldown();
                     for (var nearby : world.getEntitiesOfClass(ServerPlayer.class, mob.getBoundingBox().inflate(5)))
                         net.minecraft.advancements.CriteriaTriggers.SUMMONED_ENTITY.trigger(nearby, mob);
                     if (id.equals("summonSacthoth")) Sacthoth.announce(world);
