@@ -3,12 +3,9 @@
   "downfall": 0.3,
   "has_precipitation": true,
   "effects": {
-    "sky_color": 0,
-    "water_color": 14745518,
-    "water_fog_color": 329011,
-    "fog_color": 12638463,
-    "grass_color": 1521500,
-    "foliage_color": 1521500
+    "water_color": "#e0ffae",
+    "grass_color": "#17375c",
+    "foliage_color": "#17375c"
   },
   "spawners": {
     "ambient": [
@@ -145,13 +142,11 @@
     "water_creature": []
   },
   "spawn_costs": {},
-  "carvers": {
-    "air": [
-      "minecraft:cave",
-      "minecraft:cave_extra_underground",
-      "minecraft:canyon"
-    ]
-  },
+  "carvers": [
+    "minecraft:cave",
+    "minecraft:cave_extra_underground",
+    "minecraft:canyon"
+  ],
   "features": [
     [],
     [
@@ -216,5 +211,10 @@
     [
       "minecraft:freeze_top_layer"
     ]
-  ]
+  ],
+  "attributes": {
+    "minecraft:visual/sky_color": "#000000",
+    "minecraft:visual/water_fog_color": "#050533",
+    "minecraft:visual/fog_color": "#c0d8ff"
+  }
 }

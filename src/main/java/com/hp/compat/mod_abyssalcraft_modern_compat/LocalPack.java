@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.*;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackCompatibility;
@@ -50,7 +50,7 @@ final class LocalPack extends AbstractPackResources {
     }
 
     @Override
-    public IoSupplier<InputStream> getResource(PackType requested, ResourceLocation id) {
+    public IoSupplier<InputStream> getResource(PackType requested, Identifier id) {
         if (type != requested) return null;
         byte[] bytes = files.getOrDefault(id.getNamespace(), Map.of()).get(id.getPath());
         return bytes == null ? null : () -> new ByteArrayInputStream(bytes);
@@ -62,7 +62,7 @@ final class LocalPack extends AbstractPackResources {
         String prefix = directory.isEmpty() ? "" : directory + "/";
         files.get(namespace).forEach((path, bytes) -> {
             if (path.startsWith(prefix)) {
-                output.accept(ResourceLocation.fromNamespaceAndPath(namespace, path), () -> new ByteArrayInputStream(bytes));
+                output.accept(Identifier.fromNamespaceAndPath(namespace, path), () -> new ByteArrayInputStream(bytes));
             }
         });
     }

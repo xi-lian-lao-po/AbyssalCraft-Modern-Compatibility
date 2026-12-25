@@ -6,7 +6,7 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.levelgen.structure.*;
@@ -38,8 +38,8 @@ final class OmotholTemple extends Structure {
     }
 
     private record Segment(String name, int x, int z) {
-        ResourceLocation id() {
-            return ResourceLocation.fromNamespaceAndPath(Catalog.NS, "temple/jzahartemple_" + name);
+        Identifier id() {
+            return Identifier.fromNamespaceAndPath(Catalog.NS, "temple/jzahartemple_" + name);
         }
     }
 
@@ -52,7 +52,7 @@ final class OmotholTemple extends Structure {
     @Override public StructureType<?> type() { return TYPE.get(); }
 
     @Override protected Optional<GenerationStub> findGenerationPoint(GenerationContext ctx) {
-        if (ctx.chunkPos().x != 0 || ctx.chunkPos().z != 0) return Optional.empty();
+        if (ctx.chunkPos().x() != 0 || ctx.chunkPos().z() != 0) return Optional.empty();
         var column = ctx.chunkGenerator().getBaseColumn(4, 7, ctx.heightAccessor(), ctx.randomState());
         int y = 54;
         while (y > 2 && column.getBlock(y).isAir()) y--;
@@ -77,11 +77,11 @@ final class OmotholTemple extends Structure {
         for (var part : LAYOUT) if (manager.get(part.id()).isEmpty()) return;
         for (var part : LAYOUT) {
             var pos = start.offset(part.x(), 0, part.z());
-            manager.get(part.id()).orElseThrow().placeInWorld(world, pos, pos, Part.settings(), world.random, 2);
+            manager.get(part.id()).orElseThrow().placeInWorld(world, pos, pos, Part.settings(), world.getRandom(), 2);
         }
         RitualBlock.form(world, new BlockPos(4, 54, 85), 4, player);
-        for (var target : world.players()) target.displayClientMessage(net.minecraft.network.chat.Component.literal("J'zahar: ")
-                .append(net.minecraft.network.chat.Component.translatable("message.jzahar.respawn", player.getName())), false);
+        for (var target : world.players()) target.sendSystemMessage(net.minecraft.network.chat.Component.literal("J'zahar: ")
+                .append(net.minecraft.network.chat.Component.translatable("message.jzahar.respawn", player.getName())));
     }
 
     private static final class Part extends TemplateStructurePiece {
@@ -89,7 +89,7 @@ final class OmotholTemple extends Structure {
             return new StructurePlaceSettings().setIgnoreEntities(true).setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING)
                     .addProcessor(BlockIgnoreProcessor.STRUCTURE_BLOCK);
         }
-        Part(StructureTemplateManager manager, ResourceLocation key, BlockPos origin) {
+        Part(StructureTemplateManager manager, Identifier key, BlockPos origin) {
             super(PIECE.get(), 0, manager, key, key.toString(), settings(), origin);
         }
         Part(StructureTemplateManager manager, CompoundTag tag) {

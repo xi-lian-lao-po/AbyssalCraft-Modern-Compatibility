@@ -74,7 +74,7 @@ final class SpellMining {
             for (int i = 0; i < 9; i++) {
                 var stack = user.getInventory().getItem(i);
                 if (stack.getItem() instanceof PotentialItem source) {
-                    source.store(stack, source.energy(stack) + 5 + world.random.nextInt(5));
+                    source.store(stack, source.energy(stack) + 5 + world.getRandom().nextInt(5));
                     break;
                 }
             }

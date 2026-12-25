@@ -19,14 +19,14 @@ final class DreadAltar extends Block {
     private static final VoxelShape TOP = box(3.2, 0, 3.2, 12.8, 11.2, 12.8);
     private final boolean top;
     DreadAltar(boolean top) {
-        super(Properties.of().mapColor(MapColor.STONE).strength(30, 300).noOcclusion().requiresCorrectToolForDrops());
+        super(Materials.blockProps().mapColor(MapColor.STONE).strength(30, 300).noOcclusion().requiresCorrectToolForDrops());
         this.top = top;
     }
     @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return top ? TOP : Shapes.block();
     }
-    @Override public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
-        if (!level.isClientSide && entity instanceof LivingEntity living && !Afflictions.DREAD.get().immune(living))
+    @Override protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity, InsideBlockEffectApplier effectApplier, boolean isPrecise) {
+        if (!level.isClientSide() && entity instanceof LivingEntity living && !Afflictions.DREAD.get().immune(living))
             living.addEffect(new MobEffectInstance(Afflictions.DREAD, 100));
     }
     @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
@@ -35,14 +35,14 @@ final class DreadAltar extends Block {
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!top) return InteractionResult.PASS;
         if (player instanceof ServerPlayer server) check(server, pos, true);
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
     private void check(ServerPlayer player, BlockPos pos, boolean activate) {
-        var world = player.serverLevel();
+        var world = player.level();
         Component hint;
-        if (!world.dimension().location().toString().equals(Catalog.PREFIX + "dreadlands"))
+        if (!world.dimension().identifier().toString().equals(Catalog.PREFIX + "dreadlands"))
             hint = Component.translatable("message.dreadaltar.error." + (activate ? 3 : 1));
-        else if (!world.getBiome(pos).unwrapKey().orElseThrow().location().toString().equals(Catalog.PREFIX + "dreadlands_mountains"))
+        else if (!world.getBiome(pos).unwrapKey().orElseThrow().identifier().toString().equals(Catalog.PREFIX + "dreadlands_mountains"))
             hint = Component.translatable("message.dreadaltar.error.2");
         else if (!top || !world.getBlockState(pos.below()).is(Vegetation.block("dreadaltarbottom"))) return;
         else if (pos.getY() != 41)
@@ -52,6 +52,6 @@ final class DreadAltar extends Block {
             if (world.mayInteract(player, pos)) DreadLair.generate(world, pos);
             return;
         }
-        player.displayClientMessage(hint, false);
+        player.sendSystemMessage(hint, false);
     }
 }

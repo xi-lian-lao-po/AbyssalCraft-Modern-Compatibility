@@ -32,7 +32,7 @@ final class Construction {
             case "STONE" -> MapColor.STONE;
             default -> throw new IllegalArgumentException(spec.color());
         };
-        var props = Block.Properties.of().mapColor(color).strength(spec.hardness(), spec.resistance());
+        var props = Materials.blockProps().mapColor(color).strength(spec.hardness(), spec.resistance());
         if (spec.wood()) props.sound(SoundType.WOOD).ignitedByLava();
         else props.sound(SoundType.STONE).requiresCorrectToolForDrops();
         return switch (spec.kind()) {
@@ -56,10 +56,10 @@ final class Construction {
                 boolean arrows = id.equals("dsbutton") || id.equals("dltbutton");
                 BlockSetType set = id.equals("dltbutton") ? BlockSetType.DARK_OAK
                         : id.equals("dsbutton") ? DARKSTONE_BUTTON : BlockSetType.STONE;
-                yield new ButtonBlock(set, arrows ? 30 : 20, props.noCollission().pushReaction(PushReaction.DESTROY));
+                yield new ButtonBlock(set, arrows ? 30 : 20, props.noCollision().pushReaction(PushReaction.DESTROY));
             }
             case "pressureplate" -> new PressurePlateBlock(spec.wood() ? BlockSetType.DARK_OAK : BlockSetType.STONE,
-                    props.noCollission().forceSolidOn().pushReaction(PushReaction.DESTROY));
+                    props.noCollision().forceSolidOn().pushReaction(PushReaction.DESTROY));
             default -> throw new IllegalArgumentException("Unsupported block: " + id);
         };
     }

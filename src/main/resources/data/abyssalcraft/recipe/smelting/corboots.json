@@ -6,9 +6,7 @@
       "option": "smeltingRecipes"
     }
   ],
-  "ingredient": {
-    "item": "abyssalcraft:corboots"
-  },
+  "ingredient": "abyssalcraft:corboots",
   "result": {
     "id": "abyssalcraft:nugget_coralium"
   },

@@ -17,35 +17,36 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 final class RealmEvents {
-    private static final ResourceKey<Level> OMOTHOL = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(GatewayRoute.WORLDS.get(3)));
-    private static final ResourceKey<Level> DARK = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(GatewayRoute.WORLDS.get(4)));
+    private static final ResourceKey<Level> OMOTHOL = ResourceKey.create(Registries.DIMENSION, Identifier.parse(GatewayRoute.WORLDS.get(3)));
+    private static final ResourceKey<Level> DARK = ResourceKey.create(Registries.DIMENSION, Identifier.parse(GatewayRoute.WORLDS.get(4)));
 
     static void register(IEventBus bus) {
         bus.addListener((PlayerTickEvent.Post event) -> {
             if (!(event.getEntity() instanceof ServerPlayer player)
-                    || player.level().dimension() != OMOTHOL || player.getY() > 0 || !player.isAlive()) return;
-            var target = player.serverLevel().getServer().getLevel(DARK);
-            if (target == null || !player.canChangeDimensions(player.serverLevel(), target)) return;
+                    || !(player.level() instanceof ServerLevel server)
+                    || server.dimension() != OMOTHOL || player.getY() > 0 || !player.isAlive()) return;
+            var target = server.getServer().getLevel(DARK);
+            if (target == null || !player.canTeleport(server, target)) return;
             player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 20));
-            GatekeeperForce.transfer(player, player.serverLevel(), false);
+            GatekeeperForce.transfer(player, server, false);
         });
         bus.addListener((EntityTickEvent.Post event) -> {
             if (!(event.getEntity() instanceof LivingEntity entity)) return;
-            if (entity.level().isClientSide && entity.level().dimension() == DARK && !(entity instanceof Player)
+            if (entity.level().isClientSide() && entity.level().dimension() == DARK && !(entity instanceof Player)
                     && SurfaceOres.ENTITY_PARTICLES.get() && !Afflictions.listed(entity, "shadow_entities"))
                 entity.level().addParticle(ParticleTypes.LARGE_SMOKE, entity.getRandomX(.5), entity.getRandomY(),
                         entity.getRandomZ(.5), 0, 0, 0);
         });
         bus.addListener((EntityTeleportEvent event) -> {
             if (!(event instanceof EntityTeleportEvent.EnderEntity || event instanceof EntityTeleportEvent.EnderPearl
-                    || event instanceof EntityTeleportEvent.ChorusFruit)) return;
+                    || event instanceof EntityTeleportEvent.ItemConsumption)) return;
             if (!(event.getEntity() instanceof LivingEntity entity) || entity instanceof Jzahar
                     || entity.level().dimension() != OMOTHOL) return;
             event.setCanceled(true);
-            if (entity.level().isClientSide) return;
+            if (!(entity.level() instanceof ServerLevel server)) return;
             if (event instanceof EntityTeleportEvent.EnderPearl pearl)
-                entity.hurt(entity.damageSources().fall(), pearl.getAttackDamage());
-            entity.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 200, 1));
+                entity.hurtServer(server, server.damageSources().fall(), pearl.getAttackDamage());
+            entity.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 200, 1));
             entity.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 200, 1));
         });
         bus.addListener((LivingDropsEvent event) -> {
@@ -62,11 +63,11 @@ final class RealmEvents {
         if (world.dimension() != DARK && !damage.is(Afflictions.SHADOW)
                 && !(damage.getEntity() instanceof Mob mob && Afflictions.listed(mob, "shadow_entities"))) return;
         boolean player = victim instanceof Player;
-        if (!player && (Afflictions.listed(victim, "shadow_entities") || !world.random.nextBoolean())) return;
+        if (!player && (Afflictions.listed(victim, "shadow_entities") || !world.getRandom().nextBoolean())) return;
         var form = player ? ShadowMob.Form.MONSTER : victim.getBbHeight() >= 2.2F ? ShadowMob.Form.BEAST
                 : victim.getBbHeight() >= 1.2F ? ShadowMob.Form.MONSTER : ShadowMob.Form.CREATURE;
         var shadow = AbyssalMobs.SHADOWS.get(form).get().create(world, null, victim.blockPosition(),
-                MobSpawnType.CONVERSION, false, false);
+                EntitySpawnReason.CONVERSION, false, false);
         if (shadow == null) return;
         shadow.copyPosition(victim);
         if (player || victim.hasCustomName()) shadow.setCustomName(victim.getName());

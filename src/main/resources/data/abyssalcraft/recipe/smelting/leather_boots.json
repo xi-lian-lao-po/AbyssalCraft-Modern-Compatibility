@@ -6,9 +6,7 @@
       "option": "smeltingRecipes"
     }
   ],
-  "ingredient": {
-    "item": "minecraft:leather_boots"
-  },
+  "ingredient": "minecraft:leather_boots",
   "result": {
     "id": "minecraft:leather"
   },

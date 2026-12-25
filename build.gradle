@@ -8,7 +8,7 @@ plugins {
 group = project.mod_group_id
 version = project.mod_version
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 repositories {
     mavenLocal()
@@ -55,7 +55,7 @@ sourceSets {
 }
 
 tasks.withType(JavaCompile).configureEach {
-    options.release = 21
+    options.release = 25
     options.encoding = 'UTF-8'
 }
 

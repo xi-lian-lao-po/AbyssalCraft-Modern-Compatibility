@@ -1,22 +1,29 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
+import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.*;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
+import org.jspecify.annotations.Nullable;
 import static net.minecraft.world.effect.MobEffects.*;
 
 final class Relics {
     record Engraving(String coin, int durability, float experience) {}
     static final Map<String, Engraving> DIES = new LinkedHashMap<>();
+    private static final TagKey<Item> DREADIUM_REPAIR = TagKey.create(Registries.ITEM,
+            Identifier.fromNamespaceAndPath(Catalog.NS, "repair/crystal_dreadium"));
     static {
         for (String row : Catalog.lines("engravings")) {
             String[] v = row.split(" ");
@@ -28,90 +35,91 @@ final class Relics {
         if (DIES.containsKey(id)) return new Die(DIES.get(id));
         return switch (id) {
             case "dreadhilt", "dreadkatana" -> {
-                Tier blade = new Blade(id.equals("dreadhilt"));
-                yield new SwordItem(blade, new Item.Properties().attributes(SwordItem.createAttributes(blade, 3, -2.4F)));
+                boolean hilt = id.equals("dreadhilt");
+                // 26.1.2 移除 SwordItem，使用 ToolMaterial + Item.Properties.sword 保留原始耐久、伤害与附魔值。
+                ToolMaterial blade = new ToolMaterial(BlockTags.INCORRECT_FOR_WOODEN_TOOL,
+                        hilt ? 200 : 1000, 1F, hilt ? 1F : 11F, hilt ? 0 : 14, DREADIUM_REPAIR);
+                yield new Item(Materials.itemProps().sword(blade, 3F, -2.4F));
             }
             case "cudgel" -> new Cudgel();
             case "soulreaper" -> new SoulReaper();
             case "interdimensionalcage" -> new DimensionalCage();
             case "configurator" -> new SpiritTablet();
             case "staff" -> new GatekeeperStaff();
-            case "eoa" -> new Item(new Item.Properties().stacksTo(1)) {
+            case "eoa" -> new Item(Materials.itemProps().stacksTo(1)) {
                 @Override public Component getName(ItemStack stack) {
                     return super.getName(stack).copy().withStyle(ChatFormatting.AQUA);
                 }
-                @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-                    lines.add(Component.translatable("tooltip.eoa"));
+                @SuppressWarnings("deprecation")
+                @Override public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
+                    lines.accept(Component.translatable("tooltip.eoa"));
                 }
             };
             case "corbow" -> new CoralArrow.Longbow();
             case "oc" -> new Catalyst();
             case "transmutationgem" -> new Gem();
-            case "gatekeeperessence" -> new Item(new Item.Properties()) {
+            case "gatekeeperessence" -> new Item(Materials.itemProps()) {
                 @Override public Component getName(ItemStack stack) {
                     return super.getName(stack).copy().withStyle(ChatFormatting.BLUE);
                 }
-                @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-                    lines.add(Component.translatable("tooltip.gatekeeperessence.1"));
-                    lines.add(Component.translatable("tooltip.gatekeeperessence.2"));
+                @SuppressWarnings("deprecation")
+                @Override public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
+                    lines.accept(Component.translatable("tooltip.gatekeeperessence.1"));
+                    lines.accept(Component.translatable("tooltip.gatekeeperessence.2"));
                 }
             };
             default -> Provisions.create(id);
         };
     }
 
-    private record Blade(boolean hilt) implements Tier {
-        @Override public int getUses() { return hilt ? 200 : 1000; }
-        @Override public float getSpeed() { return 1; }
-        @Override public float getAttackDamageBonus() { return hilt ? 1 : 11; }
-        @Override public TagKey<Block> getIncorrectBlocksForDrops() { return BlockTags.INCORRECT_FOR_WOODEN_TOOL; }
-        @Override public int getEnchantmentValue() { return hilt ? 0 : 14; }
-        @Override public Ingredient getRepairIngredient() { return Ingredient.of(Materials.items.get("crystal_dreadium").get()); }
-    }
-
     private static final class Die extends Item {
-        Die(Engraving die) { super(new Properties().durability(die.durability()).setNoRepair()); }
+        Die(Engraving die) { super(Materials.itemProps().durability(die.durability())); }
         @Override public int getMaxStackSize(ItemStack stack) { return stack.getDamageValue() == 0 ? 64 : 1; }
-        @Override public boolean isBookEnchantable(ItemStack stack, ItemStack book) { return false; }
-        @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-            lines.add(Component.literal((stack.getMaxDamage() - stack.getDamageValue()) + "/" + stack.getMaxDamage()));
+        @Override public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) { return false; }
+        @Override public boolean isPrimaryItemFor(ItemStack stack, Holder<Enchantment> enchantment) { return false; }
+        @SuppressWarnings("deprecation")
+        @Override public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
+            lines.accept(Component.literal((stack.getMaxDamage() - stack.getDamageValue()) + "/" + stack.getMaxDamage()));
         }
     }
 
     private static final class Gem extends Item {
-        Gem() { super(new Properties().durability(10).setNoRepair()); }
-        @Override public boolean hasCraftingRemainingItem(ItemStack stack) { return stack.getDamageValue() < stack.getMaxDamage(); }
-        @Override public ItemStack getCraftingRemainingItem(ItemStack stack) {
-            if (!hasCraftingRemainingItem(stack)) return ItemStack.EMPTY;
-            var result = stack.copyWithCount(1);
-            result.setDamageValue(stack.getDamageValue() + 1);
-            return result;
+        Gem() { super(Materials.itemProps().durability(10)); }
+        @Override public @Nullable ItemStackTemplate getCraftingRemainder(ItemInstance instance) {
+            ItemStack result = instance instanceof ItemStack stack ? stack.copyWithCount(1)
+                    : ((ItemStackTemplate) instance).create().copyWithCount(1);
+            if (result.getDamageValue() >= result.getMaxDamage()) return null;
+            result.setDamageValue(result.getDamageValue() + 1);
+            return ItemStackTemplate.fromNonEmptyStack(result);
         }
-        @Override public boolean isBookEnchantable(ItemStack stack, ItemStack book) { return false; }
+        @Override public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) { return false; }
+        @Override public boolean isPrimaryItemFor(ItemStack stack, Holder<Enchantment> enchantment) { return false; }
         @Override public boolean isFoil(ItemStack stack) { return true; }
         @Override public Component getName(ItemStack stack) { return super.getName(stack).copy().withStyle(ChatFormatting.AQUA); }
-        @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-            lines.add(Component.translatable("tooltip.corb"));
-            if (!flag.isAdvanced()) lines.add(Component.literal((stack.getMaxDamage() - stack.getDamageValue()) + "/" + stack.getMaxDamage()));
+        @SuppressWarnings("deprecation")
+        @Override public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
+            lines.accept(Component.translatable("tooltip.corb"));
+            if (!flag.isAdvanced()) lines.accept(Component.literal((stack.getMaxDamage() - stack.getDamageValue()) + "/" + stack.getMaxDamage()));
         }
     }
 
     private static final class Catalyst extends Item {
-        Catalyst() { super(new Properties()); }
+        Catalyst() { super(Materials.itemProps()); }
         @Override public boolean isFoil(ItemStack stack) { return true; }
         @Override public Component getName(ItemStack stack) { return super.getName(stack).copy().withStyle(ChatFormatting.DARK_RED); }
-        @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-            lines.add(Component.translatable("tooltip.oc"));
+        @SuppressWarnings("deprecation")
+        @Override public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
+            lines.accept(Component.translatable("tooltip.oc"));
         }
-        @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        @Override public InteractionResult use(Level level, Player player, InteractionHand hand) {
             var stack = player.getItemInHand(hand);
-            if (!level.isClientSide && Knowledge.catalyst(player)) {
-                for (var effect : List.of(DAMAGE_BOOST, NIGHT_VISION, INVISIBILITY, REGENERATION, MOVEMENT_SPEED,
-                        DAMAGE_RESISTANCE, FIRE_RESISTANCE, WATER_BREATHING, JUMP, DIG_SPEED, GLOWING))
+            if (!level.isClientSide() && Knowledge.catalyst(player)) {
+                for (var effect : List.of(STRENGTH, NIGHT_VISION, INVISIBILITY, REGENERATION, SPEED,
+                        RESISTANCE, FIRE_RESISTANCE, WATER_BREATHING, JUMP_BOOST, HASTE, GLOWING))
                     player.addEffect(new MobEffectInstance(effect, 600, 6, false, false));
                 stack.shrink(1);
             }
-            return InteractionResultHolder.pass(stack);
+            return InteractionResult.PASS;
         }
     }
 }

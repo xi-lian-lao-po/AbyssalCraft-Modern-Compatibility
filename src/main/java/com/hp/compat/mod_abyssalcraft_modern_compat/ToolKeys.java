@@ -2,6 +2,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
@@ -9,7 +10,8 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.lwjgl.glfw.GLFW;
 
 final class ToolKeys {
-    private static final String CATEGORY = "key.abyssalcraft.category";
+    private static final KeyMapping.Category CATEGORY =
+            KeyMapping.Category.register(Identifier.fromNamespaceAndPath(Catalog.NS, "category"));
     private static final KeyMapping STAFF = new KeyMapping("key.staff_mode.desc", GLFW.GLFW_KEY_M, CATEGORY);
     private static final KeyMapping CAPTURE = new KeyMapping("key.use_cage.desc", GLFW.GLFW_KEY_N, CATEGORY);
 
@@ -23,6 +25,7 @@ final class ToolKeys {
     }
     static void register(IEventBus bus) {
         bus.addListener((RegisterKeyMappingsEvent event) -> {
+            event.registerCategory(CATEGORY);
             event.register(STAFF);
             event.register(CAPTURE);
             event.register(TABLET);

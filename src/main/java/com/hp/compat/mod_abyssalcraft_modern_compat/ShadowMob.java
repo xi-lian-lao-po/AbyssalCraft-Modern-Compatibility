@@ -4,7 +4,7 @@ import java.time.LocalDate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
 import net.minecraft.world.*;
 import net.minecraft.world.damagesource.DamageSource;
@@ -18,6 +18,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.*;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
@@ -84,20 +86,20 @@ final class ShadowMob extends Monster {
     @Override protected SoundEvent getDeathSound() { return AbyssalMobs.SHADOW_DEATH.get(); }
     @Override protected SoundEvent getHurtSound(DamageSource source) { return AbyssalMobs.SHADOW_HIT.get(); }
 
-    @Override public boolean doHurtTarget(Entity target) {
+    @Override public boolean doHurtTarget(ServerLevel level, Entity target) {
         float attack = (float)getAttributeValue(Attributes.ATTACK_DAMAGE);
         if (form != Form.BEAST) {
             AbyssalMobs.pierce(this, target, attack * (form == Form.CREATURE ? 0.125F : 0.09375F));
-            return super.doHurtTarget(target);
+            return super.doHurtTarget(level, target);
         }
         swing(InteractionHand.MAIN_HAND);
         swing(InteractionHand.OFF_HAND);
-        boolean hit = super.doHurtTarget(target);
+        boolean hit = super.doHurtTarget(level, target);
         AbyssalMobs.pierce(this, target, attack*0.15F);
         return hit;
     }
 
-    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
+    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, EntitySpawnReason reason,
             SpawnGroupData group) {
         if (initialized) return group;
         var data = super.finalizeSpawn(world, difficulty, reason, group);
@@ -118,33 +120,33 @@ final class ShadowMob extends Monster {
     }
 
     @Override public void aiStep() {
-        if (level().isClientSide && SurfaceOres.ENTITY_PARTICLES.get()) {
+        if (level().isClientSide() && SurfaceOres.ENTITY_PARTICLES.get()) {
             float light = getLightLevelDependentMagicValue();
             if (light > 0.1F) for (int i = 0; i < 2*light; i++) {
                 level().addParticle(ParticleTypes.LARGE_SMOKE, getX() + (random.nextDouble()-0.5)*getBbWidth(),
                         getY() + random.nextDouble()*getBbHeight(), getZ() + (random.nextDouble()-0.5)*getBbWidth(), 0, 0, 0);
             }
         }
-        if (form == Form.BEAST && !level().isClientSide) breathe();
+        if (form == Form.BEAST && level() instanceof ServerLevel server) breathe(server);
         super.aiStep();
     }
 
-    private void breathe() {
+    private void breathe(ServerLevel server) {
         if (getTarget() != null && distanceToSqr(getTarget()) <= 64 && breath <= -300) breath = 100;
         if (breath > 0) {
             setDeltaMovement(getDeltaMovement().multiply(0.05, 1, 0.05));
-            level().broadcastEntityEvent(this, (byte)23);
+            server.broadcastEntityEvent(this, (byte)23);
             if (tickCount % 5 == 0)
-                level().playSound(null, BlockPos.containing(getX()+0.5, getEyeY(), getZ()+0.5), SoundEvents.GHAST_SHOOT,
+                server.playSound(null, BlockPos.containing(getX()+0.5, getEyeY(), getZ()+0.5), SoundEvents.GHAST_SHOOT,
                         getSoundSource(), 0.5F+random.nextFloat(), random.nextFloat()*0.7F+0.3F);
             LivingEntity target = lookTarget();
             if (target != null) {
-                var type = level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(Afflictions.SHADOW);
+                var type = server.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(Afflictions.SHADOW);
                 var source = new DamageSource(type);
-                for (var nearby : level().getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(2), LivingEntity::isAlive)) {
-                    if (random.nextInt(3) == 0) scorch(nearby, source, 100);
+                for (var nearby : server.getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(2), LivingEntity::isAlive)) {
+                    if (random.nextInt(3) == 0) scorch(server, nearby, source, 100);
                 }
-                scorch(target, source, 200);
+                scorch(server, target, source, 200);
             }
         }
         if (breath > Integer.MIN_VALUE) breath--;
@@ -181,13 +183,13 @@ final class ShadowMob extends Monster {
         return selected;
     }
 
-    private void scorch(LivingEntity target, DamageSource source, int duration) {
+    private void scorch(ServerLevel server, LivingEntity target, DamageSource source, int duration) {
         // 距离衰减超过有效范围后不传入负伤害。基础攻击力为十时近身上限为四点五。
         float scale = AbyssalMobs.hardcore.get() ? 0.05F : 0.1F;
         float damage = (float)getAttributeValue(Attributes.ATTACK_DAMAGE) * scale * (4.5F - distanceTo(target));
-        if (damage <= 0 || !target.hurt(source, damage)) return;
+        if (damage <= 0 || !target.hurtServer(server, source, damage)) return;
         target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, duration));
-        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, duration, 1));
+        target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, duration, 1));
     }
 
     @Override public void handleEntityEvent(byte event) {
@@ -203,14 +205,14 @@ final class ShadowMob extends Monster {
         }
     }
 
-    @Override public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putBoolean("AbyssalSpawnApplied", initialized);
-        if (form == Form.BEAST) tag.putInt("BreathTimer", breath);
+    @Override protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putBoolean("AbyssalSpawnApplied", initialized);
+        if (form == Form.BEAST) output.putInt("BreathTimer", breath);
     }
-    @Override public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        initialized = tag.getBoolean("AbyssalSpawnApplied");
-        if (form == Form.BEAST) breath = tag.getInt("BreathTimer");
+    @Override protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        initialized = input.getBooleanOr("AbyssalSpawnApplied", false);
+        if (form == Form.BEAST) breath = input.getIntOr("BreathTimer", 0);
     }
 }

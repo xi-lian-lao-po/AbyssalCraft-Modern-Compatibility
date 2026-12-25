@@ -6,9 +6,7 @@
       "option": "foodstuff"
     }
   ],
-  "ingredient": {
-    "item": "minecraft:egg"
-  },
+  "ingredient": "minecraft:egg",
   "result": {
     "id": "abyssalcraft:friedegg"
   },

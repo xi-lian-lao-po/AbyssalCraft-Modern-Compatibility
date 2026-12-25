@@ -1,10 +1,13 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.time.LocalDate;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.entity.monster.Monster;
@@ -17,14 +20,24 @@ import net.minecraft.world.level.block.Blocks;
 abstract class ArmedUndead extends Monster {
     protected ArmedUndead(EntityType<? extends Monster> type, Level level) { super(type, level); }
 
-    @Override public boolean wantsToPickUp(ItemStack stack) {
-        return super.wantsToPickUp(stack) && !AbyssalMobs.blacklist.get().contains(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+    @Override public boolean wantsToPickUp(ServerLevel level, ItemStack stack) {
+        return super.wantsToPickUp(level, stack) && !AbyssalMobs.blacklist.get().contains(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
     }
 
-    protected boolean wasteland() { return level().dimension().location().toString().equals(GatewayRoute.WORLDS.get(1)); }
+    protected boolean wasteland() { return level().dimension().identifier().toString().equals(GatewayRoute.WORLDS.get(1)); }
+
+    private boolean burningInSun() {
+        if (!level().isClientSide() && level().environmentAttributes().getValue(EnvironmentAttributes.MONSTERS_BURN, position())) {
+            float brightness = getLightLevelDependentMagicValue();
+            var pos = BlockPos.containing(getX(), getEyeY(), getZ());
+            boolean wet = isInWaterOrRain() || isInPowderSnow || wasInPowderSnow;
+            return brightness > 0.5F && random.nextFloat() * 30.0F < (brightness - 0.4F) * 2.0F && !wet && level().canSeeSky(pos);
+        }
+        return false;
+    }
 
     protected void sunlight(int seconds) {
-        if (!level().isClientSide && !isBaby() && !wasteland() && isSunBurnTick()) {
+        if (!level().isClientSide() && !isBaby() && !wasteland() && burningInSun()) {
             ItemStack head = getItemBySlot(EquipmentSlot.HEAD);
             if (head.isEmpty()) igniteForSeconds(seconds);
             else if (head.isDamageableItem() && random.nextBoolean()) {
@@ -40,7 +53,7 @@ abstract class ArmedUndead extends Monster {
     private void equip(EquipmentSlot slot, Item item) {
         if (item != null && (slot == EquipmentSlot.MAINHAND || getItemBySlot(slot).isEmpty())) {
             var registries = level().registryAccess();
-            var pool = registries.registryOrThrow(Registries.ENCHANTMENT).getTag(EnchantmentTags.IN_ENCHANTING_TABLE);
+            var pool = registries.lookupOrThrow(Registries.ENCHANTMENT).get(EnchantmentTags.IN_ENCHANTING_TABLE);
             setItemSlot(slot, EnchantmentHelper.enchantItem(random, new ItemStack(item), 5 + random.nextInt(18) / 10, registries, pool));
         }
     }

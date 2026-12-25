@@ -6,9 +6,7 @@
       "option": "smeltingRecipes"
     }
   ],
-  "ingredient": {
-    "item": "minecraft:leather_chestplate"
-  },
+  "ingredient": "minecraft:leather_chestplate",
   "result": {
     "id": "minecraft:leather"
   },

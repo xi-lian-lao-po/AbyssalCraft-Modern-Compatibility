@@ -1,8 +1,6 @@
 {
   "type": "minecraft:smelting",
-  "ingredient": {
-    "item": "abyssalcraft:nitreore"
-  },
+  "ingredient": "abyssalcraft:nitreore",
   "result": {
     "id": "abyssalcraft:nitre"
   },

@@ -4,6 +4,7 @@ import java.util.*;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.*;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.*;
 import net.minecraft.world.effect.*;
@@ -29,8 +30,8 @@ final class Afflictions extends MobEffect {
     static final ResourceKey<DamageType> DREAD_DAMAGE = damage("dread"), ACID = damage("shoggoth_acid");
     static final ResourceKey<DamageType> CORAL_DAMAGE = damage("coralium"), ANTI_DAMAGE = damage("antimatter");
     static final ResourceKey<DamageType> SHADOW = damage("shadow");
-    static final EffectCure CORAL_CURE = EffectCure.get("abyssalcraft_coralium_antidote");
-    static final EffectCure DREAD_CURE = EffectCure.get("abyssalcraft_dread_antidote");
+    // 26.1.2 移除了 EffectCure，改用线程标记配合 MobEffectEvent.Remove 阻止牛奶清除珊瑚/恐惧瘟疫。
+    private static final ThreadLocal<Boolean> CURING = new ThreadLocal<>();
     static final DeferredHolder<MobEffect, Afflictions> CORAL = EFFECTS.register("cplague", () -> new Afflictions(CORAL_DAMAGE, 0x00FFFF));
     static final DeferredHolder<MobEffect, Afflictions> DREAD = EFFECTS.register("dplague", () -> new Afflictions(DREAD_DAMAGE, 0xAD1313));
     static final DeferredHolder<MobEffect, Afflictions> ANTI = EFFECTS.register("antimatter", () -> new Afflictions(ANTI_DAMAGE, 0xFFFFFF));
@@ -38,10 +39,10 @@ final class Afflictions extends MobEffect {
             UUID.fromString("08f3211c-d425-47fd-afd8-f0e7f94152c4"));
     private static final Map<String, ModConfigSpec.ConfigValue<List<? extends String>>> LISTS = new HashMap<>();
     private static final Map<String, TagKey<EntityType<?>>> TYPES = new HashMap<>();
-    private static final Set<ResourceLocation> EXCLUDED = Set.of(id("dreadlands"), id("omothol"), id("dark_realm"));
+    private static final Set<Identifier> EXCLUDED = Set.of(id("dreadlands"), id("omothol"), id("dark_realm"));
     private final ResourceKey<DamageType> damage;
 
-    private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath(Catalog.NS, path); }
+    private static Identifier id(String path) { return Identifier.fromNamespaceAndPath(Catalog.NS, path); }
     private static ResourceKey<DamageType> damage(String name) { return ResourceKey.create(Registries.DAMAGE_TYPE, id(name)); }
 
     private Afflictions(ResourceKey<DamageType> damage, int color) {
@@ -54,7 +55,7 @@ final class Afflictions extends MobEffect {
                 "antimatter_immunity", "omothol_entities", "demon_animals", "anti_entities", "shadow_entities")) {
             TYPES.put(name, TagKey.create(Registries.ENTITY_TYPE, id(name)));
             LISTS.put(name, config.defineListAllowEmpty(name, List.<String>of(),
-                    value -> value instanceof String str && ResourceLocation.tryParse(str) != null));
+                    value -> value instanceof String str && Identifier.tryParse(str) != null));
         }
     }
 
@@ -78,9 +79,31 @@ final class Afflictions extends MobEffect {
             builder.addMix(d, Items.GLOWSTONE_DUST, ds);
         });
         registerPurgeRules(NeoForge.EVENT_BUS);
+        NeoForge.EVENT_BUS.addListener(Afflictions::onRemove);
         NeoForge.EVENT_BUS.addListener(Afflictions::onAttack);
         NeoForge.EVENT_BUS.addListener(Afflictions::onHurt);
         NeoForge.EVENT_BUS.addListener(Afflictions::onDeath);
+    }
+
+    // 仅供解药等受控途径清除对应瘟疫效果。
+    static void cure(LivingEntity entity, boolean dread) {
+        CURING.set(true);
+        try {
+            entity.removeEffect(dread ? DREAD : CORAL);
+        } finally {
+            CURING.remove();
+        }
+    }
+
+    private static void onRemove(MobEffectEvent.Remove event) {
+        var effect = event.getEffect();
+        if (!effect.is(CORAL.getKey()) && !effect.is(DREAD.getKey())) return;
+        if (Boolean.TRUE.equals(CURING.get())) return;
+        // 阻止牛奶等调用 removeAllEffects 清除珊瑚/恐惧瘟疫，保留头盔等直接 removeEffect 的免疫移除。
+        boolean fromClearAll = StackWalker.getInstance().walk(frames -> frames.anyMatch(
+                frame -> frame.getClassName().equals("net.minecraft.world.entity.LivingEntity")
+                        && frame.getMethodName().equals("removeAllEffects")));
+        if (fromClearAll) event.setCanceled(true);
     }
 
     private static DeferredHolder<Potion, Potion> potion(String path, String key, Holder<MobEffect> effect, int duration, int level) {
@@ -91,7 +114,7 @@ final class Afflictions extends MobEffect {
 
     static boolean listed(LivingEntity e, String name) {
         if (name.equals("shadow_entities") && e instanceof Shoggoth mob && mob.variant() == 4) return true;
-        if (CompatMessages.listed(name, e.getType()) || e.getType().is(TYPES.get(name))) return true;
+        if (CompatMessages.listed(name, e.getType()) || e.getType().builtInRegistryHolder().is(TYPES.get(name))) return true;
         var names = LISTS.get(name).get();
         return !names.isEmpty() && names.contains(EntityType.getKey(e.getType()).toString());
     }
@@ -116,34 +139,23 @@ final class Afflictions extends MobEffect {
         return this == CORAL.get() ? CORAL : this == DREAD.get() ? DREAD : ANTI;
     }
 
-    @Override public void fillEffectCures(Set<EffectCure> cures, MobEffectInstance effectInstance) {
-        if (this == ANTI.get()) {
-            super.fillEffectCures(cures, effectInstance);
-            return;
-        }
-        // 珊瑚瘟疫和恐惧瘟疫只能由对应解药清除，不可被牛奶解除。
-        cures.clear();
-        cures.add(this == CORAL.get() ? CORAL_CURE : DREAD_CURE);
-    }
-
     @Override public boolean shouldApplyEffectTickThisTick(int duration, int amplifier) { return true; }
 
-    @Override public boolean applyEffectTick(LivingEntity entity, int amplifier) {
-        if (entity.level().isClientSide) return true;
+    @Override public boolean applyEffectTick(ServerLevel serverLevel, LivingEntity entity, int amplifier) {
         boolean dread = this == DREAD.get();
         if (this != ANTI.get() && entity.tickCount % (dread ? 100 : 200) == 0
                 && entity.getRandom().nextFloat() > (dread ? 0.3F : 0.7F) && !purged(entity)) spread(entity, dread);
         if (dread && entity.tickCount % 100 == 0 && !SurfaceOres.DISABLE_DREAD_SPREAD.get()
-                && (amplifier > 0 || AbyssalMobs.hardcore.get()) && entity.level() instanceof net.minecraft.server.level.ServerLevel world)
-            RitualTerrain.plague(world, entity.blockPosition());
+                && (amplifier > 0 || AbyssalMobs.hardcore.get()))
+            RitualTerrain.plague(serverLevel, entity.blockPosition());
         if (this != ANTI.get() && entity.tickCount % 200 == 0 && entity instanceof Player p)
             Knowledge.unlock(p, "misc", dread ? "dread_plague" : "coralium_plague");
         if (immune(entity) || protectedByArmor(entity)) return true;
         // 原作先取余再位移，高等级瘟疫会产生连续的伤害窗口。
         if (this == ANTI.get() || ((entity.tickCount % (dread ? 25 : 40)) >> amplifier) == 0) {
-            var type = entity.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(damage);
+            var type = serverLevel.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(damage);
             boolean alive = entity.isAlive();
-            if (entity.hurt(new DamageSource(type), this == ANTI.get() ? 5 : dread ? 1 : 2)
+            if (entity.hurtServer(serverLevel, new DamageSource(type), this == ANTI.get() ? 5 : dread ? 1 : 2)
                     && this == ANTI.get() && alive && entity.isDeadOrDying()) Antimatter.convert(entity);
         }
         if (dread && entity instanceof Player p) p.causeFoodExhaustion(0.025F * (amplifier + 2));
@@ -160,7 +172,7 @@ final class Afflictions extends MobEffect {
         bus.addListener((BonemealEvent event) -> {
             var level = event.getLevel();
             if (!level.getBiome(event.getPos()).is(PURGED)) return;
-            if (!level.isClientSide && event.getState().getBlock() instanceof net.minecraft.world.level.block.BonemealableBlock
+            if (!level.isClientSide() && event.getState().getBlock() instanceof net.minecraft.world.level.block.BonemealableBlock
                     && event.getStack().isStackable()) event.getStack().shrink(1);
             event.setCanceled(true);
         });
@@ -169,8 +181,8 @@ final class Afflictions extends MobEffect {
             var context = event.getContext();
             var level = context.getLevel();
             if (level.getBiome(event.getPos()).is(PURGED)) {
-                if (!level.isClientSide && !event.isSimulated() && event.getPlayer() != null)
-                    event.getHeldItemStack().hurtAndBreak(1, event.getPlayer(), LivingEntity.getSlotForHand(context.getHand()));
+                if (!level.isClientSide() && !event.isSimulated() && event.getPlayer() != null)
+                    event.getHeldItemStack().hurtAndBreak(1, event.getPlayer(), context.getHand().asEquipmentSlot());
                 event.setCanceled(true);
             } else if (event.getState().is(Vegetation.block("dreadgrass")) || event.getState().is(Vegetation.block("dreadlandsdirt"))) {
                 event.setFinalState(net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState());
@@ -178,10 +190,10 @@ final class Afflictions extends MobEffect {
         });
         bus.addListener((CanPlayerSleepEvent event) -> {
             if (event.getLevel().getBiome(event.getPos()).is(PURGED))
-                event.setProblem(Player.BedSleepingProblem.NOT_POSSIBLE_HERE);
+                event.setProblem(Player.BedSleepingProblem.OTHER_PROBLEM);
         });
         bus.addListener((PlayerSetSpawnEvent event) -> {
-            var server = event.getEntity().getServer();
+            var server = event.getEntity().level().getServer();
             if (server == null || event.getNewSpawn() == null) return;
             var level = server.getLevel(event.getSpawnLevel());
             if (level != null && level.getBiome(event.getNewSpawn()).is(PURGED)) event.setCanceled(true);
@@ -208,7 +220,7 @@ final class Afflictions extends MobEffect {
 
     private static void onAttack(LivingIncomingDamageEvent event) {
         LivingEntity target = event.getEntity();
-        if (target.level().isClientSide) return;
+        if (target.level().isClientSide()) return;
         var damage = event.getSource();
         var attacker = damage.getEntity() instanceof LivingEntity source ? source : null;
         if (radiation(damage) && DREAD.get().immune(target)) {
@@ -236,9 +248,9 @@ final class Afflictions extends MobEffect {
 
     private static void onHurt(LivingDamageEvent.Pre event) {
         var target = event.getEntity();
-        if (target.level().isClientSide || !(event.getSource().getEntity() instanceof LivingEntity attacker)) return;
+        if (target.level().isClientSide() || !(event.getSource().getEntity() instanceof LivingEntity attacker)) return;
         // 数据驱动 light_pierce 已对 #abyssalcraft:shadow_entities 生效，这里仅补足动态暗影变体（如暗影修格斯与 IMC 注册体）。
-        if (event.getSource().getDirectEntity() == attacker && !target.getType().is(TYPES.get("shadow_entities"))
+        if (event.getSource().getDirectEntity() == attacker && !target.getType().builtInRegistryHolder().is(TYPES.get("shadow_entities"))
                 && listed(target, "shadow_entities")) {
             int pierce = EnchantmentsAC.level(attacker.getMainHandItem(), EnchantmentsAC.LIGHT);
             if (pierce > 0) event.setNewDamage(event.getNewDamage() + 2.5F * pierce
@@ -260,11 +272,11 @@ final class Afflictions extends MobEffect {
 
     private static void onDeath(LivingDeathEvent event) {
         LivingEntity entity = event.getEntity();
-        if (entity.level().isClientSide || purged(entity)) return;
+        if (entity.level().isClientSide() || purged(entity)) return;
         if (entity.hasEffect(CORAL)) CORAL.get().release(entity);
         if (entity.hasEffect(DREAD)) DREAD.get().release(entity);
         else if (listed(entity, "dread_carriers") && !listed(entity, "demon_animals")
-                && !EXCLUDED.contains(entity.level().dimension().location())) DREAD.get().cloud(entity);
+                && !EXCLUDED.contains(entity.level().dimension().identifier())) DREAD.get().cloud(entity);
     }
 
     private void release(LivingEntity entity) {

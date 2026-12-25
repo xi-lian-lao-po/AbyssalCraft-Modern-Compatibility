@@ -14,7 +14,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 final class DarklandsConversion {
     private static final ResourceKey<Biome> DARKLANDS = ResourceKey.create(Registries.BIOME,
-            ResourceLocation.fromNamespaceAndPath(Catalog.NS, "darklands"));
+            Identifier.fromNamespaceAndPath(Catalog.NS, "darklands"));
     static final Map<Block, String> REPLACEMENTS = replacements();
     private long origin;
     private String dimension = "";
@@ -56,11 +56,15 @@ final class DarklandsConversion {
         waiting.clear();
         finished.clear();
         retry = 0;
-        if (!tag.contains("AreaOrigin", 4) || !tag.contains("AreaDimension", 8)) return;
-        origin = tag.getLong("AreaOrigin");
-        dimension = tag.getString("AreaDimension");
-        for (int index : tag.getIntArray("Conversion")) if (index >= 0 && index < 289) waiting.set(index);
-        for (int index : tag.getIntArray("Converted")) if (index >= 0 && index < 289) finished.set(index);
+        if (!tag.contains("AreaOrigin") || !tag.contains("AreaDimension")) return;
+        origin = tag.getLongOr("AreaOrigin", 0L);
+        dimension = tag.getStringOr("AreaDimension", "");
+        tag.getIntArray("Conversion").ifPresent(arr -> {
+            for (int index : arr) if (index >= 0 && index < 289) waiting.set(index);
+        });
+        tag.getIntArray("Converted").ifPresent(arr -> {
+            for (int index : arr) if (index >= 0 && index < 289) finished.set(index);
+        });
     }
     void write(CompoundTag tag) {
         if (!pending()) return;
@@ -74,7 +78,7 @@ final class DarklandsConversion {
     }
     float start(ServerLevel world, BlockPos pos) {
         origin = pos.asLong();
-        dimension = world.dimension().location().toString();
+        dimension = world.dimension().identifier().toString();
         retry = 0;
         int dark = 0;
         for (int i = 0; i < 289; i++) {
@@ -84,7 +88,7 @@ final class DarklandsConversion {
             else waiting.set(i);
         }
         for (int i = waiting.nextSetBit(0); i >= 0; i = waiting.nextSetBit(i + 1)) {
-            if (world.random.nextInt(289) > dark) waiting.clear(i);
+            if (world.getRandom().nextInt(289) > dark) waiting.clear(i);
             else dark++;
         }
         return dark / 289F;
@@ -92,7 +96,7 @@ final class DarklandsConversion {
 
     boolean step(ServerLevel world, BlockPos pos) {
         // 未完成的地形转换只在最初的位置续作，搬迁设备不能转移任务。
-        if (origin != pos.asLong() || !dimension.equals(world.dimension().location().toString())) {
+        if (origin != pos.asLong() || !dimension.equals(world.dimension().identifier().toString())) {
             waiting.clear();
             finished.clear();
             return true;
@@ -136,7 +140,7 @@ final class DarklandsConversion {
     }
 
     private void applyBiomes(ServerLevel world, BlockPos pos) {
-        var dark = world.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(DARKLANDS);
+        var dark = world.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(DARKLANDS);
         Set<Long> cells = new HashSet<>();
         Set<ChunkAccess> chunks = new LinkedHashSet<>();
         for (int i = finished.nextSetBit(0); i >= 0; i = finished.nextSetBit(i + 1)) {
@@ -151,7 +155,7 @@ final class DarklandsConversion {
         for (var chunk : chunks) {
             chunk.fillBiomesFromNoise((x, y, z, sampler) -> cells.contains(BlockPos.asLong(x, 0, z)) ? dark : chunk.getNoiseBiome(x, y, z),
                     source.randomState().sampler());
-            chunk.setUnsaved(true);
+            chunk.markUnsaved();
         }
         source.chunkMap.resendBiomesForChunks(new ArrayList<>(chunks));
     }

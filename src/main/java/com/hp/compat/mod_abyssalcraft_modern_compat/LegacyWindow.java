@@ -13,7 +13,7 @@ abstract class LegacyWindow {
     static void each(WorldGenLevel world, BoundingBox boundingBox, BoundingBox clip, ChunkPos chunk, BiConsumer<BoundingBox, Random> action) {
         // 旧填充窗口向东南偏移八格。对四个窗口局部重放，仅向当前区块写入，防止跨区块重复产生矿车。
         for (int dx = -1; dx <= 0; dx++) for (int dz = -1; dz <= 0; dz++) {
-            int cx = chunk.x + dx, cz = chunk.z + dz, x = cx * 16 + 8, z = cz * 16 + 8;
+            int cx = chunk.x() + dx, cz = chunk.z() + dz, x = cx * 16 + 8, z = cz * 16 + 8;
             if (!boundingBox.intersects(x, z, x + 15, z + 15)) continue;
             Random rng = new Random(world.getSeed());
             long a = rng.nextLong() / 2 * 2 + 1, b = rng.nextLong() / 2 * 2 + 1;

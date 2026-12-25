@@ -2,7 +2,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -20,7 +20,7 @@ final class DarklandsRuins extends Feature<NoneFeatureConfiguration> {
     static void configure(ModConfigSpec.Builder cfg) {
         enabled = cfg.define("generateDarklandsStructures", true);
         excluded = cfg.defineListAllowEmpty("structureDimensionBlacklist",List.<String>of(),
-                e -> e instanceof String name && ResourceLocation.tryParse(name) != null);
+                e -> e instanceof String name && Identifier.tryParse(name) != null);
     }
     private boolean matches(WorldGenLevel world, BlockPos center, int distance, BlockState expected) {
         return world.getBlockState(center) == expected && world.getBlockState(center.north(distance)) == expected
@@ -31,8 +31,8 @@ final class DarklandsRuins extends Feature<NoneFeatureConfiguration> {
         var world = context.level();
         var rng = context.random();
         var origin = context.origin();
-        if (!enabled.get() || !world.getLevel().dimensionType().natural()
-                || excluded.get().contains(world.getLevel().dimension().location().toString())
+        if (!enabled.get() || !SurfaceOres.natural(world.getLevel().dimensionType())
+                || excluded.get().contains(world.getLevel().dimension().identifier().toString())
                 || !world.getBiome(origin.atY(0)).is(DarklandsFeatures.REGION)) return false;
         boolean placed = false;
         for (int n = 0; n < POOLS.length; n++) {

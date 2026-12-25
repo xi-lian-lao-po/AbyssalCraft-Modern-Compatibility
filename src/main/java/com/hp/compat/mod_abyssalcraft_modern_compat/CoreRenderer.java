@@ -1,32 +1,47 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
-import net.minecraft.client.renderer.entity.*;
-import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.BlockModelRenderState;
+import net.minecraft.client.renderer.block.BlockModelResolver;
+import net.minecraft.client.renderer.block.model.BlockDisplayContext;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.TntMinecartRenderer;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.util.Mth;
 
-final class CoreRenderer extends EntityRenderer<OblivionCore.Primed> {
-    private final BlockRenderDispatcher models;
+final class CoreRenderer extends EntityRenderer<OblivionCore.Primed, CoreRenderer.State> {
+    private static final BlockDisplayContext DISPLAY = BlockDisplayContext.create();
+    private final BlockModelResolver models;
+
+    static final class State extends EntityRenderState {
+        final BlockModelRenderState block = new BlockModelRenderState();
+        float fuse;
+    }
 
     CoreRenderer(EntityRendererProvider.Context context) {
         super(context);
         shadowRadius = 0.5F;
-        models = context.getBlockRenderDispatcher();
+        models = context.getBlockModelResolver();
     }
-    @Override public ResourceLocation getTextureLocation(OblivionCore.Primed core) { return TextureAtlas.LOCATION_BLOCKS; }
-    @Override public void render(OblivionCore.Primed core, float yaw, float partial, PoseStack pose, MultiBufferSource buffer, int light) {
-        float amount = Mth.clamp(1 - (core.getFuse() - partial + 1) / 10F, 0, 1);
+    @Override public State createRenderState() { return new State(); }
+    @Override public void extractRenderState(OblivionCore.Primed core, State state, float partial) {
+        super.extractRenderState(core, state, partial);
+        state.fuse = core.getFuse() - partial + 1F;
+        models.update(state.block, Vegetation.block(core.complete() ? "odb" : "odbcore").defaultBlockState(), DISPLAY);
+    }
+    @Override public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        float amount = Mth.clamp(1 - state.fuse / 10F, 0, 1);
         float scale = 1 + amount * amount * amount * amount * 0.3F;
         pose.pushPose();
         pose.translate(0, 0.5, 0);
         pose.scale(scale, scale, scale);
         pose.translate(-0.5, -0.5, -0.5);
-        TntMinecartRenderer.renderWhiteSolidBlock(models, Vegetation.block(core.complete() ? "odb" : "odbcore").defaultBlockState(),
-                pose, buffer, light, core.getFuse() / 5 % 2 == 0);
+        TntMinecartRenderer.submitWhiteSolidBlock(state.block, pose, collector, state.lightCoords,
+                (int)state.fuse / 5 % 2 == 0, state.outlineColor);
         pose.popPose();
-        super.render(core, yaw, partial, pose, buffer, light);
+        super.submit(state, pose, collector, camera);
     }
 }

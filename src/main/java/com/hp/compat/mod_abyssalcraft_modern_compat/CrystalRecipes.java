@@ -4,7 +4,7 @@ import java.util.*;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.alchemy.*;
@@ -26,11 +26,11 @@ final class CrystalRecipes {
 
     private static Item item(String name) {
         if (name.equals("-")) return Items.AIR;
-        var key = ResourceLocation.parse(name);
+        var key = Identifier.parse(name);
         if (!BuiltInRegistries.ITEM.containsKey(key)) throw new IllegalArgumentException("Unregistered crystallizer item: " + name);
-        return BuiltInRegistries.ITEM.get(key);
+        return BuiltInRegistries.ITEM.getValue(key);
     }
-    private static TagKey<Item> tag(String name) { return TagKey.create(Registries.ITEM, ResourceLocation.parse(name)); }
+    private static TagKey<Item> tag(String name) { return TagKey.create(Registries.ITEM, Identifier.parse(name)); }
     static void prepare() {
         for (String line : Catalog.lines("crystallizer_fuels")) {
             var v = line.split(" ");

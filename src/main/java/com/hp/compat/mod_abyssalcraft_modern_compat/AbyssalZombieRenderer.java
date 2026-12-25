@@ -1,23 +1,31 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import net.minecraft.client.model.AbstractZombieModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.monster.zombie.AbstractZombieModel;
+import net.minecraft.client.renderer.entity.ArmorModelSet;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.state.ZombieRenderState;
+import net.minecraft.resources.Identifier;
 
-final class AbyssalZombieRenderer extends HumanoidMobRenderer<AbyssalZombie, AbyssalZombieRenderer.Model> {
-    static final class Model extends AbstractZombieModel<AbyssalZombie> {
+final class AbyssalZombieRenderer extends HumanoidMobRenderer<AbyssalZombie, ZombieRenderState, AbyssalZombieRenderer.Model> {
+    static final class Model extends AbstractZombieModel<ZombieRenderState> {
         Model(ModelPart part) { super(part); }
-        @Override public boolean isAggressive(AbyssalZombie zombie) { return zombie.isAggressive(); }
     }
-    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "textures/model/abyssal_zombie.png");
+    private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(Catalog.NS, "textures/model/abyssal_zombie.png");
     AbyssalZombieRenderer(EntityRendererProvider.Context ctx) {
-        super(ctx, new Model(ctx.bakeLayer(ModelLayers.ZOMBIE)), 0.5F);
-        addLayer(new HumanoidArmorLayer<>(this, new Model(ctx.bakeLayer(ModelLayers.ZOMBIE_INNER_ARMOR)),
-                new Model(ctx.bakeLayer(ModelLayers.ZOMBIE_OUTER_ARMOR)), ctx.getModelManager()));
+        super(ctx, new Model(ctx.bakeLayer(ModelLayers.ZOMBIE)), new Model(ctx.bakeLayer(ModelLayers.ZOMBIE_BABY)), 0.5F);
+        addLayer(new HumanoidArmorLayer<>(this,
+                ArmorModelSet.bake(ModelLayers.ZOMBIE_ARMOR, ctx.getModelSet(), Model::new),
+                ArmorModelSet.bake(ModelLayers.ZOMBIE_BABY_ARMOR, ctx.getModelSet(), Model::new),
+                ctx.getEquipmentRenderer()));
     }
-    @Override public ResourceLocation getTextureLocation(AbyssalZombie mob) { return TEXTURE; }
+    @Override public ZombieRenderState createRenderState() { return new ZombieRenderState(); }
+    @Override public void extractRenderState(AbyssalZombie entity, ZombieRenderState state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        state.isAggressive = entity.isAggressive();
+    }
+    @Override public Identifier getTextureLocation(ZombieRenderState state) { return TEXTURE; }
 }

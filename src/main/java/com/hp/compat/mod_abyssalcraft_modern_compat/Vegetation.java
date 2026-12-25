@@ -23,57 +23,55 @@ final class Vegetation {
     static Block create(String id) {
         return switch (id) {
             case "dltsapling", "dreadsapling" -> new SaplingBlock(grower(id.equals("dreadsapling")),
-                    Properties.ofFullCopy(Blocks.OAK_SAPLING));
-            case "dltleaves", "dreadleaves" -> new LeavesBlock(Properties.ofFullCopy(Blocks.OAK_LEAVES)
-                    .mapColor(id.equals("dltleaves") ? MapColor.COLOR_BLUE : MapColor.COLOR_RED).strength(0.2F, 1)) {
+                    Materials.blockProps(Properties.ofFullCopy(Blocks.OAK_SAPLING)));
+            case "dltleaves", "dreadleaves" -> new TintedParticleLeavesBlock(0.01F, Materials.blockProps(Properties.ofFullCopy(Blocks.OAK_LEAVES)
+                    .mapColor(id.equals("dltleaves") ? MapColor.COLOR_BLUE : MapColor.COLOR_RED).strength(0.2F, 1))) {
                 @Override public int getFlammability(BlockState state, BlockGetter level, BlockPos pos, Direction side) { return 60; }
                 @Override public int getFireSpreadSpeed(BlockState state, BlockGetter level, BlockPos pos, Direction side) { return 30; }
             };
             case "wastelandsthorn" -> new Thorn();
-            case "luminousthistle" -> new SandPlant(Properties.ofFullCopy(Blocks.DANDELION).lightLevel(s -> 7));
+            case "luminousthistle" -> new SandPlant(Materials.blockProps(Properties.ofFullCopy(Blocks.DANDELION).lightLevel(s -> 7)));
             case "abyssalsand" -> new Sand();
-            case "fusedabyssalsand" -> new Block(Properties.of().mapColor(MapColor.COLOR_LIGHT_GREEN).strength(0.5F, 2.5F).sound(SoundType.SAND));
+            case "fusedabyssalsand" -> new Block(Materials.blockProps().mapColor(MapColor.COLOR_LIGHT_GREEN).strength(0.5F, 2.5F).sound(SoundType.SAND));
             case "dreadgrass" -> new DreadGrass();
-            case "dreadlandsdirt" -> new Block(Properties.of().mapColor(MapColor.COLOR_RED).sound(SoundType.GRAVEL).strength(0.4F, 2));
+            case "dreadlandsdirt" -> new Block(Materials.blockProps().mapColor(MapColor.COLOR_RED).sound(SoundType.GRAVEL).strength(0.4F, 2));
             default -> throw new IllegalArgumentException(id);
         };
     }
 
     private static TreeGrower grower(boolean dread) {
         ResourceKey<ConfiguredFeature<?, ?>> tree = ResourceKey.create(Registries.CONFIGURED_FEATURE,
-                ResourceLocation.fromNamespaceAndPath(Catalog.NS, dread ? "dreadlands_tree" : "darklands_oak"));
+                Identifier.fromNamespaceAndPath(Catalog.NS, dread ? "dreadlands_tree" : "darklands_oak"));
         return new TreeGrower(Catalog.PREFIX + (dread ? "dreadlands_tree" : "darklands_oak"),
                 Optional.empty(), Optional.of(tree), Optional.empty());
     }
 
     private static class SandPlant extends BushBlock {
-        private static final MapCodec<SandPlant> CODEC = simpleCodec(SandPlant::new);
         SandPlant(Properties properties) { super(properties); }
-        @Override protected MapCodec<? extends BushBlock> codec() { return CODEC; }
+        @Override public MapCodec<BushBlock> codec() { return super.codec(); }
         @Override protected boolean mayPlaceOn(BlockState soil, BlockGetter level, BlockPos pos) {
             return soil.is(block("abyssalsand")) || soil.is(block("fusedabyssalsand")) || super.mayPlaceOn(soil, level, pos);
         }
     }
 
     private static final class Thorn extends SandPlant {
-        private static final MapCodec<Thorn> CODEC = simpleCodec(p -> new Thorn());
-        Thorn() { super(Properties.ofFullCopy(Blocks.DEAD_BUSH).sound(SoundType.GRASS)); }
-        @Override protected MapCodec<? extends BushBlock> codec() { return CODEC; }
-        @Override public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
-            if (!level.isClientSide && entity instanceof Player player && player.getItemBySlot(EquipmentSlot.FEET).isEmpty()
-                    && player.getItemBySlot(EquipmentSlot.LEGS).isEmpty()) player.hurt(level.damageSources().cactus(), 1);
+        Thorn() { super(Materials.blockProps(Properties.ofFullCopy(Blocks.DEAD_BUSH).sound(SoundType.GRASS))); }
+        @Override protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity,
+                InsideBlockEffectApplier effectApplier, boolean isPrecise) {
+            if (level instanceof ServerLevel server && entity instanceof Player player && player.getItemBySlot(EquipmentSlot.FEET).isEmpty()
+                    && player.getItemBySlot(EquipmentSlot.LEGS).isEmpty()) player.hurtServer(server, server.damageSources().cactus(), 1);
         }
     }
 
     private static boolean exposed(BlockGetter level, BlockPos pos) {
-        return level.getBlockState(pos).getLightBlock(level, pos) <= 2;
+        return level.getBlockState(pos).getLightDampening() <= 2;
     }
 
     private static final class Sand extends Block {
-        private static final ResourceLocation WASTELAND = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "abyssal_wasteland");
-        Sand() { super(Properties.of().mapColor(MapColor.SAND).strength(0.5F, 2.5F).sound(SoundType.SAND).randomTicks()); }
-        @Override public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-            if (!level.dimension().location().equals(WASTELAND) || !level.isAreaLoaded(pos, 3) || random.nextInt(10) != 0) return;
+        private static final Identifier WASTELAND = Identifier.fromNamespaceAndPath(Catalog.NS, "abyssal_wasteland");
+        Sand() { super(Materials.blockProps().mapColor(MapColor.SAND).strength(0.5F, 2.5F).sound(SoundType.SAND).randomTicks()); }
+        @Override protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+            if (!level.dimension().identifier().equals(WASTELAND) || !level.isAreaLoaded(pos, 3) || random.nextInt(10) != 0) return;
             BlockPos above = pos.above();
             if (level.getFluidState(above).isEmpty() && exposed(level, above))
                 level.setBlockAndUpdate(pos, block("fusedabyssalsand").defaultBlockState());
@@ -81,8 +79,8 @@ final class Vegetation {
     }
 
     private static final class DreadGrass extends GrassBlock {
-        DreadGrass() { super(Properties.ofFullCopy(Blocks.GRASS_BLOCK).mapColor(MapColor.COLOR_RED).strength(0.4F).sound(SoundType.GRASS)); }
-        @Override public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        DreadGrass() { super(Materials.blockProps(Properties.ofFullCopy(Blocks.GRASS_BLOCK).mapColor(MapColor.COLOR_RED).strength(0.4F).sound(SoundType.GRASS))); }
+        @Override protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
             if (!level.isAreaLoaded(pos, 3)) return;
             Block dirt = block("dreadlandsdirt");
             if (level.getMaxLocalRawBrightness(pos.above()) < 4 && !exposed(level, pos.above())) {

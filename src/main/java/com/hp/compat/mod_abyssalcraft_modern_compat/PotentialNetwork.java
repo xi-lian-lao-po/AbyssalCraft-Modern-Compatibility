@@ -37,7 +37,7 @@ final class PotentialNetwork {
             BlockPos point = worldPosition.offset(x, -y, z);
             EnergyNode node = collector(world, point);
             if (node == null) continue;
-            node.extract(node.stored() / (world.random.nextInt(4) == 0 ? 1 : 4));
+            node.extract(node.stored() / (world.getRandom().nextInt(4) == 0 ? 1 : 4));
             world.sendParticles(ParticleTypes.LARGE_SMOKE, point.getX() + 0.5, point.getY() + 0.75,
                     point.getZ() + 0.5, 3, 0.2, 0.3, 0.2, 0);
             drained = true;
@@ -62,7 +62,7 @@ final class PotentialNetwork {
         float sent = 0;
         outer: for (BlockPos point : collectors) {
             if (sent >= available) break;
-            if (world.random.nextInt(period) != 0) continue;
+            if (world.getRandom().nextInt(period) != 0) continue;
             EnergyNode target = collector(world, point);
             if (target == null || target.room() <= 0) continue;
             for (Direction face : Direction.values()) if (collector(world, point.relative(face)) != null) continue outer;
@@ -84,7 +84,7 @@ final class PotentialNetwork {
     }
 
     static boolean receive(Level level, BlockPos pos, int id, int data) {
-        if (level != null && level.isClientSide) {
+        if (level != null && level.isClientSide()) {
             int bits = (id & 255) | ((data & 255) << 8);
             int scale = 1 + (bits >>> 15);
             EnergyMote.emit(level, pos, ((bits & 31) - 16) * scale, (((bits >>> 5) & 31) - 16) * scale,

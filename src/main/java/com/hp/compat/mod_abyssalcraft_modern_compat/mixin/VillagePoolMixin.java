@@ -4,7 +4,7 @@ import com.hp.compat.mod_abyssalcraft_modern_compat.VillagePalette;
 import com.mojang.datafixers.util.Either;
 import java.util.Optional;
 import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.pools.*;
@@ -18,7 +18,7 @@ abstract class VillagePoolMixin {
     @Unique private boolean abyssalcraftCompat$village;
 
     @Inject(method = "<init>", at = @At("RETURN"), remap = false)
-    private void abyssalcraftCompat$identify(Either<ResourceLocation, StructureTemplate> template,
+    private void abyssalcraftCompat$identify(Either<Identifier, StructureTemplate> template,
             Holder<StructureProcessorList> processors, StructureTemplatePool.Projection projection,
             Optional<LiquidSettings> liquidSettings, CallbackInfo callback) {
         abyssalcraftCompat$village = template.left().filter(id -> id.getNamespace().equals("minecraft")

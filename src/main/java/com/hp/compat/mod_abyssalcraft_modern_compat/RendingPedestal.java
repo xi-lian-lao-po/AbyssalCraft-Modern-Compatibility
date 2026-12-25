@@ -19,7 +19,7 @@ final class RendingPedestal {
     int value(int i) { return gathered[i]; }
 
     void read(CompoundTag tag) {
-        for (int i = 0; i < ORDER.length; i++) gathered[i] = Math.max(0, tag.getInt(ORDER[i].key));
+        for (int i = 0; i < ORDER.length; i++) gathered[i] = Math.max(0, tag.getIntOr(ORDER[i].key, 0));
     }
     void write(CompoundTag tag) {
         for (int i = 0; i < ORDER.length; i++)
@@ -58,16 +58,17 @@ final class RendingPedestal {
     }
 
     private void drainNearby(Level level, BlockPos pos, EnergyNode node, int amount) {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel server)) return;
         Set<Integer> seen = new HashSet<>();
         for (Entity hit : level.getEntities(null, new AABB(pos).inflate(15, 3, 15))) {
             Entity parent = hit instanceof PartEntity<?> part ? part.getParent() : hit;
-            if (!(parent instanceof LivingEntity entity) || !entity.isAlive() || entity.getType().is(Tags.EntityTypes.BOSSES)
+            if (!(parent instanceof LivingEntity entity) || !entity.isAlive() || entity.getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES)
                     || !seen.add(entity.getId())) continue;
             float cost = entity.getMaxHealth() * 0.5F;
             if (node.stored() < cost) continue;
             for (int i = 0; i < ORDER.length; i++) {
                 if (!ORDER[i].matches(entity)) continue;
-                if (available(node, i) && hit.hurt(level.damageSources().generic(), amount)) {
+                if (available(node, i) && hit.hurtServer(server, server.damageSources().generic(), amount)) {
                     node.extract(cost);
                     gathered[i] += amount;
                 }

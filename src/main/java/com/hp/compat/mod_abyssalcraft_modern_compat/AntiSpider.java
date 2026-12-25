@@ -2,6 +2,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.*;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
 import net.minecraft.world.*;
 import net.minecraft.world.damagesource.DamageSource;
@@ -11,8 +12,8 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.*;
 import net.minecraft.world.entity.ai.navigation.*;
-import net.minecraft.world.entity.animal.IronGolem;
-import net.minecraft.world.entity.monster.Spider;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.Blocks;
@@ -51,13 +52,13 @@ final class AntiSpider extends AntiBeast {
             @Override public boolean canUse() { return getLightLevelDependentMagicValue() < .5F && super.canUse(); }
         });
     }
-    @Override protected SpawnGroupData initializeGroup(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
+    @Override protected SpawnGroupData initializeGroup(ServerLevelAccessor world, DifficultyInstance difficulty, EntitySpawnReason reason,
             SpawnGroupData group) {
         var rng = world.getRandom();
         if (rng.nextInt(100) == 0) {
-            var rider = AbyssalMobs.ANTI_SKELETON.get().create(level());
+            var rider = AbyssalMobs.ANTI_SKELETON.get().create(level(), reason);
             if (rider != null) {
-                rider.moveTo(getX(), getY(), getZ(), getYRot(), 0);
+                rider.snapTo(getX(), getY(), getZ(), getYRot(), 0);
                 rider.finalizeSpawn(world, difficulty, reason, null);
                 rider.startRiding(this);
             }
@@ -76,7 +77,7 @@ final class AntiSpider extends AntiBeast {
         super.defineSynchedData(builder);
         builder.define(CLIMB, false);
     }
-    @Override public void tick() { super.tick(); if (!level().isClientSide) entityData.set(CLIMB, horizontalCollision); }
+    @Override public void tick() { super.tick(); if (!level().isClientSide()) entityData.set(CLIMB, horizontalCollision); }
     @Override public boolean onClimbable() { return entityData.get(CLIMB); }
     @Override protected PathNavigation createNavigation(Level world) { return new WallClimberNavigation(this, world); }
     @Override protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
@@ -91,9 +92,9 @@ final class AntiSpider extends AntiBeast {
     @Override public void makeStuckInBlock(BlockState state, Vec3 speed) {
         if (!state.is(Blocks.COBWEB)) super.makeStuckInBlock(state, speed);
     }
-    @Override public boolean doHurtTarget(Entity target) {
+    @Override public boolean doHurtTarget(ServerLevel level, Entity target) {
         AbyssalMobs.pierce(this, target, (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * .75F);
-        return super.doHurtTarget(target);
+        return super.doHurtTarget(level, target);
     }
     @Override protected void doPush(Entity other) {
         if (!Antimatter.collide(this, other, Spider.class)) super.doPush(other);

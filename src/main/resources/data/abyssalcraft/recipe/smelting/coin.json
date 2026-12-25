@@ -1,8 +1,6 @@
 {
   "type": "minecraft:smelting",
-  "ingredient": {
-    "item": "abyssalcraft:coin"
-  },
+  "ingredient": "abyssalcraft:coin",
   "result": {
     "id": "minecraft:iron_ingot",
     "count": 4

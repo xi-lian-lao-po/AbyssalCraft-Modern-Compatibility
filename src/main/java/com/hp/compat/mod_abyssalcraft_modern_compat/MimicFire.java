@@ -7,27 +7,30 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules;
 
 final class MimicFire extends FireBlock {
     private static final Direction[] BURN_ORDER = {Direction.EAST, Direction.WEST, Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH};
 
-    MimicFire() { super(Properties.ofFullCopy(Blocks.FIRE).noLootTable()); }
-    @Override public String getDescriptionId() { return Blocks.FIRE.getDescriptionId(); }
+    MimicFire() {
+        super(Materials.blockProps(Properties.ofFullCopy(Blocks.FIRE).noLootTable())
+                .overrideDescription(Blocks.FIRE.getDescriptionId()));
+    }
     @Override public boolean isBurning(BlockState state, BlockGetter world, BlockPos pos) { return true; }
-    @Override public BlockState updateShape(BlockState state, Direction face, BlockState neighbor, LevelAccessor world,
-            BlockPos pos, BlockPos other) {
+    @Override protected BlockState updateShape(BlockState state, LevelReader world, ScheduledTickAccess ticks,
+            BlockPos pos, Direction face, BlockPos other, BlockState neighbor, RandomSource random) {
         // 原版的邻居更新会按基底重新选择原版火或灵魂火，拟态火必须保留自身和年龄。
         return canSurvive(state, world, pos) ? getStateForPlacement(world, pos).setValue(AGE, state.getValue(AGE))
                 : Blocks.AIR.defaultBlockState();
     }
-    @Override public void onPlace(BlockState state, Level world, BlockPos pos, BlockState old, boolean moving) {
+    @Override protected void onPlace(BlockState state, Level world, BlockPos pos, BlockState old, boolean moving) {
         if (old.is(this)) return;
-        world.scheduleTick(pos, this, 1 + world.random.nextInt(10));
+        world.scheduleTick(pos, this, 1 + world.getRandom().nextInt(10));
         super.onPlace(state, world, pos, old, moving);
     }
 
-    @Override public void tick(BlockState state, ServerLevel world, BlockPos pos, RandomSource random) {
-        if (!world.getGameRules().getBoolean(GameRules.RULE_DOFIRETICK)) return;
+    @Override protected void tick(BlockState state, ServerLevel world, BlockPos pos, RandomSource random) {
+        if (world.getGameRules().get(GameRules.FIRE_SPREAD_RADIUS_AROUND_PLAYER) == 0) return;
         if (!canSurvive(state, world, pos) || world.isRaining() && isNearRain(world, pos)) {
             world.removeBlock(pos, false);
             return;
@@ -50,7 +53,7 @@ final class MimicFire extends FireBlock {
             return;
         }
         if (random.nextFloat() >= .2F) return;
-        boolean humid = world.getBiome(pos).is(BiomeTags.INCREASED_FIRE_BURNOUT);
+        boolean humid = world.environmentAttributes().getValue(net.minecraft.world.attribute.EnvironmentAttributes.INCREASED_FIRE_BURNOUT, pos);
         for (var dir : BURN_ORDER) {
             var at = pos.relative(dir);
             var block = world.getBlockState(at);

@@ -1,8 +1,8 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.*;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
@@ -16,6 +16,8 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 abstract class DreadServant extends Monster {
@@ -48,7 +50,7 @@ abstract class DreadServant extends Monster {
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
 
-    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
+    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, EntitySpawnReason reason,
             SpawnGroupData group) {
         if (initialized) return group;
         var result = super.finalizeSpawn(world, difficulty, reason, group);
@@ -59,20 +61,20 @@ abstract class DreadServant extends Monster {
         setHealth(getMaxHealth());
         return result;
     }
-    @Override public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putBoolean("AbyssalSpawnApplied", initialized);
+    @Override protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putBoolean("AbyssalSpawnApplied", initialized);
     }
-    @Override public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        initialized = tag.getBoolean("AbyssalSpawnApplied");
+    @Override protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        initialized = input.getBooleanOr("AbyssalSpawnApplied", false);
     }
 
     static final class Fist extends DreadServant {
         Fist(EntityType<? extends Fist> type, Level level) { super(type, level); }
-        @Override public boolean doHurtTarget(Entity target) {
+        @Override public boolean doHurtTarget(ServerLevel level, Entity target) {
             AbyssalMobs.pierce(this, target, (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * .2F);
-            return super.doHurtTarget(target);
+            return super.doHurtTarget(level, target);
         }
         @Override protected void playStepSound(BlockPos pos, BlockState state) { playSound(SoundEvents.SPIDER_STEP, .15F, 1); }
     }
@@ -80,8 +82,8 @@ abstract class DreadServant extends Monster {
     static final class Spawn extends DreadServant {
         private static final EntityDataAccessor<Boolean> CLIMB = SynchedEntityData.defineId(Spawn.class, EntityDataSerializers.BOOLEAN);
         Spawn(EntityType<? extends Spawn> type, Level level) { super(type, level); }
-        @Override public boolean doHurtTarget(Entity target) {
-            boolean hit = super.doHurtTarget(target);
+        @Override public boolean doHurtTarget(ServerLevel level, Entity target) {
+            boolean hit = super.doHurtTarget(level, target);
             if (hit && target instanceof LivingEntity victim) victim.addEffect(new MobEffectInstance(Afflictions.DREAD, 100));
             AbyssalMobs.pierce(this, target, (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * .1875F);
             return hit;
@@ -92,11 +94,11 @@ abstract class DreadServant extends Monster {
         }
         @Override public void tick() {
             super.tick();
-            if (!level().isClientSide) entityData.set(CLIMB, horizontalCollision);
+            if (!level().isClientSide()) entityData.set(CLIMB, horizontalCollision);
         }
         @Override protected PathNavigation createNavigation(Level world) { return new WallClimberNavigation(this, world); }
         @Override public boolean onClimbable() { return entityData.get(CLIMB); }
-        @Override public boolean causeFallDamage(float distance, float multiplier, DamageSource damage) { return false; }
+        @Override public boolean causeFallDamage(double distance, float multiplier, DamageSource damage) { return false; }
         @Override public float getVoicePitch() { return random.nextFloat() - random.nextFloat() * .2F + .6F; }
         @Override protected SoundEvent getAmbientSound() { return AbyssalMobs.SPAWN_IDLE.get(); }
         @Override protected SoundEvent getHurtSound(DamageSource damage) { return AbyssalMobs.SPAWN_HIT.get(); }

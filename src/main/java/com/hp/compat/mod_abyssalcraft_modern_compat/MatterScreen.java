@@ -1,19 +1,21 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 
 final class MatterScreen extends AbstractContainerScreen<MatterMenu> {
-    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Catalog.NS,
+    private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(Catalog.NS,
             "textures/gui/container/materializer.png");
     private boolean dragging;
 
     MatterScreen(MatterMenu menu, Inventory inventory, Component title) { super(menu, inventory, title); }
-    @Override protected void renderLabels(GuiGraphics graphics, int x, int y) {
+    @Override protected void extractLabels(GuiGraphicsExtractor graphics, int x, int y) {
         var heading = title;
         var lower = playerInventoryTitle;
         int quote = menu.quote();
@@ -22,20 +24,17 @@ final class MatterScreen extends AbstractContainerScreen<MatterMenu> {
             heading = Component.literal(lines.get(0));
             if (lines.size() > 1) lower = Component.literal(lines.get(1));
         }
-        graphics.drawString(font, heading, (imageWidth - font.width(heading)) / 2, 6, 4210752, false);
-        graphics.drawString(font, lower, 8, imageHeight - 94, 4210752, false);
+        graphics.text(font, heading, (imageWidth - font.width(heading)) / 2, 6, 0xFF404040, false);
+        graphics.text(font, lower, 8, imageHeight - 94, 0xFF404040, false);
     }
-    @Override protected void renderBg(GuiGraphics g, float partial, int mouseX, int mouseY) {
-        g.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight);
+    @Override public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float partial) {
+        super.extractBackground(g, mouseX, mouseY, partial);
+        g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, leftPos, topPos, 0F, 0F, imageWidth, imageHeight, 256, 256);
         int range = menu.maxOffset();
         int scroll = range > 0 ? Math.min(39, 39 * menu.offset() / range) : 0;
-        g.blit(TEXTURE, leftPos + 151, topPos + 15 + scroll, range > 0 ? 176 : 188, 14, 12, 15);
-        if (menu.quote() > 0) g.blit(TEXTURE, leftPos - 17, topPos + 2, 176, 29, 15, 22);
-    }
-    @Override public void render(GuiGraphics graphics, int x, int y, float partial) {
-        renderBackground(graphics, x, y, partial);
-        super.render(graphics, x, y, partial);
-        renderTooltip(graphics, x, y);
+        g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, leftPos + 151, topPos + 15 + scroll,
+                range > 0 ? 176F : 188F, 14F, 12, 15, 256, 256);
+        if (menu.quote() > 0) g.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, leftPos - 17, topPos + 2, 176F, 29F, 15, 22, 256, 256);
     }
 
     private void scroll(int row) {
@@ -51,22 +50,23 @@ final class MatterScreen extends AbstractContainerScreen<MatterMenu> {
         scroll(menu.offset() - (int)Math.signum(scrollY));
         return true;
     }
-    @Override public boolean mouseClicked(double x, double y, int button) {
-        if (button == 0 && menu.maxOffset() > 0 && x >= leftPos + 151 && x < leftPos + 163
+    @Override public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        double x = event.x(), y = event.y();
+        if (event.button() == 0 && menu.maxOffset() > 0 && x >= leftPos + 151 && x < leftPos + 163
                 && y >= topPos + 15 && y < topPos + 69) {
             dragging = true;
             drag(y);
             return true;
         }
-        return super.mouseClicked(x, y, button);
+        return super.mouseClicked(event, doubleClick);
     }
-    @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
-        if (!dragging) return super.mouseDragged(x, y, button, dx, dy);
-        drag(y);
+    @Override public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+        if (!dragging) return super.mouseDragged(event, dx, dy);
+        drag(event.y());
         return true;
     }
-    @Override public boolean mouseReleased(double x, double y, int button) {
-        if (!dragging) return super.mouseReleased(x, y, button);
+    @Override public boolean mouseReleased(MouseButtonEvent event) {
+        if (!dragging) return super.mouseReleased(event);
         dragging = false;
         return true;
     }

@@ -6,9 +6,7 @@
       "option": "smeltingRecipes"
     }
   ],
-  "ingredient": {
-    "item": "abyssalcraft:ethaxiumhelmet"
-  },
+  "ingredient": "abyssalcraft:ethaxiumhelmet",
   "result": {
     "id": "abyssalcraft:nugget_ethaxium"
   },

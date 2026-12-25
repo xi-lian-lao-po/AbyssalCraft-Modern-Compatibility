@@ -1,8 +1,6 @@
 {
   "type": "minecraft:smelting",
-  "ingredient": {
-    "item": "abyssalcraft:abypcorore"
-  },
+  "ingredient": "abyssalcraft:abypcorore",
   "result": {
     "id": "abyssalcraft:cpearl"
   },

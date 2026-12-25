@@ -1,8 +1,6 @@
 {
   "type": "minecraft:smelting",
-  "ingredient": {
-    "item": "abyssalcraft:abytinore"
-  },
+  "ingredient": "abyssalcraft:abytinore",
   "result": {
     "id": "abyssalcraft:tiningot"
   },

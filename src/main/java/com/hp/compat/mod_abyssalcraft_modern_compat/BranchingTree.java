@@ -30,7 +30,7 @@ final class BranchingTree extends Feature<NoneFeatureConfiguration> {
         int height = random.nextInt(3) + 9;
         int drop = random.nextInt(3);
         int branches = random.nextInt(8) + 4;
-        if (root.getY() + height + 2 >= world.getMaxBuildHeight() || root.getY() <= world.getMinBuildHeight()) return false;
+        if (root.getY() + height + 2 > world.getMaxY() || root.getY() <= world.getMinY()) return false;
         BlockState soil = world.getBlockState(root.below());
         boolean red = soil.is(block("dreadgrass")) || soil.is(block("dreadlandsdirt")) || soil.is(block("dreadstone"));
         if (!(dread && red) && !soil.is(Blocks.DIRT) && !soil.is(Blocks.GRASS_BLOCK)

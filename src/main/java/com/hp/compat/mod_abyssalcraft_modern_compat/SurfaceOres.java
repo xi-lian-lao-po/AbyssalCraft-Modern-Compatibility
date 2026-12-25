@@ -21,7 +21,7 @@ final class SurfaceOres extends Feature<NoneFeatureConfiguration> {
     private static final ModConfigSpec.Builder CONFIG = new ModConfigSpec.Builder();
     private static final ModConfigSpec.ConfigValue<java.util.List<? extends String>> ORE_BLACKLIST =
             CONFIG.defineListAllowEmpty("oreGenDimBlacklist", java.util.List.<String>of(),
-                    value -> value instanceof String id && net.minecraft.resources.ResourceLocation.tryParse(id) != null);
+                    value -> value instanceof String id && net.minecraft.resources.Identifier.tryParse(id) != null);
     static final ModConfigSpec.BooleanValue NUCLEAR_ANTI = CONFIG.define("nuclearAntimatterExplosions", false);
     static final ModConfigSpec.IntValue ANTI_SIZE = CONFIG.defineInRange("antimatterExplosionSize", 80, 40, 200);
     static final ModConfigSpec.IntValue ODB_SIZE = CONFIG.defineInRange("odbExplosionSize", 160, 80, 800);
@@ -90,10 +90,18 @@ final class SurfaceOres extends Feature<NoneFeatureConfiguration> {
         container.registerConfig(ModConfig.Type.COMMON, spec);
     }
 
+    // 26.1.2 已移除 DimensionType#natural()，改按固定时间、天空光照与床规则还原自然维度判定。
+    static boolean natural(net.minecraft.world.level.dimension.DimensionType type) {
+        return !type.hasFixedTime() && type.hasSkyLight()
+                && !type.attributes().applyModifier(
+                        net.minecraft.world.attribute.EnvironmentAttributes.BED_RULE,
+                        net.minecraft.world.attribute.EnvironmentAttributes.BED_RULE.defaultValue()).explodes();
+    }
+
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
         var dimension = ctx.level().getLevel().dimension();
-        if (!ctx.level().dimensionType().natural() || ORE_BLACKLIST.get().stream().anyMatch(
-                id -> dimension.location().equals(net.minecraft.resources.ResourceLocation.tryParse(id)))) return false;
+        if (!natural(ctx.level().dimensionType()) || ORE_BLACKLIST.get().stream().anyMatch(
+                id -> dimension.identifier().equals(net.minecraft.resources.Identifier.tryParse(id)))) return false;
         boolean placed = false;
         if (CORALIUM.get()) {
             int attempts = VEINS.get();

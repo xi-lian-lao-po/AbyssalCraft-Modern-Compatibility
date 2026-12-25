@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.*;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.common.SpecialPlantable;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
@@ -42,20 +43,20 @@ final class RitualTerrain extends SavedData {
     private final Map<Long, Set<Long>> infected = new HashMap<>();
 
     static void plague(ServerLevel world, BlockPos center) {
-        String dimension = world.dimension().location().toString();
+        String dimension = world.dimension().identifier().toString();
         if (dimension.equals("abyssalcraft:dark_realm") || dimension.equals("abyssalcraft:omothol")) return;
         var queue = get(world);
         for (int qx = QuartPos.fromBlock(center.getX()-1); qx <= QuartPos.fromBlock(center.getX()+1); qx++)
             for (int qz = QuartPos.fromBlock(center.getZ()-1); qz <= QuartPos.fromBlock(center.getZ()+1); qz++) {
-                long key = ChunkPos.asLong(qx >> 2, qz >> 2);
+                long key = ChunkPos.pack(qx >> 2, qz >> 2);
                 queue.infected.computeIfAbsent(key, ignored -> new HashSet<>()).add(BlockPos.asLong(qx,0,qz));
             }
     }
 
     private void flushPlague(ServerLevel world) {
         if (infected.isEmpty()) return;
-        var registry = world.registryAccess().registryOrThrow(Registries.BIOME);
-        var target = registry.getHolderOrThrow(ResourceKey.create(Registries.BIOME, ResourceLocation.parse("abyssalcraft:dreadlands")));
+        var registry = world.registryAccess().lookupOrThrow(Registries.BIOME);
+        var target = registry.getOrThrow(ResourceKey.create(Registries.BIOME, Identifier.parse("abyssalcraft:dreadlands")));
         for (var entry : infected.entrySet()) {
             long key = entry.getKey();
             var chunk = world.getChunkSource().getChunkNow(ChunkPos.getX(key), ChunkPos.getZ(key));
@@ -63,7 +64,7 @@ final class RitualTerrain extends SavedData {
             Map<Long, Holder<Biome>> cells = new HashMap<>();
             for (long column : entry.getValue()) {
                 var p = BlockPos.of(column);
-                String biome = chunk.getNoiseBiome(p.getX(), 0, p.getZ()).unwrapKey().orElseThrow().location().toString();
+                String biome = chunk.getNoiseBiome(p.getX(), 0, p.getZ()).unwrapKey().orElseThrow().identifier().toString();
                 if (!DREAD.contains(biome) && !biome.equals("abyssalcraft:purged")) cells.put(column, target);
             }
             writeBiomes(world, chunk, cells);
@@ -72,22 +73,24 @@ final class RitualTerrain extends SavedData {
     }
 
     private final Deque<Job> jobs = new ArrayDeque<>();
+    private static final SavedDataType<RitualTerrain> TYPE = StackData.savedData(
+            "abyssalcraft_ritual_terrain", RitualTerrain::new, RitualTerrain::load, RitualTerrain::save);
     private static RitualTerrain get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(RitualTerrain::new, RitualTerrain::load), "abyssalcraft_ritual_terrain");
+        return level.getDataStorage().computeIfAbsent(TYPE);
     }
-    private static RitualTerrain load(CompoundTag data, HolderLookup.Provider registries) {
+    private static RitualTerrain load(CompoundTag data) {
         RitualTerrain state = new RitualTerrain();
-        for (var tag : data.getList("Jobs", Tag.TAG_COMPOUND)) {
-            var row = (CompoundTag)tag;
+        for (var tag : data.getListOrEmpty("Jobs")) {
+            if (!(tag instanceof CompoundTag row)) continue;
             Deque<Long> chunks = new ArrayDeque<>();
-            for (long id : row.getLongArray("Chunks")) chunks.add(id);
-            if (!chunks.isEmpty()) state.jobs.add(new Job(BlockPos.of(row.getLong("Origin")), row.getString("Mode"),
-                    row.getInt("Radius"), row.getString("Replacement"), row.getBoolean("Alternate"), chunks));
+            for (long id : row.getLongArray("Chunks").orElse(new long[0])) chunks.add(id);
+            if (!chunks.isEmpty()) state.jobs.add(new Job(BlockPos.of(row.getLongOr("Origin", 0L)), row.getStringOr("Mode", ""),
+                    row.getIntOr("Radius", 0), row.getStringOr("Replacement", ""), row.getBooleanOr("Alternate", false), chunks));
         }
         return state;
     }
-    @Override public CompoundTag save(CompoundTag data, HolderLookup.Provider registries) {
+    private CompoundTag save() {
+        CompoundTag data = new CompoundTag();
         ListTag entries = new ListTag();
         for (Job job : jobs) {
             var row = new CompoundTag();
@@ -96,7 +99,7 @@ final class RitualTerrain extends SavedData {
             row.putInt("Radius", job.radius);
             row.putString("Replacement", job.replacement);
             row.putBoolean("Alternate", job.alternate);
-            row.putLongArray("Chunks", new ArrayList<>(job.chunks));
+            row.putLongArray("Chunks", job.chunks.stream().mapToLong(Long::longValue).toArray());
             entries.add(row);
         }
         data.put("Jobs", entries);
@@ -104,12 +107,12 @@ final class RitualTerrain extends SavedData {
     }
 
     static boolean prepare(ServerLevel level, RitualNode node, String mode) {
-        if ((mode.equals("purging") || mode.equals("curing")) && level.dimension().location().toString().equals("abyssalcraft:dreadlands")) return false;
+        if ((mode.equals("purging") || mode.equals("curing")) && level.dimension().identifier().toString().equals("abyssalcraft:dreadlands")) return false;
         BlockPos origin = node.getBlockPos();
         boolean found = false;
         for (int x = -24; x <= 24; x++) for (int z = -24; z <= 24; z++) {
             var p = origin.offset(x, 0, z);
-            String biome = level.getBiome(p).unwrapKey().orElseThrow().location().toString();
+            String biome = level.getBiome(p).unwrapKey().orElseThrow().identifier().toString();
             if (!mode.equals("curing")) {
                 if (replacement(mode, biome, false, "") != null) return true;
             } else if (DREAD.contains(biome)) found = true;
@@ -131,9 +134,9 @@ final class RitualTerrain extends SavedData {
         BlockPos p = node.getBlockPos();
         var chunks = new ArrayDeque<Long>();
         for (int x = (p.getX() - r) >> 4; x <= (p.getX() + r) >> 4; x++)
-            for (int z = (p.getZ() - r) >> 4; z <= (p.getZ() + r) >> 4; z++) chunks.add(ChunkPos.asLong(x, z));
+            for (int z = (p.getZ() - r) >> 4; z <= (p.getZ() + r) >> 4; z++) chunks.add(ChunkPos.pack(x, z));
         RitualTerrain queue = get(world);
-        queue.jobs.add(new Job(p, id, r, node.context.getString("Replacement"), id.equals("corruption") && world.random.nextBoolean(), chunks));
+        queue.jobs.add(new Job(p, id, r, node.context.getStringOr("Replacement", ""), id.equals("corruption") && world.getRandom().nextBoolean(), chunks));
         queue.setDirty();
     }
 
@@ -178,16 +181,16 @@ final class RitualTerrain extends SavedData {
     }
 
     private static void apply(ServerLevel world, Job job, LevelChunk chunk) {
-        var registry = world.registryAccess().registryOrThrow(Registries.BIOME);
+        var registry = world.registryAccess().lookupOrThrow(Registries.BIOME);
         Map<Long, Holder<Biome>> cells = new HashMap<>();
         int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
         for (int dx = 0; dx < 16; dx += 4) for (int dz = 0; dz < 16; dz += 4) {
             int x = x0 + dx, z = z0 + dz;
             int qx = QuartPos.fromBlock(x), qz = QuartPos.fromBlock(z);
-            String current = chunk.getNoiseBiome(qx, QuartPos.fromBlock(job.origin.getY()), qz).unwrapKey().orElseThrow().location().toString();
+            String current = chunk.getNoiseBiome(qx, QuartPos.fromBlock(job.origin.getY()), qz).unwrapKey().orElseThrow().identifier().toString();
             String next = replacement(job.mode, current, job.alternate, job.replacement);
             if (next == null) continue;
-            var biome = registry.getHolder(ResourceKey.create(Registries.BIOME, ResourceLocation.parse(next)));
+            var biome = registry.get(ResourceKey.create(Registries.BIOME, Identifier.parse(next)));
             if (biome.isEmpty()) continue;
             int minX = Math.max(x, job.origin.getX() - job.radius), maxX = Math.min(x + 3, job.origin.getX() + job.radius);
             int minZ = Math.max(z, job.origin.getZ() - job.radius), maxZ = Math.min(z + 3, job.origin.getZ() + job.radius);
@@ -199,7 +202,7 @@ final class RitualTerrain extends SavedData {
                 for (var entity : world.getEntitiesOfClass(LivingEntity.class, cure ? box.inflate(3, 0, 3) : box)) {
                     if (!entity.isAlive()) continue;
                     if (cure) {
-                        if (Afflictions.listed(entity, "dread_carriers")) entity.kill();
+                        if (Afflictions.listed(entity, "dread_carriers")) entity.kill(world);
                     } else if (!(entity instanceof Player)) entity.discard();
                 }
                 if (cure) continue;
@@ -217,7 +220,7 @@ final class RitualTerrain extends SavedData {
             var changed = cells.get(BlockPos.asLong(x, 0, z));
             return changed == null ? chunk.getNoiseBiome(x, y, z) : changed;
         }, source.randomState().sampler());
-        chunk.setUnsaved(true);
+        chunk.markUnsaved();
         source.chunkMap.resendBiomesForChunks(List.of(chunk));
     }
 
@@ -237,7 +240,7 @@ final class RitualTerrain extends SavedData {
                 if (purge) {
                     if (state.hasBlockEntity() || state.getDestroySpeed(world, pos) < 0) continue;
                     var block = state.getBlock();
-                    boolean plant = block instanceof BushBlock || block instanceof SpecialPlantable
+                    boolean plant = block instanceof VegetationBlock || block instanceof SpecialPlantable
                             || block instanceof SugarCaneBlock || block instanceof CactusBlock
                             || block instanceof BambooStalkBlock || block instanceof NetherWartBlock;
                     out = (plant || !state.isCollisionShapeFullBlock(world, pos)
@@ -258,7 +261,7 @@ final class RitualTerrain extends SavedData {
             if (state.is(Blocks.STONE)) return null;
             String key = DarklandsConversion.REPLACEMENTS.get(state.getBlock());
             if (key == null || OPTIONS.containsKey(key) && !ModuleOption.enabled(OPTIONS.get(key))) return null;
-            if (key.equals("dltlog") && world.random.nextInt(10) == 0) key = "dltlog2";
+            if (key.equals("dltlog") && world.getRandom().nextInt(10) == 0) key = "dltlog2";
             var output = Vegetation.block(key).withPropertiesOf(state);
             if (output.hasProperty(Construction.BARK) && (state.is(Blocks.OAK_WOOD) || state.is(Blocks.BIRCH_WOOD)
                     || state.is(Blocks.JUNGLE_WOOD) || state.is(Blocks.SPRUCE_WOOD))) output = output.setValue(Construction.BARK, true);

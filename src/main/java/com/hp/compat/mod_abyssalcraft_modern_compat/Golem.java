@@ -2,7 +2,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.time.LocalDate;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
@@ -16,6 +16,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 abstract class Golem extends Monster {
     private boolean initialized;
@@ -45,11 +47,11 @@ abstract class Golem extends Monster {
             }
         }
     }
-    @Override public boolean doHurtTarget(Entity target) {
+    @Override public boolean doHurtTarget(ServerLevel level, Entity target) {
         boolean dreadling = this instanceof Dreadling;
         float power = (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue();
         if (!dreadling) AbyssalMobs.pierce(this, target, power * .1875F);
-        boolean hit = super.doHurtTarget(target);
+        boolean hit = super.doHurtTarget(level, target);
         if (dreadling) {
             if (hit && target instanceof LivingEntity victim && !Afflictions.DREAD.get().immune(victim))
                 victim.addEffect(new MobEffectInstance(Afflictions.DREAD, 100));
@@ -57,7 +59,7 @@ abstract class Golem extends Monster {
         }
         return hit;
     }
-    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason,
+    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, EntitySpawnReason reason,
             SpawnGroupData group) {
         if (initialized) return group;
         var result = super.finalizeSpawn(level, difficulty, reason, group);
@@ -79,13 +81,13 @@ abstract class Golem extends Monster {
         }
         return result;
     }
-    @Override public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putBoolean("AbyssalSpawnApplied", initialized);
+    @Override protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putBoolean("AbyssalSpawnApplied", initialized);
     }
-    @Override public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        initialized = tag.getBoolean("AbyssalSpawnApplied");
+    @Override protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        initialized = input.getBooleanOr("AbyssalSpawnApplied", false);
     }
     @Override protected SoundEvent getAmbientSound() { return AbyssalMobs.GOLEM_IDLE.get(); }
     @Override protected SoundEvent getHurtSound(DamageSource source) { return AbyssalMobs.GOLEM_HIT.get(); }

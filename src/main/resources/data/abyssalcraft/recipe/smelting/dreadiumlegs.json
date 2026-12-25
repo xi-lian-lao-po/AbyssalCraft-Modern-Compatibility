@@ -6,9 +6,7 @@
       "option": "smeltingRecipes"
     }
   ],
-  "ingredient": {
-    "item": "abyssalcraft:dreadiumlegs"
-  },
+  "ingredient": "abyssalcraft:dreadiumlegs",
   "result": {
     "id": "abyssalcraft:nugget_dreadium"
   },

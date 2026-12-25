@@ -6,11 +6,13 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.Clearable;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Explosion;
+import net.minecraft.world.level.ServerExplosion;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.*;
@@ -23,12 +25,12 @@ final class CoreExplosion {
 
     static void detonate(ServerLevel world, OblivionCore.Primed source) {
         Vec3 center = source.position();
-        var blast = new Explosion(world, source, center.x, center.y, center.z, RADIUS, false, Explosion.BlockInteraction.DESTROY);
+        var blast = new ServerExplosion(world, source, null, null, center, RADIUS, false, Explosion.BlockInteraction.DESTROY);
         if (EventHooks.onExplosionStart(world, blast)) return;
         world.gameEvent(source, GameEvent.EXPLODE, center);
         BlockPos origin = source.blockPosition();
         Set<BlockPos> shell = new HashSet<>();
-        var positions = blast.getToBlow();
+        var positions = new ArrayList<BlockPos>();
         var cursor = new BlockPos.MutableBlockPos();
         for (int dx = -RADIUS; dx <= RADIUS; dx++) for (int dz = -RADIUS; dz <= RADIUS; dz++) {
             cursor.setWithOffset(origin, dx, 0, dz);
@@ -46,7 +48,7 @@ final class CoreExplosion {
             }
         }
 
-        damage(world, source, blast, RADIUS);
+        damage(world, source, blast, RADIUS, positions);
 
         // 只处理事件最终保留的坐标。内部走区块更新路径，外壳触发方块自身的爆炸回调。
         for (var pos : List.copyOf(positions)) {
@@ -55,23 +57,23 @@ final class CoreExplosion {
             if (state.isAir() || state.getExplosionResistance(world, pos, blast) >= 600000) continue;
             if (shell.contains(pos)) state.onBlockExploded(world, pos, blast);
             else {
-                if (state.hasBlockEntity()) Clearable.tryClear(world.getBlockEntity(pos));
+                if (state.hasBlockEntity() && world.getBlockEntity(pos) instanceof Clearable clearable) clearable.clearContent();
                 world.setBlock(pos, Blocks.AIR.defaultBlockState(), REMOVE);
             }
         }
         // 方块变化由区块系统同步，避免客户端再次清除方块或多次收到击退。
         for (var player : world.players()) if (player.distanceToSqr(center) < 4096)
-            player.connection.send(new ClientboundExplodePacket(center.x, center.y, center.z, RADIUS, List.of(),
-                    blast.getHitPlayers().get(player), Explosion.BlockInteraction.DESTROY,
-                    ParticleTypes.EXPLOSION, ParticleTypes.EXPLOSION_EMITTER, SoundEvents.GENERIC_EXPLODE));
+            player.connection.send(new ClientboundExplodePacket(center, RADIUS, 0,
+                    Optional.ofNullable(blast.getHitPlayers().get(player)),
+                    ParticleTypes.EXPLOSION_EMITTER, SoundEvents.GENERIC_EXPLODE, WeightedList.of()));
     }
 
-    static void damage(ServerLevel world, Entity source, Explosion blast, int radius) {
+    static void damage(ServerLevel world, Entity source, ServerExplosion blast, int radius, List<BlockPos> positions) {
         var center = source.position();
         int diameter = 2 * radius;
         int width = 2 * (diameter + 1);
         var entities = world.getEntities(source, AABB.ofSize(center, width, width, width));
-        EventHooks.onExplosionDetonate(world, blast, entities, diameter);
+        EventHooks.onExplosionDetonate(world, blast, entities, positions);
         for (var entity : entities) {
             if (entity.ignoreExplosion(blast)) continue;
             double distance = Math.sqrt(entity.distanceToSqr(center)) / diameter;
@@ -80,13 +82,12 @@ final class CoreExplosion {
             if (offset.lengthSqr() == 0) continue;
             Vec3 direction = offset.normalize();
             double force = 1 - distance;
-            entity.hurt(Explosion.getDefaultDamageSource(world, source), (int)((force * force + force) * 3.5 * diameter + 1));
+            entity.hurtServer(world, Explosion.getDefaultDamageSource(world, source), (int)((force * force + force) * 3.5 * diameter + 1));
             double impulse = entity instanceof LivingEntity mob ?
                     force * (1.0 - mob.getAttributeValue(Attributes.EXPLOSION_KNOCKBACK_RESISTANCE)) : 1;
             entity.setDeltaMovement(entity.getDeltaMovement().add(direction.scale(impulse)));
             if (entity instanceof Player player && !player.isSpectator() && !(player.isCreative() && player.getAbilities().flying))
                 blast.getHitPlayers().put(player, direction.scale(force));
         }
-
     }
 }

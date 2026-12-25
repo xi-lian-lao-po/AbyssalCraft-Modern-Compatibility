@@ -4,7 +4,7 @@ import java.util.Map;
 import net.minecraft.core.*;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.level.WorldGenLevel;
@@ -25,7 +25,7 @@ final class CityMarkers {
                         treasure |= special;
                         table = special ? "storage_treasure" : "storage_junk";
                     }
-                    box.setLootTable(ResourceKey.create(Registries.LOOT_TABLE, ResourceLocation.parse(CityLoot.key(table))),
+                    box.setLootTable(ResourceKey.create(Registries.LOOT_TABLE, Identifier.parse(CityLoot.key(table))),
                             world.getRandom().nextLong());
                     box.setChanged();
                 }
@@ -69,10 +69,10 @@ final class CityMarkers {
     }
 
     private static void resident(WorldGenLevel world, BlockPos at, int job) {
-        var mob = AbyssalMobs.REMNANT.get().create(world.getLevel());
+        var mob = AbyssalMobs.REMNANT.get().create(world.getLevel(), EntitySpawnReason.STRUCTURE);
         if (mob == null) return;
-        mob.moveTo(at, 0, 0);
-        mob.finalizeSpawn(world, world.getCurrentDifficultyAt(at), MobSpawnType.STRUCTURE, null);
+        mob.snapTo(at, 0, 0);
+        mob.finalizeSpawn(world, world.getCurrentDifficultyAt(at), EntitySpawnReason.STRUCTURE, null);
         mob.profession(job);
         world.addFreshEntity(mob);
     }

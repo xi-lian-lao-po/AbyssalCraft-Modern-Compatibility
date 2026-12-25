@@ -7,18 +7,10 @@
     "&$&"
   ],
   "key": {
-    "#": {
-      "item": "abyssalcraft:cbrick"
-    },
-    "%": {
-      "item": "abyssalcraft:transmutationgem"
-    },
-    "&": {
-      "item": "abyssalcraft:corblock"
-    },
-    "$": {
-      "item": "abyssalcraft:cwater"
-    }
+    "#": "abyssalcraft:cbrick",
+    "%": "abyssalcraft:transmutationgem",
+    "&": "abyssalcraft:corblock",
+    "$": "abyssalcraft:cwater"
   },
   "result": {
     "id": "abyssalcraft:transmutator"

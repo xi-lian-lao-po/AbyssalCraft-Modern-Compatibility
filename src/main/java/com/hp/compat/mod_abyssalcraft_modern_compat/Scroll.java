@@ -1,6 +1,7 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
+import java.util.function.Consumer;
 import net.minecraft.core.*;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -9,6 +10,7 @@ import net.minecraft.world.*;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 
 final class Scroll extends Item {
@@ -16,7 +18,7 @@ final class Scroll extends Item {
             "scroll_unique_anti", "scroll_unique_oblivion");
     final int quality;
     Scroll(String id) {
-        super(new Properties());
+        super(Materials.itemProps());
         quality = Math.min(4, TYPES.indexOf(id));
     }
     record Spell(String id, String option, int tier, int cost, int quality, boolean charged, int color, List<String> reagents) {
@@ -67,12 +69,13 @@ final class Scroll extends Item {
         var spell = read(stack);
         return spell == null ? 0xffffff : spell.color();
     }
-    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+    @SuppressWarnings("deprecation")
+    @Override public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
         var spell = read(stack);
         if (spell == null) return;
-        lines.add(Component.translatable(spell.key()).withStyle(net.minecraft.ChatFormatting.AQUA));
-        lines.add(spell.expense());
-        lines.add(spell.type().copy().withStyle(net.minecraft.ChatFormatting.GOLD));
+        lines.accept(Component.translatable(spell.key()).withStyle(net.minecraft.ChatFormatting.AQUA));
+        lines.accept(spell.expense());
+        lines.accept(spell.type().copy().withStyle(net.minecraft.ChatFormatting.GOLD));
     }
     @Override public int getUseDuration(ItemStack stack, LivingEntity entity) {
         var spell = read(stack);
@@ -83,16 +86,16 @@ final class Scroll extends Item {
         if (spell != null && spell.charged && user instanceof ServerPlayer player) cast(player, spell);
         return stack;
     }
-    @Override public InteractionResultHolder<ItemStack> use(Level level, Player user, InteractionHand hand) {
+    @Override public InteractionResult use(Level level, Player user, InteractionHand hand) {
         var stack = user.getItemInHand(hand);
         var spell = read(stack);
-        if (spell == null) return InteractionResultHolder.pass(stack);
+        if (spell == null) return InteractionResult.PASS;
         if (spell.charged) {
             user.startUsingItem(hand);
-            if (level.isClientSide) for (int i = 0; i < 3; i++)
+            if (level.isClientSide()) for (int i = 0; i < 3; i++)
                 level.addParticle(ParticleTypes.FLAME, user.getRandomX(1), user.getY() + 1, user.getRandomZ(1), 0, 0, 0);
         } else if (user instanceof ServerPlayer player) cast(player, spell);
-        return InteractionResultHolder.consume(stack);
+        return InteractionResult.CONSUME;
     }
     private static void cast(ServerPlayer player, Spell spell) {
         for (int i = -1; i < 9; i++) {

@@ -1,10 +1,9 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.*;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
@@ -19,11 +18,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 final class Dreadguard extends ArmedUndead {
     private static final EntityDataAccessor<Integer> TIMER = SynchedEntityData.defineId(Dreadguard.class, EntityDataSerializers.INT);
-    private static final AttributeModifier HOLIDAY = new AttributeModifier(ResourceLocation.fromNamespaceAndPath(Catalog.NS, "halloween_attack_boost"),
+    private static final AttributeModifier HOLIDAY = new AttributeModifier(Identifier.fromNamespaceAndPath(Catalog.NS, "halloween_attack_boost"),
             5, AttributeModifier.Operation.ADD_VALUE);
     private static ModConfigSpec.DoubleValue health, attack;
     private boolean initialized;
@@ -53,7 +54,7 @@ final class Dreadguard extends ArmedUndead {
         builder.define(TIMER, 0);
     }
     @Override public int getArmorValue() { return Math.min(20, super.getArmorValue() + 2); }
-    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
+    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, EntitySpawnReason reason,
             SpawnGroupData group) {
         if (initialized) return group;
         var result = super.finalizeSpawn(world, difficulty, reason, group);
@@ -78,17 +79,17 @@ final class Dreadguard extends ArmedUndead {
     private static void infect(LivingEntity target) {
         if (!Afflictions.DREAD.get().immune(target)) target.addEffect(new MobEffectInstance(Afflictions.DREAD, 100));
     }
-    @Override public boolean doHurtTarget(Entity target) {
-        boolean hit = super.doHurtTarget(target);
+    @Override public boolean doHurtTarget(ServerLevel level, Entity target) {
+        boolean hit = super.doHurtTarget(level, target);
         if (hit && target instanceof LivingEntity living) infect(living);
         AbyssalMobs.pierce(this, target, (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * .15F);
         return hit;
     }
-    private void spit(LivingEntity target) {
+    private void spit(ServerLevel world, LivingEntity target) {
         float damage = (float)(getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * Math.max(0, 4.5 - distanceTo(target)) / 10);
         if (damage <= 0) return;
-        var holder = level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(Afflictions.DREAD_DAMAGE);
-        if (target.hurt(new DamageSource(holder), damage)) infect(target);
+        var holder = world.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(Afflictions.DREAD_DAMAGE);
+        if (target.hurtServer(world, new DamageSource(holder), damage)) infect(target);
     }
     @Override public void aiStep() {
         if (level() instanceof ServerLevel world && isAlive()) {
@@ -103,8 +104,8 @@ final class Dreadguard extends ArmedUndead {
                 var target = BreathAttack.target(this, 4, 8, 4);
                 if (target != null) {
                     for (var victim : world.getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(2), Entity::isAlive))
-                        if (random.nextInt(3) == 0) spit(victim);
-                    spit(target);
+                        if (random.nextInt(3) == 0) spit(world, victim);
+                    spit(world, target);
                 }
             }
             entityData.set(TIMER, Math.max(-200, timer - 1));
@@ -114,8 +115,8 @@ final class Dreadguard extends ArmedUndead {
     @Override public void handleEntityEvent(byte id) {
         if (id != 23) { super.handleEntityEvent(id); return; }
         var look = getLookAngle();
-        var shard = new ItemParticleOption(ParticleTypes.ITEM, item("dreadshard"));
-        var fragment = new ItemParticleOption(ParticleTypes.ITEM, item("dreadfragment"));
+        var shard = new ItemParticleOption(ParticleTypes.ITEM, Materials.items.get("dreadshard").get());
+        var fragment = new ItemParticleOption(ParticleTypes.ITEM, Materials.items.get("dreadfragment").get());
         for (int i = 0; i < 15; i++) {
             double spread = (5 + random.nextDouble() * 2.5) * .0075;
             double speed = .5 + random.nextDouble() * .5;
@@ -126,14 +127,14 @@ final class Dreadguard extends ArmedUndead {
                     getZ() + random.nextDouble() - .5, v.x, v.y, v.z);
         }
     }
-    @Override public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putBoolean("AbyssalSpawnApplied", initialized);
-        tag.putInt("BarfTimer", entityData.get(TIMER));
+    @Override protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putBoolean("AbyssalSpawnApplied", initialized);
+        output.putInt("BarfTimer", entityData.get(TIMER));
     }
-    @Override public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        initialized = tag.getBoolean("AbyssalSpawnApplied");
-        entityData.set(TIMER, tag.getInt("BarfTimer"));
+    @Override protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        initialized = input.getBooleanOr("AbyssalSpawnApplied", false);
+        entityData.set(TIMER, input.getIntOr("BarfTimer", 0));
     }
 }

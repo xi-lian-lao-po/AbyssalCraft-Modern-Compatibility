@@ -1,11 +1,11 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.*;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -14,9 +14,12 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.*;
-import net.minecraft.world.entity.monster.*;
+import net.minecraft.world.entity.monster.skeleton.Skeleton;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.*;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.level.storage.loot.LootTable;
 
 final class DepthsGhoul extends CoralUndead {
@@ -58,13 +61,13 @@ final class DepthsGhoul extends CoralUndead {
         entityData.set(VARIANT, rng.nextFloat() < 0.2F ? rng.nextInt(4) : 0);
     }
 
-    @Override public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putInt("GhoulType", variant());
+    @Override protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putInt("GhoulType", variant());
     }
-    @Override public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        entityData.set(VARIANT, Mth.clamp(tag.getInt("GhoulType"), 0, 3));
+    @Override protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        entityData.set(VARIANT, Mth.clamp(input.getIntOr("GhoulType", 0), 0, 3));
     }
     @Override public Component getName() {
         return switch (variant()) {
@@ -75,14 +78,15 @@ final class DepthsGhoul extends CoralUndead {
         };
     }
 
-    @Override public boolean doHurtTarget(Entity target) {
+    @Override public boolean doHurtTarget(ServerLevel level, Entity target) {
         swing(InteractionHand.MAIN_HAND);
         swing(InteractionHand.OFF_HAND);
-        return super.doHurtTarget(target);
+        return super.doHurtTarget(level, target);
     }
-    @Override protected ResourceKey<LootTable> getDefaultLootTable() {
-        return ResourceKey.create(Registries.LOOT_TABLE,
-                ResourceLocation.fromNamespaceAndPath(Catalog.NS, "entities/" + Catalog.GHOUL_VARIANTS.get(variant())));
+    @Override protected void dropFromLootTable(ServerLevel level, DamageSource source, boolean playerKilled) {
+        ResourceKey<LootTable> table = ResourceKey.create(Registries.LOOT_TABLE,
+                Identifier.fromNamespaceAndPath(Catalog.NS, "entities/" + Catalog.GHOUL_VARIANTS.get(variant())));
+        dropFromLootTable(level, source, playerKilled, table);
     }
     @Override protected SoundEvent getAmbientSound() {
         return switch (variant()) {

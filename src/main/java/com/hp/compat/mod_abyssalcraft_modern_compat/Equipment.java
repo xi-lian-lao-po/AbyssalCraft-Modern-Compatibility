@@ -1,24 +1,27 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
+import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.equipment.ArmorType;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AnvilUpdateEvent;
 
 final class Equipment {
     private record Tool(String kind, String tier) {}
-    private record Piece(Outfit material, ArmorItem.Type slot) {}
-    private record Route(String kit, ResourceLocation source) {}
+    private record Piece(Outfit material, ArmorType slot) {}
+    private record Route(String kit, Identifier source) {}
     private static final Map<String, Tool> TOOLS = new HashMap<>();
     private static final Map<String, Piece> ARMOR = new HashMap<>();
     private static final Map<String, String[]> KITS = new HashMap<>();
-    private static final Map<Route, ResourceLocation> UPGRADES = new HashMap<>();
+    private static final Map<Route, Identifier> UPGRADES = new HashMap<>();
 
     static {
         for (String row : Catalog.lines("tools")) {
@@ -27,7 +30,7 @@ final class Equipment {
         }
         for (String row : Catalog.lines("armor")) {
             String[] v = row.split(" ");
-            ARMOR.put(v[0], new Piece(Outfit.valueOf(v[1].toUpperCase(Locale.ROOT)), ArmorItem.Type.valueOf(v[2])));
+            ARMOR.put(v[0], new Piece(Outfit.valueOf(v[1].toUpperCase(Locale.ROOT)), ArmorType.valueOf(v[2])));
         }
         for (String row : Catalog.lines("kits")) {
             String[] v = row.split(" ");
@@ -35,8 +38,8 @@ final class Equipment {
         }
         for (String row : Catalog.lines("upgrades")) {
             String[] v = row.split(" ");
-            var key = new Route(v[0], ResourceLocation.parse(v[1]));
-            if (!KITS.containsKey(v[0]) || UPGRADES.put(key, ResourceLocation.parse(v[2])) != null)
+            var key = new Route(v[0], Identifier.parse(v[1]));
+            if (!KITS.containsKey(v[0]) || UPGRADES.put(key, Identifier.parse(v[2])) != null)
                 throw new IllegalArgumentException("Invalid upgrade: " + row);
         }
     }
@@ -57,36 +60,32 @@ final class Equipment {
         return Provisions.isFood(name) ? "acfood" : "acitems";
     }
 
-    static Item create(String id, Map<String, Tier> tiers) {
+    static Item create(String id, Map<String, ToolMaterial> tiers) {
         Piece piece = ARMOR.get(id);
         if (piece != null) return piece.material.create(piece.slot);
         if (isKit(id)) return new Kit(id);
         Tool tool = TOOLS.get(id);
         if (tool == null) return Relics.create(id);
-        Tier tier = Objects.requireNonNull(tiers.get(tool.tier));
+        ToolMaterial tier = Objects.requireNonNull(tiers.get(tool.tier));
         ChatFormatting color = switch (tool.tier) {
             case "apick" -> ChatFormatting.DARK_AQUA;
             case "corpick", "ethaxiumpickaxe" -> ChatFormatting.AQUA;
             case "dreadiumpickaxe" -> ChatFormatting.DARK_RED;
             default -> null;
         };
-        int bonus = (int) tier.getAttackDamageBonus();
-        // 新版工具属性由 ItemAttributeModifiers 组装，保持暗石斧原始固定值 8。
+        int bonus = (int) tier.attackDamageBonus();
+        // 26.1.2 工具属性由 ToolMaterial 与对应构造器组装，保持暗石斧原始固定值 8。
         return switch (tool.kind) {
-            case "axe" -> new AxeItem(tier, new Item.Properties().attributes(
-                    AxeItem.createAttributes(tier, tool.tier.equals("dpick") ? 8 - bonus : 5, -3))) {
+            case "axe" -> new AxeItem(tier, tool.tier.equals("dpick") ? 8 - bonus : 5, -3, Materials.itemProps()) {
                 @Override public Component getName(ItemStack stack) { return colored(super.getName(stack), color); }
             };
-            case "hoe" -> new HoeItem(tier, new Item.Properties().attributes(
-                    HoeItem.createAttributes(tier, -bonus, bonus - 3))) {
+            case "hoe" -> new HoeItem(tier, -bonus, bonus - 3, Materials.itemProps()) {
                 @Override public Component getName(ItemStack stack) { return colored(super.getName(stack), color); }
             };
-            case "shovel" -> new ShovelItem(tier, new Item.Properties().attributes(
-                    ShovelItem.createAttributes(tier, 1.5f, -3))) {
+            case "shovel" -> new ShovelItem(tier, 1.5f, -3, Materials.itemProps()) {
                 @Override public Component getName(ItemStack stack) { return colored(super.getName(stack), color); }
             };
-            case "sword" -> new SwordItem(tier, new Item.Properties().attributes(
-                    SwordItem.createAttributes(tier, 3, -2.4f))) {
+            case "sword" -> new Item(Materials.itemProps().sword(tier, 3, -2.4f)) {
                 @Override public Component getName(ItemStack stack) { return colored(super.getName(stack), color); }
             };
             default -> throw new IllegalArgumentException("Unknown tool: " + id);
@@ -100,12 +99,13 @@ final class Equipment {
     private static final class Kit extends Item {
         private final String id;
         Kit(String id) {
-            super(new Properties().stacksTo(16));
+            super(Materials.itemProps().stacksTo(16));
             this.id = id;
         }
-        @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+        @SuppressWarnings("deprecation")
+        @Override public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> out, TooltipFlag flag) {
             String[] names = KITS.get(id);
-            lines.add(Component.translatable("tooltip.abyssalcraft.upgrade", names[1], names[2]));
+            out.accept(Component.translatable("tooltip.abyssalcraft.upgrade", names[1], names[2]));
         }
     }
 
@@ -120,7 +120,7 @@ final class Equipment {
         if (input.isEmpty() || input.getMaxDamage() <= 0) return;
         var result = UPGRADES.get(new Route(kit.id, BuiltInRegistries.ITEM.getKey(input.getItem())));
         if (result == null) return;
-        var target = Objects.requireNonNull(BuiltInRegistries.ITEM.get(result));
+        var target = Objects.requireNonNull(BuiltInRegistries.ITEM.getValue(result));
         var output = new ItemStack(target, input.getCount());
         long left = input.getMaxDamage() - input.getDamageValue();
         int cost = Math.max(1, 10 - (int) (10L * left / input.getMaxDamage()));
@@ -137,6 +137,6 @@ final class Equipment {
         StackData.copyCustomData(input, output);
         event.setOutput(output);
         event.setMaterialCost(1);
-        event.setCost(cost);
+        event.setXpCost(cost);
     }
 }

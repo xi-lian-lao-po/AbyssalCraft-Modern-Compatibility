@@ -2,8 +2,8 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.time.LocalDate;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
 import net.minecraft.world.*;
 import net.minecraft.world.damagesource.DamageSource;
@@ -18,10 +18,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 final class GatekeeperMinion extends Monster {
-    private static final AttributeModifier HOLIDAY = new AttributeModifier(ResourceLocation.fromNamespaceAndPath(Catalog.NS, "halloween_attack_boost"),
+    private static final AttributeModifier HOLIDAY = new AttributeModifier(Identifier.fromNamespaceAndPath(Catalog.NS, "halloween_attack_boost"),
             5, AttributeModifier.Operation.ADD_VALUE);
     private static ModConfigSpec.DoubleValue health, damage;
     private boolean initialized;
@@ -51,7 +53,7 @@ final class GatekeeperMinion extends Monster {
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
 
-    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType type,
+    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, EntitySpawnReason type,
             SpawnGroupData group) {
         if (initialized) return group;
         var result = super.finalizeSpawn(world, difficulty, type, group);
@@ -72,32 +74,32 @@ final class GatekeeperMinion extends Monster {
         return result;
     }
 
-    @Override public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putBoolean("AbyssalSpawnApplied", initialized);
+    @Override protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putBoolean("AbyssalSpawnApplied", initialized);
     }
-    @Override public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        initialized = tag.getBoolean("AbyssalSpawnApplied");
+    @Override protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        initialized = input.getBooleanOr("AbyssalSpawnApplied", false);
     }
 
-    @Override public boolean doHurtTarget(Entity target) {
+    @Override public boolean doHurtTarget(ServerLevel level, Entity target) {
         swing(InteractionHand.MAIN_HAND);
         swing(InteractionHand.OFF_HAND);
-        boolean attacked = super.doHurtTarget(target);
+        boolean attacked = super.doHurtTarget(level, target);
         AbyssalMobs.pierce(this, target, (float)getAttributeValue(Attributes.ATTACK_DAMAGE) / 12F);
         return attacked;
     }
 
-    @Override public boolean hurt(DamageSource source, float amount) {
-        if (!level().isClientSide && random.nextInt(10) == 0) {
+    @Override public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (random.nextInt(10) == 0) {
             if (source.getEntity() instanceof LivingEntity attacker) {
-                for (var ally : level().getEntitiesOfClass(Remnant.class, getBoundingBox().inflate(16)))
+                for (var ally : level.getEntitiesOfClass(Remnant.class, getBoundingBox().inflate(16)))
                     ally.angerAt(attacker);
             }
             playSound(AbyssalMobs.SCREAM.get(), 3, 1);
         }
-        return super.hurt(source, amount);
+        return super.hurtServer(level, source, amount);
     }
 
     @Override public boolean removeWhenFarAway(double distance) { return false; }

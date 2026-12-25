@@ -1,77 +1,104 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import com.mojang.blaze3d.vertex.*;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.*;
-import net.minecraft.client.renderer.entity.*;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.FastColor;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
-import net.minecraft.world.item.*;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 
-final class SacthothRenderer extends MobRenderer<Sacthoth, SacthothRenderer.Body> {
-    private static final ResourceLocation SKIN = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "textures/model/boss/sacthoth.png");
+final class SacthothRenderer extends MobRenderer<Sacthoth, SacthothRenderer.State, SacthothRenderer.Body> {
+    private static final Identifier SKIN = Identifier.fromNamespaceAndPath(Catalog.NS, "textures/model/boss/sacthoth.png");
+    private final ItemModelResolver items;
+    private final ItemStack blade;
+
+    static final class State extends LivingEntityRenderState {
+        final ItemStackRenderState sword = new ItemStackRenderState();
+        float opacity;
+        float attackTime;
+        int entityId;
+        boolean alive;
+        boolean riding;
+    }
+
     SacthothRenderer(EntityRendererProvider.Context ctx) {
         super(ctx, new Body(), 0);
-        var blade = new ItemStack(Materials.items.get("soulreaper").get());
-        addLayer(new RenderLayer<Sacthoth, Body>(this) {
-            @Override public void render(PoseStack pose, MultiBufferSource buffer, int light, Sacthoth entity, float stride,
-                    float weight, float partial, float age, float yaw, float pitch) {
-                if (!entity.isAlive() || entity.isInvisible()) return;
+        items = ctx.getItemModelResolver();
+        blade = new ItemStack(Materials.items.get("soulreaper").get());
+        addLayer(new RenderLayer<>(this) {
+            @Override public void submit(PoseStack pose, SubmitNodeCollector collector, int light, State state, float yaw, float pitch) {
+                if (!state.alive || state.isInvisible || state.sword.isEmpty()) return;
                 pose.pushPose();
                 getParentModel().left.translateAndRotate(pose);
                 pose.mulPose(Axis.XP.rotationDegrees(-90));
                 pose.scale(1.2F, 1.2F, 1.2F);
                 pose.translate(-.125, .325, .825);
-                ctx.getItemInHandRenderer().renderItem(entity, blade, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, false, pose, buffer, light);
+                state.sword.submit(pose, collector, light, OverlayTexture.NO_OVERLAY, state.outlineColor);
                 pose.popPose();
             }
         });
     }
-    @Override public ResourceLocation getTextureLocation(Sacthoth entity) { return SKIN; }
+    @Override public State createRenderState() { return new State(); }
+    @Override public void extractRenderState(Sacthoth entity, State state, float partialTicks) {
+        super.extractRenderState(entity, state, partialTicks);
+        state.opacity = entity.getLightLevelDependentMagicValue();
+        state.attackTime = entity.getAttackAnim(partialTicks);
+        state.entityId = entity.getId();
+        state.alive = entity.isAlive();
+        state.riding = entity.isPassenger();
+        if (state.alive && !state.isInvisible)
+            items.updateForLiving(state.sword, blade, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, entity);
+        else state.sword.clear();
+    }
+    @Override public Identifier getTextureLocation(State state) { return SKIN; }
+    @Override protected int getModelTint(State state) {
+        return ARGB.color(Mth.clamp(Math.round(state.opacity * 255), 0, 255), 255, 255, 255);
+    }
 
-    static final class Body extends HierarchicalModel<Sacthoth> {
-        private final ModelPart root = RemnantRenderer.bake("ModelSacthoth");
+    static final class Body extends EntityModel<State> {
         private final ModelPart head = root.getChild("head"), body = root.getChild("body");
         private final ModelPart left = root.getChild("leftarm1"), right = root.getChild("rightarm1");
         private final ModelPart leftLeg = root.getChild("leftleg"), rightLeg = root.getChild("rightleg");
         private final ModelPart[] tentacles = new ModelPart[5];
-        private float opacity;
         Body() {
-            super(texture -> RenderType.entityTranslucent(texture, true));
-            for (int i = 0; i < tentacles.length; i++) tentacles[i] = getAnyDescendantWithName("tentacle" + (i + 1)).orElseThrow();
+            super(RemnantRenderer.bake("ModelSacthoth"), texture -> RenderTypes.entityTranslucent(texture, true));
+            for (int i = 0; i < tentacles.length; i++) tentacles[i] = RemnantRenderer.find(root, "tentacle" + (i + 1));
         }
-        @Override public ModelPart root() { return root; }
-        @Override public void renderToBuffer(PoseStack pose, VertexConsumer consumer, int light, int overlay, int color) {
-            int alpha = Mth.clamp(Math.round(FastColor.ARGB32.alpha(color) * opacity), 0, 255);
-            super.renderToBuffer(pose, consumer, light, overlay,
-                    FastColor.ARGB32.color(alpha, FastColor.ARGB32.red(color), FastColor.ARGB32.green(color), FastColor.ARGB32.blue(color)));
-        }
-        @Override public void setupAnim(Sacthoth mob, float stride, float weight, float age, float yaw, float pitch) {
-            opacity = mob.getLightLevelDependentMagicValue();
-            head.yRot = yaw * Mth.DEG_TO_RAD;
-            head.xRot = pitch * Mth.DEG_TO_RAD;
+        @Override public void setupAnim(State mob) {
+            super.setupAnim(mob);
+            float stride = mob.walkAnimationPos, weight = mob.walkAnimationSpeed, attackTime = mob.attackTime;
+            head.yRot = mob.yRot * Mth.DEG_TO_RAD;
+            head.xRot = mob.xRot * Mth.DEG_TO_RAD;
             for (int i = 0; i < tentacles.length; i++) {
-                float phase = mob.tickCount * (.01F * Math.min(i + 1, 4) * (mob.getId() % 10));
+                float phase = mob.ageInTicks * (.01F * Math.min(i + 1, 4) * (mob.entityId % 10));
                 tentacles[i].xRot = Mth.sin(phase) * 4.5F * Mth.DEG_TO_RAD;
                 tentacles[i].yRot = 0;
                 tentacles[i].zRot = Mth.cos(phase) * 2.5F * Mth.DEG_TO_RAD;
             }
             float a = Mth.cos(stride * .6662F) * weight;
             float b = Mth.cos(stride * .6662F + Mth.PI) * weight;
-            leftLeg.xRot = riding ? -1.2566371F : b * 1.4F;
-            rightLeg.xRot = riding ? -1.2566371F : a * 1.4F;
-            leftLeg.yRot = riding ? .31415927F : 0;
+            leftLeg.xRot = mob.riding ? -1.2566371F : b * 1.4F;
+            rightLeg.xRot = mob.riding ? -1.2566371F : a * 1.4F;
+            leftLeg.yRot = mob.riding ? .31415927F : 0;
             rightLeg.yRot = -leftLeg.yRot;
             float turn = attackTime > 0 ? Mth.sin(Mth.sqrt(weight) * 2 * Mth.PI) * .2F : 0;
             body.yRot = right.yRot = turn;
             left.yRot = turn * 3;
-            right.xRot = b - (riding ? .62831855F : 0);
+            right.xRot = b - (mob.riding ? .62831855F : 0);
             right.zRot = 0;
-            left.xRot = a * .5F - .31415927F - (riding ? .62831855F : 0) + turn;
+            left.xRot = a * .5F - .31415927F - (mob.riding ? .62831855F : 0) + turn;
             left.zRot = 0;
             if (attackTime > 0) {
                 float t = 1 - attackTime;

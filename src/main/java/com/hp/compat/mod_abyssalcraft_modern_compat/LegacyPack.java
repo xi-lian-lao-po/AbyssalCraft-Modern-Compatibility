@@ -122,8 +122,12 @@ final class LegacyPack {
             var recipe = parse(input.get(path));
             String type = recipe.get("type").getAsString();
             if (type.startsWith("forge:ore_")) recipe.addProperty("type", type.replace("forge:ore_", "minecraft:crafting_"));
-            if (recipe.has("ingredients")) convert(recipe.get("ingredients"));
-            if (recipe.has("key")) recipe.getAsJsonObject("key").entrySet().forEach(key -> convert(key.getValue()));
+            if (recipe.has("ingredients")) recipe.add("ingredients", convertIngredients(recipe.get("ingredients")));
+            if (recipe.has("key")) {
+                var keys = new JsonObject();
+                recipe.getAsJsonObject("key").entrySet().forEach(key -> keys.add(key.getKey(), convertIngredient(key.getValue())));
+                recipe.add("key", keys);
+            }
             if (id.equals("spawn_egg")) {
                 var outputEgg = recipe.getAsJsonObject("result");
                 if (!outputEgg.get("nbt").getAsString().contains("abyssalcraft:shadowboss"))
@@ -133,9 +137,7 @@ final class LegacyPack {
                 outputEgg.remove("item");
                 outputEgg.addProperty("id", PREFIX + "shadowboss_spawn_egg");
             } else {
-                convert(recipe.get("result"));
-                var resultObj = recipe.getAsJsonObject("result");
-                if (resultObj.has("item")) resultObj.add("id", resultObj.remove("item"));
+                convertResult(recipe.getAsJsonObject("result"));
             }
             if (id.startsWith("crystalbag_") && !id.equals("crystalbag_small"))
                 recipe.addProperty("type", PREFIX + "bag_upgrade");
@@ -179,10 +181,19 @@ final class LegacyPack {
         return Map.of(NS, Map.copyOf(output));
     }
 
-    private static void convert(JsonElement node) {
+    // 将 1.11 食材对象转换为 26.1.2 紧凑字符串或标签格式，水瓶解药配方保留 neoforge:components。
+    private static JsonElement convertIngredients(JsonElement node) {
+        if (!node.isJsonArray()) return convertIngredient(node);
+        var result = new JsonArray();
+        for (var child : node.getAsJsonArray()) result.add(convertIngredient(child));
+        return result;
+    }
+
+    private static JsonElement convertIngredient(JsonElement node) {
         if (node.isJsonArray()) {
-            node.getAsJsonArray().forEach(LegacyPack::convert);
-            return;
+            var alternatives = new JsonArray();
+            for (var child : node.getAsJsonArray()) alternatives.add(convertIngredient(child));
+            return alternatives;
         }
         var item = node.getAsJsonObject();
         String raw = item.get("item").getAsString();
@@ -190,21 +201,19 @@ final class LegacyPack {
             String nbt = item.remove("nbt").getAsString();
             if (!raw.equals("minecraft:potion") || !nbt.contains("minecraft:water"))
                 throw new IllegalArgumentException("Unsupported legacy item_nbt ingredient: " + raw + " " + nbt);
-            item.remove("item");
-            item.addProperty("type", "neoforge:components");
-            item.addProperty("items", "minecraft:potion");
+            var component = new JsonObject();
+            component.addProperty("type", "neoforge:components");
+            component.addProperty("items", "minecraft:potion");
             var components = new JsonObject();
             var potion = new JsonObject();
             potion.addProperty("potion", "minecraft:water");
             components.add("minecraft:potion_contents", potion);
-            item.add("components", components);
-            return;
+            component.add("components", components);
+            return component;
         }
         int meta = item.has("data") ? item.remove("data").getAsInt() : 0;
-        if (raw.equals("#PLANKWOOD")) {
-            item.remove("item");
-            item.addProperty("tag", "minecraft:planks");
-        } else if (raw.startsWith("#")) {
+        if (raw.equals("#PLANKWOOD")) return new JsonPrimitive("#minecraft:planks");
+        if (raw.startsWith("#")) {
             String tag = switch (raw) {
                 case "#CHESTWOOD" -> "chests/wooden";
                 case "#DYECYAN", "#DYEYELLOW", "#DYEGRAY", "#DYEPURPLE", "#DYEBLUE", "#DYEORANGE", "#DYEBLACK" ->
@@ -217,29 +226,35 @@ final class LegacyPack {
                 case "#DUSTSALTPETER" -> "dusts/saltpeter";
                 default -> throw new IllegalArgumentException("Unmapped dictionary key " + raw);
             };
-            item.remove("item");
-            item.addProperty("tag", "c:" + tag);
-        } else if (raw.startsWith(PREFIX)) {
+            return new JsonPrimitive("#c:" + tag);
+        }
+        return new JsonPrimitive(mapRecipeItem(raw, meta));
+    }
+
+    private static void convertResult(JsonObject result) {
+        String raw = result.get("item").getAsString();
+        int meta = result.has("data") ? result.remove("data").getAsInt() : 0;
+        result.remove("item");
+        result.addProperty("id", mapRecipeItem(raw, meta));
+    }
+
+    private static String mapRecipeItem(String raw, int meta) {
+        if (raw.startsWith(PREFIX)) {
             String old = raw.substring(PREFIX.length());
             String mapped = LEGACY.get(old + "/" + meta);
             if (mapped == null && (meta != 0 && meta != 32767 || !ITEMS.contains(old)))
                 throw new IllegalArgumentException("Unknown recipe variant " + raw + "/" + meta);
-            item.addProperty("item", PREFIX + (mapped == null ? old : mapped));
-        } else if (raw.equals("minecraft:coal") && meta == 1) {
-            item.addProperty("item", "minecraft:charcoal");
-        } else if (raw.equals("minecraft:stone_slab") && meta == 0) {
-            item.addProperty("item", "minecraft:smooth_stone_slab");
-        } else if (raw.equals("minecraft:bow") && meta == 32767) {
-            item.addProperty("item", raw);
-        } else if (raw.equals("minecraft:cooked_fish") && meta == 0) {
-            item.addProperty("item", "minecraft:cooked_cod");
-        } else if (raw.equals("minecraft:web") && meta == 0) {
-            item.addProperty("item", "minecraft:cobweb");
-        } else if (raw.equals("minecraft:wool") && meta == 0) {
-            item.addProperty("item", "minecraft:white_wool");
-        } else if (!raw.startsWith("minecraft:") || meta != 0) {
-            throw new IllegalArgumentException("Unknown recipe input " + raw + "/" + meta);
+            return PREFIX + (mapped == null ? old : mapped);
         }
+        if (raw.equals("minecraft:coal") && meta == 1) return "minecraft:charcoal";
+        if (raw.equals("minecraft:stone_slab") && meta == 0) return "minecraft:smooth_stone_slab";
+        if (raw.equals("minecraft:bow") && meta == 32767) return raw;
+        if (raw.equals("minecraft:cooked_fish") && meta == 0) return "minecraft:cooked_cod";
+        if (raw.equals("minecraft:web") && meta == 0) return "minecraft:cobweb";
+        if (raw.equals("minecraft:wool") && meta == 0) return "minecraft:white_wool";
+        if (!raw.startsWith("minecraft:") || meta != 0)
+            throw new IllegalArgumentException("Unknown recipe input " + raw + "/" + meta);
+        return raw;
     }
 
     static int[] colors(Map<String, byte[]> input) {
@@ -315,13 +330,8 @@ final class LegacyPack {
             }
         }
         files.put("sounds.json", encode(sounds));
-        var egg = new JsonObject();
-        egg.addProperty("parent", "minecraft:item/template_spawn_egg");
-        files.put("models/item/abyssalzombie_spawn_egg.json", encode(egg));
-        files.put("models/item/remnant_spawn_egg.json", encode(egg));
-        files.put("models/item/jzaharminion_spawn_egg.json", encode(egg));
-        for (String mob : CREATURES)
-            files.put("models/item/" + mob + "_spawn_egg.json", encode(egg));
+        // 26.1.2 移除了通用刷怪蛋模板，使用双层灰度蒙版与常量颜色生成全部刷怪蛋模型与物品定义。
+        emitSpawnEggs(files);
         int cleanedEyeTextures = 0;
         int cleanedEyePixels = 0;
         for (var entry : input.entrySet()) {
@@ -367,18 +377,10 @@ final class LegacyPack {
             }
         }
         files.put("models/item/dreadkatana.json", weaponModel(input.get("blockstates/dreadkatana.json"), "dreadkatana", "katana"));
-        var staff = parse(weaponModel(input.get("blockstates/staff.json"), "staff", "staff"));
-        var staffMode = new JsonObject();
-        staffMode.addProperty("abyssalcraft:mode", 1);
-        var rendingView = new JsonObject();
-        rendingView.add("predicate", staffMode);
-        rendingView.addProperty("model", PREFIX + "item/staff2");
-        var alternate = new JsonArray();
-        alternate.add(rendingView);
-        staff.add("overrides", alternate);
-        files.put("models/item/staff.json", encode(staff));
+        files.put("models/item/staff.json", weaponModel(input.get("blockstates/staff.json"), "staff", "staff"));
         files.put("models/item/staff2.json", weaponModel(input.get("blockstates/staff2.json"), "staff2", "staff2"));
         files.put("models/item/cudgel.json", weaponModel(input.get("blockstates/cudgel.json"), "cudgel", "cudgel"));
+        int[] crystalColors = colors(input);
         for (String id : ITEMS) {
             if (id.equals("cwater") || id.equals("antiwater")) {
                 var model = new JsonObject();
@@ -393,11 +395,7 @@ final class LegacyPack {
                 var state = new JsonObject();
                 state.add("variants", variants);
                 files.put("blockstates/" + id + ".json", encode(state));
-                var bucket = new JsonObject();
-                bucket.addProperty("parent", "neoforge:item/bucket");
-                bucket.addProperty("loader", "neoforge:fluid_container");
-                bucket.addProperty("fluid", PREFIX + (id.equals("cwater") ? "liquidcoralium" : "liquidantimatter"));
-                files.put("models/item/" + id + ".json", encode(bucket));
+                emitFluidBucketItem(files, id, PREFIX + (id.equals("cwater") ? "liquidcoralium" : "liquidantimatter"));
                 continue;
             }
             if (id.equals("ritualaltar") || id.equals("ritualpedestal")) {
@@ -413,6 +411,7 @@ final class LegacyPack {
                 var icon = new JsonObject();
                 icon.addProperty("parent", PREFIX + "block/" + id + "_0");
                 files.put("models/item/" + id + ".json", encode(icon));
+                emitSimpleItem(files, id, null);
                 continue;
             }
             if (id.equals("fire")) {
@@ -617,6 +616,9 @@ final class LegacyPack {
                 files.put("blockstates/" + id + ".json", encode(state));
             }
         }
+        // 为全部已注册物品生成 26.1.2 物品定义（items/<id>.json）与 8 套护甲装备资产（equipment/<suit>.json）。
+        emitItemDefinitions(files, crystalColors);
+        emitEquipmentAssets(files, input);
         // 旧版状态栏使用 18 像素图标，按索引从本地原包的状态图集中读取。
         try {
             var sheet = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(input.get("textures/misc/potionfx.png")));
@@ -781,6 +783,262 @@ final class LegacyPack {
                 files.keySet().stream().filter(path -> path.startsWith("lang/")).count(),
                 cleanedEyePixels, cleanedEyeTextures);
         return Map.of(NS, Map.copyOf(files));
+    }
+
+    private static JsonObject itemRef(String modelId) {
+        var obj = new JsonObject();
+        obj.addProperty("type", "minecraft:model");
+        obj.addProperty("model", modelId);
+        return obj;
+    }
+
+    private static void wrapItem(Map<String, byte[]> files, String id, JsonObject model) {
+        var root = new JsonObject();
+        root.add("model", model);
+        files.put("items/" + id + ".json", encode(root));
+    }
+
+    private static void emitSimpleItem(Map<String, byte[]> files, String id, JsonArray tints) {
+        var model = itemRef(PREFIX + "item/" + id);
+        if (tints != null && !tints.isEmpty()) model.add("tints", tints);
+        wrapItem(files, id, model);
+    }
+
+    private static void emitFluidBucketItem(Map<String, byte[]> files, String id, String fluidId) {
+        var model = new JsonObject();
+        model.addProperty("type", "neoforge:fluid_container");
+        model.addProperty("fluid", fluidId);
+        var textures = new JsonObject();
+        textures.addProperty("base", "minecraft:item/bucket");
+        textures.addProperty("fluid", "neoforge:item/mask/bucket_fluid");
+        model.add("textures", textures);
+        wrapItem(files, id, model);
+    }
+
+    private static JsonObject constantTint(int rgb) {
+        var tint = new JsonObject();
+        tint.addProperty("type", "minecraft:constant");
+        tint.addProperty("value", 0xFF000000 | rgb);
+        return tint;
+    }
+
+    private static JsonObject conditionItem(String property, JsonObject onTrue, JsonObject onFalse) {
+        var node = new JsonObject();
+        node.addProperty("type", "minecraft:condition");
+        node.addProperty("property", property);
+        node.add("on_true", onTrue);
+        node.add("on_false", onFalse);
+        return node;
+    }
+
+    private static JsonObject rangeEntry(double threshold, JsonObject model) {
+        var entry = new JsonObject();
+        entry.addProperty("threshold", threshold);
+        entry.add("model", model);
+        return entry;
+    }
+
+    private static void emitItemDefinitions(Map<String, byte[]> files, int[] crystalColors) {
+        for (String id : ITEMS) {
+            if (id.equals("cwater") || id.equals("antiwater") || id.equals("ritualaltar") || id.equals("ritualpedestal")) continue;
+            var crystal = CRYSTALS.get(id);
+            if (crystal != null) {
+                var tints = new JsonArray();
+                tints.add(constantTint(crystalColors[crystal.index()]));
+                emitSimpleItem(files, id, tints);
+                continue;
+            }
+            if (id.equals("corbow")) {
+                var entries = new JsonArray();
+                entries.add(rangeEntry(0.65, itemRef(PREFIX + "item/corbow_pulling_1")));
+                entries.add(rangeEntry(0.9, itemRef(PREFIX + "item/corbow_pulling_2")));
+                var pulling = new JsonObject();
+                pulling.addProperty("type", "minecraft:range_dispatch");
+                pulling.addProperty("property", "minecraft:use_duration");
+                pulling.addProperty("scale", 0.05);
+                pulling.add("fallback", itemRef(PREFIX + "item/corbow_pulling_0"));
+                pulling.add("entries", entries);
+                wrapItem(files, id, conditionItem("minecraft:using_item", pulling, itemRef(PREFIX + "item/corbow")));
+                continue;
+            }
+            if (id.equals("staff")) {
+                wrapItem(files, id, conditionItem(PREFIX + "staff_rending",
+                        itemRef(PREFIX + "item/staff2"), itemRef(PREFIX + "item/staff")));
+                continue;
+            }
+            if (id.equals("interdimensionalcage")) {
+                wrapItem(files, id, conditionItem(PREFIX + "cage_captured",
+                        itemRef(PREFIX + "item/interdimensionalcage_captured"), itemRef(PREFIX + "item/interdimensionalcage")));
+                continue;
+            }
+            if (id.equals("stonetablet")) {
+                wrapItem(files, id, conditionItem(PREFIX + "tablet_cursed",
+                        itemRef(PREFIX + "item/stonetablet_cursed"), itemRef(PREFIX + "item/stonetablet")));
+                continue;
+            }
+            if (id.equals("configurator")) {
+                var entries = new JsonArray();
+                entries.add(rangeEntry(0.0, itemRef(PREFIX + "item/configurator_0")));
+                entries.add(rangeEntry(0.5, itemRef(PREFIX + "item/configurator_1")));
+                entries.add(rangeEntry(1.0, itemRef(PREFIX + "item/configurator_2")));
+                var select = new JsonObject();
+                select.addProperty("type", "minecraft:range_dispatch");
+                select.addProperty("property", PREFIX + "configurator_mode");
+                select.add("fallback", itemRef(PREFIX + "item/configurator"));
+                select.add("entries", entries);
+                wrapItem(files, id, select);
+                continue;
+            }
+            if (id.equals("coralium_antidote") || id.equals("dread_antidote")) {
+                var entries = new JsonArray();
+                for (int i = 1; i <= 4; i++) entries.add(rangeEntry(i * 0.2, itemRef(PREFIX + "item/" + id + "_" + i)));
+                var select = new JsonObject();
+                select.addProperty("type", "minecraft:range_dispatch");
+                select.addProperty("property", PREFIX + "antidote_content");
+                select.add("fallback", itemRef(PREFIX + "item/" + id));
+                select.add("entries", entries);
+                wrapItem(files, id, select);
+                continue;
+            }
+            if (List.of("scroll_basic", "scroll_lesser", "scroll_moderate", "scroll_greater").contains(id)) {
+                var inscribed = itemRef(PREFIX + "item/" + id + "_inscribed");
+                var tints = new JsonArray();
+                var white = new JsonObject();
+                white.addProperty("type", "minecraft:constant");
+                white.addProperty("value", 0xFFFFFFFF);
+                var spellTint = new JsonObject();
+                spellTint.addProperty("type", PREFIX + "scroll_spell");
+                tints.add(white);
+                tints.add(spellTint);
+                inscribed.add("tints", tints);
+                wrapItem(files, id, conditionItem(PREFIX + "scroll_inscribed", inscribed, itemRef(PREFIX + "item/" + id)));
+                continue;
+            }
+            emitSimpleItem(files, id, null);
+        }
+        // 为模型目录中的纯方块状态辅助物品补齐定义，避免缺失警告。
+        if (files.containsKey("models/item/fire.json") && !files.containsKey("items/fire.json"))
+            emitSimpleItem(files, "fire", null);
+    }
+
+    private static void emitEquipmentAssets(Map<String, byte[]> files, Map<String, byte[]> input) {
+        for (String suit : List.of("abyssalnite", "dread", "coralium", "coraliump", "depths", "dreadium", "dreadiums", "ethaxium")) {
+            var layers = new JsonObject();
+            for (String slot : List.of("humanoid", "humanoid_baby", "humanoid_leggings")) {
+                var entry = new JsonObject();
+                entry.addProperty("texture", PREFIX + suit);
+                var list = new JsonArray();
+                list.add(entry);
+                layers.add(slot, list);
+            }
+            var asset = new JsonObject();
+            asset.add("layers", layers);
+            files.put("equipment/" + suit + ".json", encode(asset));
+            byte[] outer = input.get("textures/armor/" + suit + "_1.png");
+            byte[] inner = input.get("textures/armor/" + suit + "_2.png");
+            if (outer != null) {
+                files.put("textures/entity/equipment/humanoid/" + suit + ".png", outer);
+                files.put("textures/entity/equipment/humanoid_baby/" + suit + ".png", outer);
+            }
+            if (inner != null) files.put("textures/entity/equipment/humanoid_leggings/" + suit + ".png", inner);
+        }
+    }
+
+    private static final Map<String, int[]> EGG_COLORS = Map.ofEntries(
+            Map.entry("abyssalzombie", new int[]{0x36A880, 0x052824}),
+            Map.entry("remnant", new int[]{0x133133, 0x342122}),
+            Map.entry("jzaharminion", new int[]{0x133133, 0x342122}),
+            Map.entry("shadowcreature", new int[]{0x000000, 0xFFFFFF}),
+            Map.entry("shadowmonster", new int[]{0x000000, 0xFFFFFF}),
+            Map.entry("shadowbeast", new int[]{0x000000, 0xFFFFFF}),
+            Map.entry("shadowboss", new int[]{0x000000, 0xFFFFFF}),
+            Map.entry("omotholghoul", new int[]{0x133133, 0x342122}),
+            Map.entry("depthsghoul", new int[]{0x36A880, 0x012626}),
+            Map.entry("gskeleton", new int[]{0xD6D6C9, 0xC6C7AD}),
+            Map.entry("coraliumsquid", new int[]{0x014e43, 0x148f7e}),
+            Map.entry("dreadguard", new int[]{0xE60000, 0xCC0000}),
+            Map.entry("chagarothfist", new int[]{0xE60000, 0xCC0000}),
+            Map.entry("chagarothspawn", new int[]{0xE60000, 0xCC0000}),
+            Map.entry("dreadspawn", new int[]{0xE60000, 0xCC0000}),
+            Map.entry("greaterdreadspawn", new int[]{0xE60000, 0xCC0000}),
+            Map.entry("lesserdreadbeast", new int[]{0xE60000, 0xCC0000}),
+            Map.entry("chagaroth", new int[]{0xE60000, 0xCC0000}),
+            Map.entry("abygolem", new int[]{0x8A00E6, 0x6100A1}),
+            Map.entry("dreadgolem", new int[]{0xE60000, 0xCC0000}),
+            Map.entry("dreadling", new int[]{0xE60000, 0xCC0000}),
+            Map.entry("evilpig", new int[]{15771042, 14377823}),
+            Map.entry("evilcow", new int[]{4470310, 10592673}),
+            Map.entry("evilchicken", new int[]{10592673, 16711680}),
+            Map.entry("evilsheep", new int[]{15198183, 16758197}),
+            Map.entry("demonpig", new int[]{15771042, 14377823}),
+            Map.entry("demoncow", new int[]{4470310, 10592673}),
+            Map.entry("demonchicken", new int[]{10592673, 16711680}),
+            Map.entry("demonsheep", new int[]{15198183, 16758197}),
+            Map.entry("antibat", new int[]{0xFFFFFF, 0xFFFFFF}),
+            Map.entry("antichicken", new int[]{0xFFFFFF, 0xFFFFFF}),
+            Map.entry("anticow", new int[]{0xFFFFFF, 0xFFFFFF}),
+            Map.entry("antipig", new int[]{0xFFFFFF, 0xFFFFFF}),
+            Map.entry("antiplayer", new int[]{0xFFFFFF, 0xFFFFFF}),
+            Map.entry("antiskeleton", new int[]{0xFFFFFF, 0xFFFFFF}),
+            Map.entry("antispider", new int[]{0xFFFFFF, 0xFFFFFF}),
+            Map.entry("anticreeper", new int[]{0xFFFFFF, 0xFFFFFF}),
+            Map.entry("antizombie", new int[]{0xFFFFFF, 0xFFFFFF}),
+            Map.entry("antiabyssalzombie", new int[]{0xFFFFFF, 0xFFFFFF}),
+            Map.entry("antighoul", new int[]{0xFFFFFF, 0xFFFFFF}),
+            Map.entry("shuboffspring", new int[]{0x2B2929, 0x211F1D}),
+            Map.entry("lessershoggoth", new int[]{0x133133, 0x342122}),
+            Map.entry("dragonminion", new int[]{0x433434, 0x344344}),
+            Map.entry("dragonboss", new int[]{0x476767, 0x768833}),
+            Map.entry("jzahar", new int[]{0x133133, 0x342122}));
+
+    private static void emitSpawnEggs(Map<String, byte[]> files) {
+        files.computeIfAbsent("textures/item/egg_0.png", ignored -> eggMask(false));
+        files.computeIfAbsent("textures/item/egg_1.png", ignored -> eggMask(true));
+        var geometry = new JsonObject();
+        geometry.addProperty("parent", "minecraft:item/generated");
+        var textures = new JsonObject();
+        textures.addProperty("layer0", PREFIX + "item/egg_0");
+        textures.addProperty("layer1", PREFIX + "item/egg_1");
+        geometry.add("textures", textures);
+        byte[] sharedModel = encode(geometry);
+        var allMobs = new ArrayList<String>(List.of("abyssalzombie", "remnant", "jzaharminion"));
+        allMobs.addAll(CREATURES);
+        for (String mob : allMobs) {
+            String id = mob + "_spawn_egg";
+            files.put("models/item/" + id + ".json", sharedModel);
+            int[] pair = Objects.requireNonNull(EGG_COLORS.get(mob), mob);
+            var tints = new JsonArray();
+            tints.add(constantTint(pair[0]));
+            tints.add(constantTint(pair[1]));
+            emitSimpleItem(files, id, tints);
+        }
+    }
+
+    private static byte[] eggMask(boolean spots) {
+        var image = new java.awt.image.BufferedImage(16, 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        int[] widths = {0, 2, 3, 4, 4, 5, 5, 6, 6, 6, 6, 5, 5, 4, 2, 0};
+        for (int y = 1; y <= 14; y++) {
+            for (int x = 8 - widths[y]; x < 8 + widths[y]; x++) {
+                double dx = x - 7.5;
+                boolean rim = Math.abs(dx) >= Math.min(widths[y] - 1, Math.min(widths[y - 1], widths[y + 1]));
+                if (spots && (rim || !(eggNear(x, y, 7, 4) || eggNear(x, y, 10, 8)
+                        || eggNear(x, y, 5, 10) || eggNear(x, y, 9, 12) || x == 5 && y == 7))) continue;
+                int tone = rim ? 90 : Math.min(255, (int)(264 - 6 * y - 7 * dx - dx * dx * 2));
+                image.setRGB(x, y, 0xFF000000 | tone * 0x010101);
+            }
+        }
+        var bytes = new java.io.ByteArrayOutputStream();
+        try (var output = new javax.imageio.stream.MemoryCacheImageOutputStream(bytes)) {
+            javax.imageio.ImageIO.write(image, "png", output);
+            output.flush();
+        } catch (java.io.IOException error) {
+            throw new java.io.UncheckedIOException(error);
+        }
+        return bytes.toByteArray();
+    }
+
+    private static boolean eggNear(int x, int y, int cx, int cy) {
+        return Math.abs(x - cx) + Math.abs(y - cy) <= 1;
     }
 
     // 1.20.1 的 RenderType.eyes 采用加法混合且不做 Alpha 裁切，需在内存中清除完全透明像素的隐藏 RGB。

@@ -7,13 +7,19 @@ import net.minecraft.nbt.*;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.*;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 
 final class RitualNode extends BlockEntity {
@@ -34,48 +40,53 @@ final class RitualNode extends BlockEntity {
         center = ((RitualBlock)state.getBlock()).center;
     }
 
-    private void visible(HolderLookup.Provider registries, CompoundTag tag) {
-        if (!item.isEmpty()) tag.put("Item", StackData.save(registries, item));
-        if (!offering.isEmpty()) tag.put("Offering", StackData.save(registries, offering));
-        if (altar != null) tag.putLong("AltarPos", altar.asLong());
+    private void visible(ValueOutput out) {
+        if (!item.isEmpty()) out.store("Item", ItemStack.OPTIONAL_CODEC, item);
+        if (!offering.isEmpty()) out.store("Offering", ItemStack.OPTIONAL_CODEC, offering);
+        if (altar != null) out.putLong("AltarPos", altar.asLong());
         if (rite != null) {
-            tag.putString("Rite", rite.id());
-            tag.putInt("Cooldown", timer);
+            out.putString("Rite", rite.id());
+            out.putInt("Cooldown", timer);
         }
     }
-    @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        visible(registries, tag);
+    @Override protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        visible(output);
         if (!running()) return;
-        if (caster != null) tag.putUUID("Caster", caster);
-        if (victim != null) tag.putUUID("Victim", victim);
-        tag.putBoolean("Sacrificed", sacrificed);
-        tag.putFloat("Paid", paid);
-        tag.put("Context", context.copy());
-        var stacks = new ListTag();
-        for (var stack : inputs) stacks.add(StackData.save(registries, stack));
-        tag.put("Inputs", stacks);
+        if (caster != null) output.store("Caster", UUIDUtil.CODEC, caster);
+        if (victim != null) output.store("Victim", UUIDUtil.CODEC, victim);
+        output.putBoolean("Sacrificed", sacrificed);
+        output.putFloat("Paid", paid);
+        output.store("Context", CompoundTag.CODEC, context.copy());
+        var stacks = output.list("Inputs", ItemStack.OPTIONAL_CODEC);
+        for (var stack : inputs) stacks.add(stack);
     }
-    @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        item = StackData.load(registries, tag.getCompound("Item"));
-        offering = StackData.load(registries, tag.getCompound("Offering"));
-        altar = tag.contains("AltarPos") ? BlockPos.of(tag.getLong("AltarPos")) : null;
-        rite = tag.contains("Rite") ? Rite.named(tag.getString("Rite")) : null;
-        timer = tag.getInt("Cooldown");
-        caster = tag.hasUUID("Caster") ? tag.getUUID("Caster") : null;
-        victim = tag.hasUUID("Victim") ? tag.getUUID("Victim") : null;
-        sacrificed = tag.getBoolean("Sacrificed");
-        paid = tag.getFloat("Paid");
-        context = tag.getCompound("Context");
-        inputs = tag.getList("Inputs", Tag.TAG_COMPOUND).stream().map(t -> StackData.load(registries, (CompoundTag)t)).toList();
+    @Override protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        item = input.read("Item", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        offering = input.read("Offering", ItemStack.OPTIONAL_CODEC).orElse(ItemStack.EMPTY);
+        altar = input.getLong("AltarPos").map(BlockPos::of).orElse(null);
+        rite = input.getString("Rite").map(Rite::named).orElse(null);
+        timer = input.getIntOr("Cooldown", 0);
+        caster = input.read("Caster", UUIDUtil.CODEC).orElse(null);
+        victim = input.read("Victim", UUIDUtil.CODEC).orElse(null);
+        sacrificed = input.getBooleanOr("Sacrificed", false);
+        paid = input.getFloatOr("Paid", 0F);
+        context = input.read("Context", CompoundTag.CODEC).orElseGet(CompoundTag::new);
+        var loaded = new ArrayList<ItemStack>();
+        for (var stack : input.listOrEmpty("Inputs", ItemStack.OPTIONAL_CODEC)) loaded.add(stack);
+        inputs = loaded;
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        var tag = new CompoundTag();
-        visible(registries, tag);
-        return tag;
+        var out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
+        visible(out);
+        return out.buildResult();
     }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
+    @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        if (level != null && !level.isClientSide() && !item.isEmpty()) Block.popResource(level, pos, item);
+        super.preRemoveSideEffects(pos, state);
+    }
     void sync() {
         setChanged();
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
@@ -121,7 +132,11 @@ final class RitualNode extends BlockEntity {
         for (RitualNode node : nodes) {
             node.altar = worldPosition;
             node.offering = node.item;
-            node.item = node.item.isEmpty() ? ItemStack.EMPTY : node.item.getCraftingRemainingItem();
+            if (node.item.isEmpty()) node.item = ItemStack.EMPTY;
+            else {
+                var remainder = node.item.getCraftingRemainder();
+                node.item = remainder == null ? ItemStack.EMPTY : remainder.create();
+            }
             node.sync();
         }
         caster = player.getUUID();
@@ -146,7 +161,7 @@ final class RitualNode extends BlockEntity {
     private void advance(ServerLevel world) {
         if (timer == 1) {
             var chants = AbyssalMobs.RITUAL_CHANTS;
-            var chant = chants.get(world.random.nextInt(chants.size())).get();
+            var chant = chants.get(world.getRandom().nextInt(chants.size())).get();
             for (int i = 0; i < 3; i++) world.playSound(null, worldPosition, chant, SoundSource.PLAYERS, 1, 1);
         }
         if (victim != null && !sacrificed && world.getEntity(victim) instanceof Mob mob) {
@@ -158,13 +173,13 @@ final class RitualNode extends BlockEntity {
         ServerPlayer player = caster == null ? null : world.getServer().getPlayerList().getPlayer(caster);
         if (player != null && player.level() == world && player.isAlive() && rite.cost() > 0
                 && !draw(player.getOffhandItem())) {
-            for (var stack : player.getInventory().items) if (draw(stack)) break;
+            for (var stack : player.getInventory().getNonEquipmentItems()) if (draw(stack)) break;
         }
         if (timer < 200) return;
         if (player != null && player.level() == world && player.isAlive() && Math.round(paid * 10) == rite.cost() * 10
                 && (!rite.living() || sacrificed) && inputs.size() == 8) {
             rite.finish(world, this, player, inputs, ring());
-        } else Disruptions.trigger(world, worldPosition, world.random.nextInt(7) == 5);
+        } else Disruptions.trigger(world, worldPosition, world.getRandom().nextInt(7) == 5);
         rite = null;
         timer = 0;
         caster = victim = null;
@@ -183,7 +198,7 @@ final class RitualNode extends BlockEntity {
                 level.addParticle(ParticleTypes.LAVA, pos.getX() + .5, pos.getY() + 1, pos.getZ() + .5, 0, 0, 0);
                 node.timer++;
             }
-        } else if (level.isClientSide && !node.offering.isEmpty() && node.altar != null && level.hasChunkAt(node.altar)
+        } else if (level.isClientSide() && !node.offering.isEmpty() && node.altar != null && level.hasChunkAt(node.altar)
                 && level.getBlockEntity(node.altar) instanceof RitualNode target && target.running()) node.particles(target);
     }
 
@@ -191,7 +206,8 @@ final class RitualNode extends BlockEntity {
         double x = worldPosition.getX() + .5, y = worldPosition.getY() + 1.05, z = worldPosition.getZ() + .5;
         double dx = altar.getX() - worldPosition.getX(), dz = altar.getZ() - worldPosition.getZ();
         double vx = Math.signum(dx) * .5, vz = Math.signum(dz) * .5;
-        var particle = new ItemParticleOption(ParticleTypes.ITEM, offering);
+        var particle = new ItemParticleOption(ParticleTypes.ITEM,
+                new ItemStackTemplate(offering.typeHolder(), offering.getCount(), offering.getComponentsPatch()));
         switch (target.rite.particle()) {
             case "GLYPHS" -> {
                 level.addParticle(ParticleTypes.ENCHANT, x + dx, y + 1, z + dz, dx, .15, dz);
@@ -199,7 +215,7 @@ final class RitualNode extends BlockEntity {
             }
             case "ITEM", "ITEM_SMOKE_COMBO", "SMOKE" -> {
                 String type = target.rite.particle();
-                if (type.equals("ITEM") || !type.equals("SMOKE") && level.random.nextBoolean())
+                if (type.equals("ITEM") || !type.equals("SMOKE") && level.getRandom().nextBoolean())
                     OfferingParticle.emit(offering, x, y - .1, z, vx * .2, vz * .2);
                 else level.addParticle(ParticleTypes.LARGE_SMOKE, x, y, z, vx * .5, 0, vz * .5);
             }

@@ -1,8 +1,6 @@
 {
   "type": "minecraft:smelting",
-  "ingredient": {
-    "item": "abyssalcraft:darkstone_cobble"
-  },
+  "ingredient": "abyssalcraft:darkstone_cobble",
   "result": {
     "id": "abyssalcraft:darkstone"
   },

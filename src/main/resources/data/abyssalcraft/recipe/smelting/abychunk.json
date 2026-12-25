@@ -1,8 +1,6 @@
 {
   "type": "minecraft:smelting",
-  "ingredient": {
-    "item": "abyssalcraft:abychunk"
-  },
+  "ingredient": "abyssalcraft:abychunk",
   "result": {
     "id": "abyssalcraft:abyingot"
   },

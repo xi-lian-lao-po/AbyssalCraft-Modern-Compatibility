@@ -1,8 +1,6 @@
 {
   "type": "minecraft:smelting",
-  "ingredient": {
-    "item": "abyssalcraft:coraliumore"
-  },
+  "ingredient": "abyssalcraft:coraliumore",
   "result": {
     "id": "abyssalcraft:coralium"
   },

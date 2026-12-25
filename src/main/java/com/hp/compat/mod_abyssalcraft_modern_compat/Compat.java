@@ -21,7 +21,7 @@ public final class Compat {
         }
         var mods = FMLPaths.MODSDIR.get();
         try {
-            boolean client = FMLEnvironment.dist.isClient();
+            boolean client = FMLEnvironment.getDist().isClient();
             var input = OriginalArchive.open(mods, LegacyParts.paths(client), HouseTrigger::initialize,
                     RemnantData::initialize, client ? MobShape::initialize : null);
             var data = LegacyParts.server(input);
@@ -29,7 +29,6 @@ public final class Compat {
             CompatMessages.register(bus);
             ToolAction.register(bus);
             ModuleOption.register(bus);
-            Outfit.register(bus);
             Materials.register(bus);
             Equipment.register();
             Afflictions.register(bus);
@@ -46,7 +45,7 @@ public final class Compat {
             Knowledge.register();
             Storage.register(bus);
             SurfaceOres.register(bus, container);
-            if (client) ClientPalette.register(bus, LegacyPack.colors(input));
+            if (client) ClientPalette.register(bus, LegacyPack.colors(input), data.get(Catalog.NS));
             com.mojang.logging.LogUtils.getLogger().info("AbyssalCraft 1.11.3 verified. Items: {}, blocks: {}, crafting: {}, local assets: {}",
                     Catalog.ITEMS.size(), Catalog.BLOCKS.size(), Catalog.RECIPES.size(), client ? assets.get(Catalog.NS).size() : 0);
             bus.addListener((AddPackFindersEvent event) -> {

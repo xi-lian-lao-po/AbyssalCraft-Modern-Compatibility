@@ -17,7 +17,7 @@ class DecorativeStatue extends HorizontalDirectionalBlock {
     private static final VoxelShape SHAPE = box(4, 0, 4, 12, 16, 12);
 
     DecorativeStatue() {
-        super(Properties.of().mapColor(MapColor.STONE).strength(6, 12).requiresCorrectToolForDrops().noOcclusion());
+        super(Materials.blockProps().mapColor(MapColor.STONE).strength(6, 12).requiresCorrectToolForDrops().noOcclusion());
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.NORTH));
     }
 

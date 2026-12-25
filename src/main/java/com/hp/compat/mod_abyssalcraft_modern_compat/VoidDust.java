@@ -1,26 +1,29 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.*;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.util.RandomSource;
 
-final class VoidDust extends TextureSheetParticle {
-    private VoidDust(ClientLevel world, double x, double y, double z, SpriteSet sprites) {
-        super(world, x, y, z);
-        pickSprite(sprites);
-        float brightness = random.nextFloat() * .1F + .2F;
+final class VoidDust extends SingleQuadParticle {
+    private VoidDust(ClientLevel world, double x, double y, double z, SpriteSet sprites, RandomSource random) {
+        super(world, x, y, z, sprites.get(random));
+        float brightness = this.random.nextFloat() * .1F + .2F;
         setColor(brightness, brightness, brightness);
-        quadSize *= random.nextFloat() * .6F + .2F;
+        quadSize *= this.random.nextFloat() * .6F + .2F;
         hasPhysics = false;
-        lifetime = (int)(20 / (random.nextDouble() * .8 + .2));
+        lifetime = (int)(20 / (this.random.nextDouble() * .8 + .2));
     }
-    @Override public ParticleRenderType getRenderType() { return ParticleRenderType.PARTICLE_SHEET_OPAQUE; }
+    @Override protected Layer getLayer() { return Layer.OPAQUE; }
 
     static void scatter(ClientLevel world, BlockPos origin) {
-        int realm = GatewayRoute.WORLDS.indexOf(world.dimension().location().toString());
+        int realm = GatewayRoute.WORLDS.indexOf(world.dimension().identifier().toString());
         if (realm < 1) return;
-        var random = world.random;
+        var random = world.getRandom();
         var pos = new BlockPos.MutableBlockPos();
         for (int count = 0; count < 100; count++) {
             int dx = random.nextInt(16) - random.nextInt(16);
@@ -41,6 +44,8 @@ final class VoidDust extends TextureSheetParticle {
 
     record Provider(SpriteSet sprites) implements ParticleProvider<SimpleParticleType> {
         @Override public Particle createParticle(SimpleParticleType type, ClientLevel world, double x, double y, double z,
-                                                  double dx, double dy, double dz) { return new VoidDust(world, x, y, z, sprites); }
+                                                  double dx, double dy, double dz, RandomSource random) {
+            return new VoidDust(world, x, y, z, sprites, random);
+        }
     }
 }

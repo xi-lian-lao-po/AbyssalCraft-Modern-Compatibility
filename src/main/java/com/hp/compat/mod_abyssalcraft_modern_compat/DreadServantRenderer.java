@@ -1,25 +1,28 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import net.minecraft.client.model.HierarchicalModel;
+import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.entity.*;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
-final class DreadServantRenderer<T extends DreadServant> extends MobRenderer<T, DreadServantRenderer.Body<T>> {
-    private final ResourceLocation skin;
+final class DreadServantRenderer<T extends DreadServant> extends MobRenderer<T, LivingEntityRenderState, DreadServantRenderer.Body> {
+    private final Identifier skin;
     DreadServantRenderer(EntityRendererProvider.Context context, boolean spawn) {
-        super(context, new Body<>(spawn), .5F);
-        skin = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "textures/model/" +
+        super(context, new Body(spawn), .5F);
+        skin = Identifier.fromNamespaceAndPath(Catalog.NS, "textures/model/" +
                 (spawn ? "spawn_of_chagaroth.png" : "chagarothfist.png"));
     }
-    @Override public ResourceLocation getTextureLocation(T entity) { return skin; }
+    @Override public LivingEntityRenderState createRenderState() { return new LivingEntityRenderState(); }
+    @Override public Identifier getTextureLocation(LivingEntityRenderState state) { return skin; }
 
-    static final class Body<T extends net.minecraft.world.entity.Mob> extends HierarchicalModel<T> {
-        private final ModelPart root, eye;
+    static final class Body extends EntityModel<LivingEntityRenderState> {
+        private final ModelPart eye;
         private final ModelPart[][] legs = new ModelPart[4][3];
         Body(boolean spawn) {
-            root = RemnantRenderer.bake(spawn ? "ModelChagarothSpawn" : "ModelChagarothFist");
+            super(RemnantRenderer.bake(spawn ? "ModelChagarothSpawn" : "ModelChagarothFist"));
             eye = spawn ? null : root.getChild("eye");
             if (spawn) {
                 String[] names = {"frontleg", "leftleg", "backleg", "rightleg"};
@@ -27,8 +30,9 @@ final class DreadServantRenderer<T extends DreadServant> extends MobRenderer<T, 
                     legs[row][i] = root.getChild(names[row] + (i + 1));
             }
         }
-        @Override public ModelPart root() { return root; }
-        @Override public void setupAnim(T entity, float step, float weight, float age, float yaw, float pitch) {
+        @Override public void setupAnim(LivingEntityRenderState state) {
+            super.setupAnim(state);
+            float step = state.walkAnimationPos, weight = state.walkAnimationSpeed, yaw = state.yRot;
             if (eye != null) {
                 eye.yRot = eye.xRot = yaw * Mth.DEG_TO_RAD;
                 return;

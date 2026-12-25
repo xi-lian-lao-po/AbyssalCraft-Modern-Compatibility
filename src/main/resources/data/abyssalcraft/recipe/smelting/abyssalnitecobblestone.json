@@ -1,8 +1,6 @@
 {
   "type": "minecraft:smelting",
-  "ingredient": {
-    "item": "abyssalcraft:abyssalnitecobblestone"
-  },
+  "ingredient": "abyssalcraft:abyssalnitecobblestone",
   "result": {
     "id": "abyssalcraft:abydreadstone"
   },

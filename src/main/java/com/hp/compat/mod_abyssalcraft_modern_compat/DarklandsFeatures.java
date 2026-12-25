@@ -2,7 +2,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
@@ -11,7 +11,7 @@ import net.minecraft.world.level.levelgen.feature.*;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 
 final class DarklandsFeatures extends Feature<NoneFeatureConfiguration> {
-    static final TagKey<Biome> REGION = TagKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Catalog.NS, "darklands"));
+    static final TagKey<Biome> REGION = TagKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath(Catalog.NS, "darklands"));
     private final boolean forest;
     private final BranchingTree oak = new BranchingTree(false);
     DarklandsFeatures(boolean forest) {
@@ -26,7 +26,7 @@ final class DarklandsFeatures extends Feature<NoneFeatureConfiguration> {
         var center = level.getHeightmapPos(Heightmap.Types.WORLD_SURFACE_WG, origin.offset(8, 0, 8));
         var biome = level.getBiome(center);
         if (!biome.is(REGION)) return false;
-        String id = biome.unwrapKey().orElseThrow().location().getPath();
+        String id = biome.unwrapKey().orElseThrow().identifier().getPath();
         if (forest) {
             if (id.equals("darklands_mountains")) return false;
             int tries = switch (id) {
@@ -68,7 +68,7 @@ final class DarklandsFeatures extends Feature<NoneFeatureConfiguration> {
                 var top = level.getHeightmapPos(Heightmap.Types.WORLD_SURFACE_WG, origin.offset(x, 0, z)).below();
                 columns[x * 16 + z] = level.getBiome(top).is(mountain);
             }
-            for (int sy = Math.max(4, chunk.getMinSection()); sy < chunk.getMaxSection(); sy++) {
+            for (int sy = Math.max(4, chunk.getMinSectionY()); sy <= chunk.getMaxSectionY(); sy++) {
                 var section = chunk.getSection(chunk.getSectionIndexFromSectionY(sy));
                 if (!section.maybeHas(state -> state.is(Blocks.STONE))) continue;
                 for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {

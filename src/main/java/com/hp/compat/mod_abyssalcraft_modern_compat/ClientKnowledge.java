@@ -4,13 +4,14 @@ import java.util.BitSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.resources.Identifier;
 import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 
 final class ClientKnowledge {
-    private static final ResourceLocation AKLO = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "aklo");
+    private static final Identifier AKLO = Identifier.fromNamespaceAndPath(Catalog.NS, "aklo");
     private static BitSet open;
 
     static void receive(BitSet updated) { open = updated; }
@@ -24,7 +25,7 @@ final class ClientKnowledge {
             if (name == null || !name.getNamespace().equals(Catalog.NS)) return;
             int index = Knowledge.condition(name.getPath());
             if (index >= 0 && !open.get(index))
-                event.getToolTip().set(0, Component.literal("...What's this?").withStyle(style -> style.withFont(AKLO)));
+                event.getToolTip().set(0, Component.literal("...What's this?").withStyle(style -> style.withFont(new FontDescription.Resource(AKLO))));
         });
         bus.addListener((ComputeFovModifierEvent event) -> {
             var player = event.getPlayer();

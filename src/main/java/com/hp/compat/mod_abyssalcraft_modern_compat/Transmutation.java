@@ -2,7 +2,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
 import net.minecraft.core.registries.*;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.*;
 import net.neoforged.neoforge.common.NeoForge;
@@ -15,9 +15,9 @@ final class Transmutation {
     private static volatile Table classic = new Table(), rework = new Table();
 
     private static Item item(String key) {
-        var name = ResourceLocation.parse(key);
+        var name = Identifier.parse(key);
         if (!BuiltInRegistries.ITEM.containsKey(name)) throw new IllegalArgumentException("Unknown transmutator item " + key);
-        return BuiltInRegistries.ITEM.get(name);
+        return BuiltInRegistries.ITEM.getValue(name);
     }
 
     static void prepare() {
@@ -50,7 +50,7 @@ final class Transmutation {
     }
 
     private static Iterable<net.minecraft.core.Holder<Item>> group(String name) {
-        return BuiltInRegistries.ITEM.getTagOrEmpty(TagKey.create(Registries.ITEM, ResourceLocation.parse(name.substring(1))));
+        return BuiltInRegistries.ITEM.getTagOrEmpty(TagKey.create(Registries.ITEM, Identifier.parse(name.substring(1))));
     }
 
     private static Item resolve(String name) {

@@ -1,31 +1,55 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import java.util.*;
-import mezz.jei.api.*;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import mezz.jei.api.IModPlugin;
+import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
+import mezz.jei.api.gui.builder.ITooltipBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
-import mezz.jei.api.gui.handlers.*;
+import mezz.jei.api.gui.handlers.IGuiClickableArea;
+import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.helpers.IGuiHelper;
-import mezz.jei.api.recipe.*;
+import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.category.IRecipeCategory;
-import mezz.jei.api.recipe.transfer.*;
-import mezz.jei.api.registration.*;
+import mezz.jei.api.recipe.transfer.IRecipeTransferContext;
+import mezz.jei.api.recipe.transfer.IRecipeTransferError;
+import mezz.jei.api.recipe.transfer.IRecipeTransferHandler;
+import mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper;
+import mezz.jei.api.recipe.transfer.RecipeTransferResult;
+import mezz.jei.api.recipe.types.IRecipeType;
+import mezz.jei.api.registration.IGuiHandlerRegistration;
+import mezz.jei.api.registration.IRecipeCatalystRegistration;
+import mezz.jei.api.registration.IRecipeCategoryRegistration;
+import mezz.jei.api.registration.IRecipeRegistration;
+import mezz.jei.api.registration.IRecipeTransferRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.item.*;
-import net.minecraft.world.item.alchemy.*;
-import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import static mezz.jei.api.recipe.RecipeIngredientRole.*;
 
 @JeiPlugin
@@ -37,11 +61,11 @@ public final class AbyssJei implements IModPlugin {
         RENDING("drainstaff"), CREATIONRITUAL("necronomicon"), TRANSFORMATIONRITUAL("necronomicon"), RITUAL("necronomicon");
 
         final String icon, path;
-        final RecipeType<Row> type;
+        final IRecipeType<Row> type;
         Kind(String icon) {
             this.icon = icon;
             path = name().toLowerCase(Locale.ROOT).replace('_', '.');
-            type = RecipeType.create(Catalog.NS, path, Row.class);
+            type = IRecipeType.create(Catalog.NS, path, Row.class);
         }
         boolean ritual() { return icon.equals("necronomicon"); }
         int height() { return ritual() ? 108 : this == RENDING ? 68 : this == MATERIALIZATION ? 54 : 42; }
@@ -61,14 +85,15 @@ public final class AbyssJei implements IModPlugin {
         }
     }
     private static ItemStack stack(String name) {
-        return new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(name.contains(":") ? name : Catalog.PREFIX + name)));
+        return new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(name.contains(":") ? name : Catalog.PREFIX + name)));
     }
     private static List<ItemStack> offering(String token) {
         if (token.equals("-") || token.equals("?")) return List.of();
         var options = new ArrayList<ItemStack>();
         for (var key : token.split("\\|")) {
             if (key.startsWith("#")) {
-                options.addAll(Arrays.asList(Ingredient.of(TagKey.create(Registries.ITEM, ResourceLocation.parse(key.substring(1)))).getItems()));
+                var tag = TagKey.create(Registries.ITEM, Identifier.parse(key.substring(1)));
+                BuiltInRegistries.ITEM.getTagOrEmpty(tag).forEach(holder -> options.add(new ItemStack(holder.value())));
             } else {
                 var item = stack(key.startsWith("*") ? key.substring(1) : key);
                 if (item.is(Items.POTION)) item.set(DataComponents.POTION_CONTENTS, new PotionContents(Potions.WATER));
@@ -77,7 +102,7 @@ public final class AbyssJei implements IModPlugin {
         }
         return options;
     }
-    @Override public ResourceLocation getPluginUid() { return ResourceLocation.fromNamespaceAndPath(Compat.MOD_ID, "jei"); }
+    @Override public Identifier getPluginUid() { return Identifier.fromNamespaceAndPath(Compat.MOD_ID, "jei"); }
     @Override public void registerCategories(IRecipeCategoryRegistration registration) {
         var helper = registration.getJeiHelpers().getGuiHelper();
         for (var kind : Kind.values()) registration.addRecipeCategories(new Category(kind, helper));
@@ -123,8 +148,8 @@ public final class AbyssJei implements IModPlugin {
         }
         @Override public Class<? extends MatterMenu> getContainerClass() { return MatterMenu.class; }
         @Override public Optional<MenuType<MatterMenu>> getMenuType() { return Optional.of(Storage.MATERIALIZING.get()); }
-        @Override public RecipeType<Row> getRecipeType() { return Kind.MATERIALIZATION.type; }
-        // JEI 15 保留旧入口作为必实现方法，新入口则将操作结果交回原传输上下文。
+        @Override public IRecipeType<Row> getRecipeType() { return Kind.MATERIALIZATION.type; }
+        // JEI 29.53 保留旧入口作为必实现方法，新入口则将操作结果交回原传输上下文。
         @Override @SuppressWarnings("removal")
         public IRecipeTransferError transferRecipe(MatterMenu menu, Row row, IRecipeSlotsView view,
                                                    Player player, boolean max, boolean apply) {
@@ -198,7 +223,7 @@ public final class AbyssJei implements IModPlugin {
                 if (ticks <= 0) continue;
                 var row = new Row();
                 row.slot(INPUT, 20, 4, stack);
-                row.slot(CATALYST, 100, 4, stack(crystal ? "crystallizer" : "transmutator"));
+                row.slot(CRAFTING_STATION, 100, 4, stack(crystal ? "crystallizer" : "transmutator"));
                 row.lines.add(Component.translatable("gui.acjei.burn", ticks));
                 tables.get(crystal ? Kind.FUEL_CRYSTALLIZATION : Kind.FUEL_TRANSMUTATION).add(row);
             }
@@ -231,19 +256,18 @@ public final class AbyssJei implements IModPlugin {
                 x += 21;
             }
             row.slot(OUTPUT, 132, 4, recipe.output().copy());
-            row.group(CATALYST, 6, 30, List.of("small", "medium", "large", "huge").stream()
+            row.group(CRAFTING_STATION, 6, 30, List.of("small", "medium", "large", "huge").stream()
                     .map(size -> stack("crystalbag_" + size)).toList());
             tables.get(Kind.MATERIALIZATION).add(row);
         }
         for (var channel : RendingStaff.Channel.values()) {
             var row = new Row();
             var eggs = new ArrayList<ItemStack>();
-            var tag = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(Catalog.NS, channel.kind));
+            var tag = TagKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(Catalog.NS, channel.kind));
             for (var mob : BuiltInRegistries.ENTITY_TYPE.getTagOrEmpty(tag)) {
-                var egg = SpawnEggItem.byId(mob.value());
-                if (egg != null) eggs.add(new ItemStack(egg));
+                SpawnEggItem.byId(mob.value()).map(Holder::value).ifPresent(item -> eggs.add(new ItemStack(item)));
             }
-            row.group(CATALYST, 15, 4, eggs);
+            row.group(CRAFTING_STATION, 15, 4, eggs);
             row.slot(OUTPUT, 108, 4, channel.reward());
             row.lines.add(Component.translatable(channel.translation).append(" × " + channel.capacity()));
             row.lines.add(place(channel.dimension));
@@ -267,7 +291,7 @@ public final class AbyssJei implements IModPlugin {
                 if (kind == Kind.TRANSFORMATIONRITUAL) product.setCount(rite.layout().size());
                 row.slot(OUTPUT, 125, 38, product);
             }
-            row.slot(CATALYST, 101, 38, stack(Tome.BOOKS.get(rite.tier())));
+            row.slot(CRAFTING_STATION, 101, 38, stack(Tome.BOOKS.get(rite.tier())));
             row.lines.add(Component.translatable("ac.ritual." + rite.id()));
             row.lines.add(place(rite.dimension()));
             row.lines.add(Component.literal(rite.cost() + " PE"));
@@ -293,7 +317,7 @@ public final class AbyssJei implements IModPlugin {
             this.kind = kind;
             icon = helper.createDrawableItemStack(stack(kind.icon));
         }
-        @Override public RecipeType<Row> getRecipeType() { return kind.type; }
+        @Override public IRecipeType<Row> getRecipeType() { return kind.type; }
         @Override public Component getTitle() { return Component.translatable("gui.acjei." + kind.path); }
         @Override public int getWidth() { return 158; }
         @Override public int getHeight() { return kind.height(); }
@@ -302,28 +326,27 @@ public final class AbyssJei implements IModPlugin {
             for (var cell : row.slots) builder.addSlot(cell.role, cell.x, cell.y)
                     .setStandardSlotBackground().addItemStacks(cell.choices);
         }
-        @Override public void draw(Row row, IRecipeSlotsView view, GuiGraphics g, double mouseX, double mouseY) {
+        @Override public void draw(Row row, IRecipeSlotsView view, GuiGraphicsExtractor g, double mouseX, double mouseY) {
             var font = Minecraft.getInstance().font;
             if (row.rite != null) {
                 var title = row.lines.get(0);
-                g.drawString(font, font.plainSubstrByWidth(title.getString(), 154), 2, 96, 0x463249, false);
+                g.text(font, font.plainSubstrByWidth(title.getString(), 154), 2, 96, 0xFF463249, false);
                 for (int i = 1; i < row.lines.size(); i++) {
                     int y = i == 1 ? 5 : i == 2 ? 22 : 65;
                     int line = 0;
                     for (var text : font.split(row.lines.get(i), 63)) {
                         if (line == 2) break;
-                        g.drawString(font, text, 94, y + line++ * 9, i == 3 ? 0x9e1919 : 0x393039, false);
+                        g.text(font, text, 94, y + line++ * 9, i == 3 ? 0xFF9E1919 : 0xFF393039, false);
                     }
                 }
-                if (row.rite.center().equals("?")) g.drawString(font, "?", 43, 42, 0x463249, false);
+                if (row.rite.center().equals("?")) g.text(font, "?", 43, 42, 0xFF463249, false);
                 return;
             }
-            g.drawString(font, "→", row.material == null ? 73 : 112, 8, 0x54405e, false);
-            for (int i = 0; i < row.lines.size(); i++) g.drawString(font, row.lines.get(i), 8, 27 + i * 12, 0x3b3346, false);
-            if (row.material != null) g.drawString(font, Component.translatable("gui.acjei.inbag"), 30, 34, 0x3b3346, false);
+            g.text(font, "→", row.material == null ? 73 : 112, 8, 0xFF54405E, false);
+            for (int i = 0; i < row.lines.size(); i++) g.text(font, row.lines.get(i), 8, 27 + i * 12, 0xFF3B3346, false);
+            if (row.material != null) g.text(font, Component.translatable("gui.acjei.inbag"), 30, 34, 0xFF3B3346, false);
         }
-        @Override public void getTooltip(mezz.jei.api.gui.builder.ITooltipBuilder tooltip, Row row, IRecipeSlotsView view,
-                                         double mx, double my) {
+        @Override public void getTooltip(ITooltipBuilder tooltip, Row row, IRecipeSlotsView view, double mx, double my) {
             if (row.rite == null || my < 91 && mx < 92) return;
             tooltip.addAll(row.lines);
             tooltip.add(Component.translatable("ac.ritual." + row.rite.id() + ".desc"));

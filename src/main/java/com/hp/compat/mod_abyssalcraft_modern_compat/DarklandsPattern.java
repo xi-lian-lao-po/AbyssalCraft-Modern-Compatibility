@@ -104,15 +104,17 @@ final class DarklandsPattern {
                 ModuleOption.enabled("darkstone_cobblestone_stairs"),ModuleOption.enabled("dreadstone_brick_stairs"));
         var pattern = CACHE.computeIfAbsent(variant, key -> new DarklandsPattern(key).bake());
         var palette = new ArrayList<BlockState>();
-        var lookup = world.registryAccess().registryOrThrow(Registries.BLOCK).asLookup();
-        for (var raw : pattern.data.getList("palette",Tag.TAG_COMPOUND)) palette.add(NbtUtils.readBlockState(lookup,(CompoundTag)raw));
+        var lookup = world.registryAccess().lookupOrThrow(Registries.BLOCK);
+        for (var raw : pattern.data.getListOrEmpty("palette")) {
+            if (raw instanceof CompoundTag compound) palette.add(NbtUtils.readBlockState(lookup, compound));
+        }
         var start = base.offset(pattern.min);
-        for (var raw : pattern.data.getList("blocks",Tag.TAG_COMPOUND)) {
-            CompoundTag entry = (CompoundTag)raw;
-            ListTag pos = entry.getList("pos",Tag.TAG_INT);
-            var at = start.offset(pos.getInt(0),pos.getInt(1),pos.getInt(2));
-            var state = palette.get(entry.getInt("state"));
-            state = switch (entry.getInt("choice")) {
+        for (var raw : pattern.data.getListOrEmpty("blocks")) {
+            if (!(raw instanceof CompoundTag entry)) continue;
+            ListTag pos = entry.getListOrEmpty("pos");
+            var at = start.offset(pos.getIntOr(0, 0), pos.getIntOr(1, 0), pos.getIntOr(2, 0));
+            var state = palette.get(entry.getIntOr("state", 0));
+            state = switch (entry.getIntOr("choice", 0)) {
                 case 1 -> rng.nextFloat() < .2 ? Vegetation.block("cracked_darkstone_brick").defaultBlockState() : state;
                 case 2 -> rng.nextBoolean() ? state : Blocks.BOOKSHELF.defaultBlockState();
                 case 3 -> rng.nextBoolean() ? state : Blocks.ENCHANTING_TABLE.defaultBlockState();

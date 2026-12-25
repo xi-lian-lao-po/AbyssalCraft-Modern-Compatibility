@@ -1,6 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.player.*;
 import net.minecraft.world.inventory.*;
@@ -9,16 +9,21 @@ import net.minecraft.world.item.ItemStack;
 final class SpellMenu extends AbstractContainerMenu {
     private final InteractionHand hand;
     private final int locked;
-    private final SimpleContainer input = new SimpleContainer(6);
+    private final SimpleContainer input = new SimpleContainer(6) {
+        @Override public void setChanged() {
+            super.setChanged();
+            refresh();
+        }
+    };
     private final SimpleContainer output = new SimpleContainer(1);
     private boolean crafting;
     final ItemStack book;
 
-    SpellMenu(int id, Inventory inv, FriendlyByteBuf buf) { this(id, inv, buf.readEnum(InteractionHand.class)); }
+    SpellMenu(int id, Inventory inv, RegistryFriendlyByteBuf buf) { this(id, inv, buf.readEnum(InteractionHand.class)); }
     SpellMenu(int id, Inventory inv, InteractionHand hand) {
         super(Storage.INSCRIBE.get(), id);
         this.hand = hand;
-        locked = hand == InteractionHand.MAIN_HAND ? inv.selected : 40;
+        locked = hand == InteractionHand.MAIN_HAND ? inv.getSelectedSlot() : 40;
         book = inv.player.getItemInHand(hand);
         int[] x = {51, 51, 76, 65, 37, 26}, y = {91, 66, 87, 116, 116, 87};
         for (int i = 0; i < 6; i++) addSlot(new Slot(input, i, x[i], y[i]) {
@@ -46,7 +51,6 @@ final class SpellMenu extends AbstractContainerMenu {
             @Override public boolean mayPickup(Player player) { return getContainerSlot() != locked; }
             @Override public boolean mayPlace(ItemStack stack) { return getContainerSlot() != locked; }
         });
-        input.addListener(changed -> refresh());
     }
     private ItemStack preview() {
         if (!(book.getItem() instanceof Tome tome)) return ItemStack.EMPTY;
@@ -57,14 +61,14 @@ final class SpellMenu extends AbstractContainerMenu {
         if (!crafting) output.setItem(0, preview());
     }
     @Override public boolean stillValid(Player player) {
-        return player.isAlive() && book.getItem() instanceof Tome && (player.level().isClientSide || player.getItemInHand(hand) == book);
+        return player.isAlive() && book.getItem() instanceof Tome && (player.level().isClientSide() || player.getItemInHand(hand) == book);
     }
     @Override public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
         return slot.container != output && super.canTakeItemForPickAll(stack, slot);
     }
     @Override public boolean canDragTo(Slot slot) { return slot.container != output; }
-    @Override public void clicked(int index, int button, ClickType action, Player player) {
-        if (!stillValid(player) || action == ClickType.SWAP && button == locked) return;
+    @Override public void clicked(int index, int button, ContainerInput action, Player player) {
+        if (!stillValid(player) || action == ContainerInput.SWAP && button == locked) return;
         if (index >= 0 && index < slots.size() && getSlot(index).getItem().getItem() instanceof Tome) return;
         super.clicked(index, button, action, player);
     }
@@ -86,7 +90,7 @@ final class SpellMenu extends AbstractContainerMenu {
     }
     @Override public void removed(Player player) {
         super.removed(player);
-        if (!player.level().isClientSide) {
+        if (!player.level().isClientSide()) {
             crafting = true;
             for (int i = 0; i < 6; i++) {
                 var stack = input.removeItemNoUpdate(i);

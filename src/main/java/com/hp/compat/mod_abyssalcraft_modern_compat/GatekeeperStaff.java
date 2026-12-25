@@ -1,11 +1,12 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
@@ -32,24 +33,25 @@ final class GatekeeperStaff extends RendingStaff {
 
     static void toggle(Player player, ItemStack stack) {
         StackData.putInt(stack, "Mode", rending(stack) ? 0 : 1);
-        player.displayClientMessage(mode(stack), false);
+        player.sendSystemMessage(mode(stack));
     }
 
     @Override public Component getName(ItemStack stack) {
         return super.getName(stack).copy().withStyle(ChatFormatting.BLUE);
     }
 
-    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        lines.add(Component.translatable("tooltip.staff"));
-        lines.add(mode(stack));
-        lines.add(Component.translatable("tooltip.staff.mode.2", Component.keybind("key.staff_mode.desc").withStyle(ChatFormatting.GOLD)));
-        if (rending(stack)) super.appendHoverText(stack, context, lines, flag);
-        else key().appendHoverText(stack, context, lines, flag);
+    @SuppressWarnings("deprecation")
+    @Override public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
+        lines.accept(Component.translatable("tooltip.staff"));
+        lines.accept(mode(stack));
+        lines.accept(Component.translatable("tooltip.staff.mode.2", Component.keybind("key.staff_mode.desc").withStyle(ChatFormatting.GOLD)));
+        if (rending(stack)) super.appendHoverText(stack, context, display, lines, flag);
+        else key().appendHoverText(stack, context, display, lines, flag);
     }
 
-    @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    @Override public InteractionResult use(Level level, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
-        return rending(stack) ? super.use(level, player, hand) : InteractionResultHolder.pass(stack);
+        return rending(stack) ? super.use(level, player, hand) : InteractionResult.PASS;
     }
 
     @Override public InteractionResult useOn(UseOnContext context) {

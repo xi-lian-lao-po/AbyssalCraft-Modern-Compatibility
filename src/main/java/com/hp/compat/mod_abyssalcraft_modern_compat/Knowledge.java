@@ -1,5 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
+import net.minecraft.commands.Commands;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
@@ -46,15 +47,15 @@ final class Knowledge {
             if (event.getEntity() instanceof ServerPlayer player) sync(player);
         });
         bus.addListener((RegisterCommandsEvent event) ->
-                event.getDispatcher().register(net.minecraft.commands.Commands.literal("acunlockallknowledge")
-                        .requires(source -> source.hasPermission(4)).executes(context -> {
+                event.getDispatcher().register(Commands.literal("acunlockallknowledge")
+                        .requires(Commands.hasPermission(Commands.LEVEL_OWNERS)).executes(context -> {
                             var player = context.getSource().getPlayerOrException();
                             var data = entries(player);
-                            boolean all = !data.getBoolean("All");
+                            boolean all = !data.getBooleanOr("All", false);
                             data.putBoolean("All", all);
                             sync(player);
-                            player.displayClientMessage(net.minecraft.network.chat.Component.literal(all
-                                    ? "All knowledge has been unlocked!" : "All knowledge has been re-locked... kinda!"), false);
+                            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(all
+                                    ? "All knowledge has been unlocked!" : "All knowledge has been re-locked... kinda!"));
                             return 1;
                         })));
         bus.addListener(EventPriority.LOWEST, (LivingDeathEvent event) -> {
@@ -73,17 +74,19 @@ final class Knowledge {
             }
             if (player.tickCount % 200 == 0)
                 player.level().getBiome(player.blockPosition()).unwrapKey().ifPresent(key ->
-                        unlock(player, "biome", key.location().toString()));
+                        unlock(player, "biome", key.identifier().toString()));
         });
         bus.addListener((PlayerEvent.PlayerChangedDimensionEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player)
-                unlock(player, "dimension", event.getTo().location().toString());
+                unlock(player, "dimension", event.getTo().identifier().toString());
         });
     }
 
     private static CompoundTag child(CompoundTag tag, String name) {
-        if (!tag.contains(name, 10)) tag.put(name, new CompoundTag());
-        return tag.getCompound(name);
+        if (tag.get(name) instanceof CompoundTag existing) return existing;
+        var created = new CompoundTag();
+        tag.put(name, created);
+        return created;
     }
 
     private static CompoundTag entries(Player player) {
@@ -92,25 +95,25 @@ final class Knowledge {
 
     static void unlock(Player player, String type, String id) {
         var known = child(entries(player), type);
-        if (!known.getBoolean(id)) {
+        if (!known.getBooleanOr(id, false)) {
             known.putBoolean(id, true);
             if (player instanceof ServerPlayer server && (type.equals("misc") || id.startsWith(Catalog.PREFIX))) sync(server);
         }
     }
 
     static boolean known(Player player, String condition) {
-        if (condition.equals("-") || entries(player).getBoolean("All")) return true;
+        if (condition.equals("-") || entries(player).getBooleanOr("All", false)) return true;
         String[] pair = condition.split(":", 2);
-        var known = entries(player).getCompound(pair[0]);
+        var known = entries(player).getCompoundOrEmpty(pair[0]);
         String prefix = pair[0].equals("misc") ? "" : Catalog.PREFIX;
-        for (String id : pair[1].split(",")) if (known.getBoolean(prefix + id)) return true;
+        for (String id : pair[1].split(",")) if (known.getBooleanOr(prefix + id, false)) return true;
         return false;
     }
 
     // 催化剂的四首领条件在原版属于类型 11，始终要求真实击杀记录。
     static boolean catalyst(Player player) {
-        var kills = entries(player).getCompound("entity");
-        return kills.getBoolean("abyssalcraft:dragonboss") && kills.getBoolean("abyssalcraft:chagaroth")
-                && kills.getBoolean("abyssalcraft:jzahar") && kills.getBoolean("abyssalcraft:shadowboss");
+        var kills = entries(player).getCompoundOrEmpty("entity");
+        return kills.getBooleanOr("abyssalcraft:dragonboss", false) && kills.getBooleanOr("abyssalcraft:chagaroth", false)
+                && kills.getBooleanOr("abyssalcraft:jzahar", false) && kills.getBooleanOr("abyssalcraft:shadowboss", false);
     }
 }

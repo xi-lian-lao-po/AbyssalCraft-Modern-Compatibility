@@ -109,15 +109,15 @@ final class RealmGenerator extends ChunkGenerator {
     @Override protected MapCodec<RealmGenerator> codec() { return CODEC; }
     @Override public int getMinY() { return 0; }
     @Override public int getGenDepth() { return 256; }
-    @Override public net.minecraft.util.random.WeightedRandomList<MobSpawnSettings.SpawnerData> getMobsAt(
+    @Override public net.minecraft.util.random.WeightedList<MobSpawnSettings.SpawnerData> getMobsAt(
             Holder<Biome> biome, StructureManager structures, net.minecraft.world.entity.MobCategory category, BlockPos pos) {
         if ((realm == WASTE || realm == DREAD) && pos.getY() <= 5) {
-            var registry = structures.registryAccess().registryOrThrow(Registries.BIOME);
-            biome = registry.getHolderOrThrow(net.minecraft.resources.ResourceKey.create(Registries.BIOME,
-                    net.minecraft.resources.ResourceLocation.parse("abyssalcraft:dark_realm")));
+            var registry = structures.registryAccess().lookupOrThrow(Registries.BIOME);
+            biome = registry.getOrThrow(net.minecraft.resources.ResourceKey.create(Registries.BIOME,
+                    net.minecraft.resources.Identifier.parse("abyssalcraft:dark_realm")));
         }
         if (SurfaceOres.PURGE_SPAWNS.get() && category == net.minecraft.world.entity.MobCategory.MONSTER
-                && biome.unwrapKey().map(key -> key.location().getNamespace().equals(Catalog.NS)).orElse(false))
+                && biome.unwrapKey().map(key -> key.identifier().getNamespace().equals(Catalog.NS)).orElse(false))
             return biome.value().modifiableBiomeInfo().getOriginalBiomeInfo().mobSpawnSettings().getMobs(category);
         return super.getMobsAt(biome, structures, category, pos);
     }
@@ -132,7 +132,7 @@ final class RealmGenerator extends ChunkGenerator {
             StructureManager structures, ChunkAccess chunk) {
         return CompletableFuture.supplyAsync(() -> {
             var pos = chunk.getPos();
-            Grid grid = regions.noise.grid(pos.x, pos.z);
+            Grid grid = regions.noise.grid(pos.x(), pos.z());
             var floor = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG);
             var surface = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG);
             var cursor = new BlockPos.MutableBlockPos();
@@ -140,19 +140,19 @@ final class RealmGenerator extends ChunkGenerator {
                 for (int y = (realm == OMOTHOL ? 127 : 255); y >= 0; y--) {
                     BlockState block = raw(grid, x, y, z);
                     if (block.isAir()) continue;
-                    chunk.setBlockState(cursor.set(pos.getMinBlockX()+x, y, pos.getMinBlockZ()+z), block, false);
+                    chunk.setBlockState(cursor.set(pos.getMinBlockX()+x, y, pos.getMinBlockZ()+z), block, 0);
                     floor.update(x, y, z, block);
                     surface.update(x, y, z, block);
                 }
             }
             return chunk;
-        }, net.minecraft.Util.backgroundExecutor());
+        }, net.minecraft.util.Util.backgroundExecutor());
     }
 
     @Override public void buildSurface(WorldGenRegion region, StructureManager structures, RandomState random, ChunkAccess chunk) {
         if (realm >= OMOTHOL) return;
         var cp = chunk.getPos();
-        var grid = regions.noise.grid(cp.x, cp.z);
+        var grid = regions.noise.grid(cp.x(), cp.z());
         var cursor = new BlockPos.MutableBlockPos();
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
             int bx = cp.getMinBlockX() + x, bz = cp.getMinBlockZ() + z;
@@ -178,39 +178,39 @@ final class RealmGenerator extends ChunkGenerator {
                         filler = rock;
                         top = AIR;
                     }
-                    chunk.setBlockState(cursor, y >= 62 ? top : filler, false);
+                    chunk.setBlockState(cursor, y >= 62 ? top : filler, 0);
                 } else if (left > 0) {
                     left--;
-                    chunk.setBlockState(cursor, filler, false);
+                    chunk.setBlockState(cursor, filler, 0);
                 }
             }
-            chunk.setBlockState(cursor.set(bx, 0, bz), Blocks.BEDROCK.defaultBlockState(), false);
+            chunk.setBlockState(cursor.set(bx, 0, bz), Blocks.BEDROCK.defaultBlockState(), 0);
             for (int y = 1; y <= 4; y++) {
                 BlockState post = (x & 3) == 2 && (z & 3) == 2
                         ? state(y == 3 ? "chiseled_darkstone_brick" : "darkstone_brick") : AIR;
-                chunk.setBlockState(cursor.set(bx, y, bz), post, false);
+                chunk.setBlockState(cursor.set(bx, y, bz), post, 0);
             }
-            chunk.setBlockState(cursor.set(bx, 5, bz), state("darkstone_cobble"), false);
+            chunk.setBlockState(cursor.set(bx, 5, bz), state("darkstone_cobble"), 0);
         }
     }
 
     @Override public void applyCarvers(WorldGenRegion world, long seed, RandomState random, BiomeManager biomes,
-            StructureManager structures, ChunkAccess chunk, GenerationStep.Carving step) {
-        if (realm == OMOTHOL || step != GenerationStep.Carving.AIR) return;
-        carvers.applyCarvers(world, seed, random, biomes, structures, chunk, step);
+            StructureManager structures, ChunkAccess chunk) {
+        if (realm == OMOTHOL) return;
+        carvers.applyCarvers(world, seed, random, biomes, structures, chunk);
         if (realm != DREAD) return;
         var pos = new BlockPos.MutableBlockPos();
         for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = 6; y < 32; y++) {
             pos.set(chunk.getPos().getMinBlockX()+x, y, chunk.getPos().getMinBlockZ()+z);
-            if (chunk.getBlockState(pos).isAir()) chunk.setBlockState(pos, Blocks.LAVA.defaultBlockState(), false);
+            if (chunk.getBlockState(pos).isAir()) chunk.setBlockState(pos, Blocks.LAVA.defaultBlockState(), 0);
         }
     }
 
     @Override public int getBaseHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor level, RandomState state) {
         Grid grid = regions.noise.grid(x >> 4, z >> 4);
-        for (int y = Math.min(level.getMaxBuildHeight(), getGenDepth()) - 1; y >= Math.max(0, level.getMinBuildHeight()); y--)
+        for (int y = Math.min(level.getMaxY() + 1, getGenDepth()) - 1; y >= Math.max(0, level.getMinY()); y--)
             if (type.isOpaque().test(raw(grid, x & 15, y, z & 15))) return y + 1;
-        return level.getMinBuildHeight();
+        return level.getMinY();
     }
 
     @Override public NoiseColumn getBaseColumn(int x, int z, LevelHeightAccessor level, RandomState state) {
@@ -224,7 +224,7 @@ final class RealmGenerator extends ChunkGenerator {
         var cp = world.getCenter();
         var random = new WorldgenRandom(new LegacyRandomSource(0L));
         random.setDecorationSeed(world.getSeed(), cp.getMinBlockX(), cp.getMinBlockZ());
-        var biome = world.getBiome(cp.getWorldPosition().atY(world.getMaxBuildHeight() - 1));
+        var biome = world.getBiome(cp.getWorldPosition().atY(world.getMaxY()));
         NaturalSpawner.spawnMobsForChunkGeneration(world, biome, cp, random);
     }
 

@@ -2,23 +2,49 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.vertex.PoseStack;
-import java.util.*;
+import java.util.Map;
+import java.util.UUID;
+import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.model.*;
-import net.minecraft.client.model.geom.*;
-import net.minecraft.client.model.geom.builders.*;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.entity.*;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.QuadrupedModel;
+import net.minecraft.client.model.animal.chicken.AdultChickenModel;
+import net.minecraft.client.model.animal.cow.CowModel;
+import net.minecraft.client.model.animal.pig.PigModel;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.state.ChickenRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.resources.DefaultPlayerSkin;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.FastColor;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.animal.Sheep;
+import net.minecraft.world.entity.animal.sheep.Sheep;
 import net.minecraft.world.item.DyeColor;
 
-final class WarpedAnimalRenderer extends MobRenderer<WarpedAnimal, EntityModel<WarpedAnimal>> {
-    private final ResourceLocation skin;
+final class WarpedAnimalRenderer extends MobRenderer<WarpedAnimal, WarpedAnimalRenderer.State, EntityModel<WarpedAnimalRenderer.State>> {
+    private final Identifier skin;
+
+    static final class State extends LivingEntityRenderState {
+        boolean demon;
+        float headEatY;
+        float headEatAngle;
+        float flap;
+        float flapSpeed;
+        String victimId = "";
+        String victimName = "";
+        boolean isJeb;
+        int entityId;
+    }
 
     WarpedAnimalRenderer(EntityRendererProvider.Context context, String id) {
         super(context, model(context, id), id.endsWith("sheep") ? .7F : .5F);
@@ -28,53 +54,82 @@ final class WarpedAnimalRenderer extends MobRenderer<WarpedAnimal, EntityModel<W
             case "pig" -> "pig/pig";
             case "cow" -> "cow/cow";
             case "sheep" -> "sheep/sheep";
-            default -> "chicken";
+            default -> "chicken/temperate_chicken";
         };
-        skin = demon ? ResourceLocation.fromNamespaceAndPath(Catalog.NS, "textures/model/demon_" + name + ".png")
-                : ResourceLocation.fromNamespaceAndPath("minecraft", "textures/entity/" + path + ".png");
+        skin = demon ? Identifier.fromNamespaceAndPath(Catalog.NS, "textures/model/demon_" + name + ".png")
+                : Identifier.fromNamespaceAndPath("minecraft", "textures/entity/" + path + ".png");
         if (name.equals("sheep")) addLayer(new Wool(this, context, demon));
     }
-    private static EntityModel<WarpedAnimal> model(EntityRendererProvider.Context context, String id) {
-        if (id.endsWith("pig")) return new PigModel<>(context.bakeLayer(ModelLayers.PIG));
-        if (id.endsWith("cow")) return new CowModel<>(context.bakeLayer(ModelLayers.COW));
-        if (id.endsWith("chicken")) return new ChickenModel<>(context.bakeLayer(ModelLayers.CHICKEN));
+
+    @SuppressWarnings("unchecked")
+    private static EntityModel<State> model(EntityRendererProvider.Context context, String id) {
+        if (id.endsWith("pig")) return (EntityModel<State>)(EntityModel<?>)new PigModel(context.bakeLayer(ModelLayers.PIG));
+        if (id.endsWith("cow")) return (EntityModel<State>)(EntityModel<?>)new CowModel(context.bakeLayer(ModelLayers.COW));
+        if (id.endsWith("chicken")) return new Fowl(context.bakeLayer(ModelLayers.CHICKEN));
         return new Fleece(context.bakeLayer(ModelLayers.SHEEP));
     }
-    @Override protected float getBob(WarpedAnimal mob, float tick) {
-        if (mob.species != WarpedAnimal.Species.CHICKEN) return super.getBob(mob, tick);
-        return (Mth.sin(Mth.lerp(tick, mob.lastFlap, mob.flap)) + 1) * Mth.lerp(tick, mob.lastSpread, mob.spread);
-    }
-    @Override public ResourceLocation getTextureLocation(WarpedAnimal mob) { return skin; }
 
-    private static final class Fleece extends QuadrupedModel<WarpedAnimal> {
-        private float angle;
-        Fleece(ModelPart root) { super(root, false, 8, 4, 2, 2, 24); }
-        @Override public void prepareMobModel(WarpedAnimal mob, float step, float weight, float tick) {
-            super.prepareMobModel(mob, step, weight, tick);
-            int time = mob.grazing;
-            float down = time <= 0 ? 0 : time < 4 ? (time - tick) / 4 : time <= 36 ? 1 : (40 - time + tick) / 4;
-            head.y = 6 + down * 9;
-            angle = time > 4 && time <= 36
-                    ? Mth.PI / 5 + Mth.PI * .07F * Mth.sin((time - 4 - tick) / 32 * 28.7F)
-                    : time > 0 ? Mth.PI / 5 : mob.getXRot() * Mth.DEG_TO_RAD;
+    @Override public State createRenderState() { return new State(); }
+
+    @Override public void extractRenderState(WarpedAnimal mob, State state, float tick) {
+        super.extractRenderState(mob, state, tick);
+        state.demon = mob.demon;
+        int time = mob.grazing;
+        float down = time <= 0 ? 0 : time < 4 ? (time - tick) / 4 : time <= 36 ? 1 : (40 - time + tick) / 4;
+        state.headEatY = 6 + down * 9;
+        state.headEatAngle = time > 4 && time <= 36
+                ? Mth.PI / 5 + Mth.PI * .07F * Mth.sin((time - 4 - tick) / 32 * 28.7F)
+                : time > 0 ? Mth.PI / 5 : mob.getXRot(tick) * Mth.DEG_TO_RAD;
+        if (mob.species == WarpedAnimal.Species.CHICKEN) {
+            state.flap = Mth.lerp(tick, mob.lastFlap, mob.flap);
+            state.flapSpeed = Mth.lerp(tick, mob.lastSpread, mob.spread);
         }
-        @Override public void setupAnim(WarpedAnimal mob, float step, float weight, float age, float yaw, float pitch) {
-            super.setupAnim(mob, step, weight, age, yaw, pitch);
-            if (!mob.demon) head.xRot = angle;
-        }
+        state.victimId = mob.victimId();
+        state.victimName = mob.victimName();
+        state.isJeb = mob.hasCustomName() && "jeb_".equals(mob.getCustomName().getString());
+        state.entityId = mob.getId();
     }
 
-    private static final class Wool extends RenderLayer<WarpedAnimal, EntityModel<WarpedAnimal>> {
+    @Override public Identifier getTextureLocation(State state) { return skin; }
+
+    private static final class Fowl extends EntityModel<State> {
+        private final AdultChickenModel delegate;
+        private final ChickenRenderState scratch = new ChickenRenderState();
+        Fowl(ModelPart root) {
+            super(root);
+            delegate = new AdultChickenModel(root);
+        }
+        @Override public void setupAnim(State state) {
+            scratch.walkAnimationPos = state.walkAnimationPos;
+            scratch.walkAnimationSpeed = state.walkAnimationSpeed;
+            scratch.xRot = state.xRot;
+            scratch.yRot = state.yRot;
+            scratch.flap = state.flap;
+            scratch.flapSpeed = state.flapSpeed;
+            delegate.setupAnim(scratch);
+        }
+    }
+
+    private static final class Fleece extends QuadrupedModel<State> {
+        Fleece(ModelPart root) { super(root); }
+        @Override public void setupAnim(State state) {
+            super.setupAnim(state);
+            head.y = state.headEatY;
+            if (!state.demon) head.xRot = state.headEatAngle;
+        }
+    }
+
+    private static final class Wool extends RenderLayer<State, EntityModel<State>> {
         private final Fleece plain, player;
-        private final ResourceLocation texture;
-        private final Map<WarpedAnimal, VictimSkin> skins = new WeakHashMap<>();
+        private final Identifier texture;
+        private final Map<Integer, VictimSkin> skins = new WeakHashMap<>();
 
         Wool(WarpedAnimalRenderer renderer, EntityRendererProvider.Context context, boolean demon) {
             super(renderer);
-            plain = new Fleece(context.bakeLayer(ModelLayers.SHEEP_FUR));
+            plain = new Fleece(context.bakeLayer(ModelLayers.SHEEP_WOOL));
             player = demon ? null : new Fleece(playerFleece());
-            texture = demon ? ResourceLocation.fromNamespaceAndPath(Catalog.NS, "textures/model/demon_sheep_fur.png")
-                    : ResourceLocation.fromNamespaceAndPath("minecraft", "textures/entity/sheep/sheep_fur.png");
+            texture = demon ? Identifier.fromNamespaceAndPath(Catalog.NS, "textures/model/demon_sheep_fur.png")
+                    : Identifier.fromNamespaceAndPath("minecraft", "textures/entity/sheep/sheep_wool.png");
         }
 
         private static ModelPart playerFleece() {
@@ -92,41 +147,40 @@ final class WarpedAnimalRenderer extends MobRenderer<WarpedAnimal, EntityModel<W
             return LayerDefinition.create(mesh, 64, 64).bakeRoot();
         }
 
-        @Override public void render(PoseStack pose, MultiBufferSource buffers, int light, WarpedAnimal mob,
-                float step, float weight, float partial, float age, float yaw, float pitch) {
-            if (mob.isInvisible()) return;
-            ResourceLocation skin = texture;
+        @Override public void submit(PoseStack pose, SubmitNodeCollector collector, int light, State state, float yaw, float pitch) {
+            if (state.isInvisible) return;
+            Identifier skin = texture;
             Fleece wool = plain;
-            if (player != null && !mob.victimId().isEmpty() && !mob.victimName().isEmpty()) {
-                var cached = skins.get(mob);
-                if (cached == null || !cached.id.equals(mob.victimId())) {
-                    cached = new VictimSkin(mob.victimId(), mob.victimName());
-                    skins.put(mob, cached);
+            if (player != null && !state.victimId.isEmpty() && !state.victimName.isEmpty()) {
+                var cached = skins.get(state.entityId);
+                if (cached == null || !cached.id.equals(state.victimId)) {
+                    cached = new VictimSkin(state.victimId, state.victimName);
+                    skins.put(state.entityId, cached);
                 }
                 wool = player;
                 skin = cached.skin;
             }
             int color = -1;
-            if (mob.hasCustomName() && "jeb_".equals(mob.getCustomName().getString())) {
-                int index = mob.tickCount / 25 + mob.getId();
-                float phase = (mob.tickCount % 25 + partial) / 25;
-                int a = FastColor.ARGB32.opaque(Sheep.getColor(DyeColor.byId(index & 15)));
-                int b = FastColor.ARGB32.opaque(Sheep.getColor(DyeColor.byId((index + 1) & 15)));
-                color = FastColor.ARGB32.lerp(phase, a, b);
+            if (state.isJeb) {
+                int index = (int)state.ageInTicks / 25 + state.entityId;
+                float phase = (state.ageInTicks % 25) / 25;
+                int a = DyeColor.byId(index & 15).getTextureDiffuseColor();
+                int b = DyeColor.byId((index + 1) & 15).getTextureDiffuseColor();
+                color = ARGB.srgbLerp(phase, a, b);
             }
-            coloredCutoutModelCopyLayerRender(getParentModel(), wool, skin, pose, buffers, light, mob, step, weight,
-                    age, yaw, pitch, partial, color);
+            coloredCutoutModelCopyLayerRender(wool, skin, pose, collector, light, state, color, 0);
         }
     }
+
     private static final class VictimSkin {
         final String id;
-        volatile ResourceLocation skin;
+        volatile Identifier skin;
         VictimSkin(String id, String name) {
             this.id = id;
             UUID uuid = UUID.fromString(id);
-            skin = DefaultPlayerSkin.get(uuid).texture();
-            Minecraft.getInstance().getSkinManager().getOrLoad(new GameProfile(uuid, name))
-                    .thenAccept(playerSkin -> skin = playerSkin.texture());
+            skin = DefaultPlayerSkin.get(uuid).body().texturePath();
+            Minecraft.getInstance().getSkinManager().get(new GameProfile(uuid, name))
+                    .thenAccept(opt -> opt.ifPresent(playerSkin -> skin = playerSkin.body().texturePath()));
         }
     }
 }

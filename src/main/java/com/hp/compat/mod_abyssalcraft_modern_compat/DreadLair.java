@@ -6,7 +6,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.*;
@@ -29,7 +29,7 @@ final class DreadLair {
     static void generate(ServerLevel world, BlockPos altar) {
         var templates = new ArrayList<StructureTemplate>();
         for (var part : PARTS) {
-            var id = ResourceLocation.fromNamespaceAndPath(Catalog.NS, part.path());
+            var id = Identifier.fromNamespaceAndPath(Catalog.NS, part.path());
             var template = world.getServer().getStructureManager().get(id);
             if (template.isEmpty()) {
                 com.mojang.logging.LogUtils.getLogger().error("Missing Cha'garoth lair component {}", id);
@@ -37,15 +37,15 @@ final class DreadLair {
             }
             templates.add(template.get());
         }
-        for (var viewer : world.players()) viewer.displayClientMessage(Component.literal("Cha'garoth: ")
-                .append(Component.translatable("message.dreadaltartop.spawn")), false);
+        for (var viewer : world.players()) viewer.sendSystemMessage(Component.literal("Cha'garoth: ")
+                .append(Component.translatable("message.dreadaltartop.spawn")));
         for (int i = 0; i < PARTS.size(); i++) {
             var part = PARTS.get(i);
             var template = templates.get(i);
             var start = altar.offset(part.x(), part.y(), part.z());
             var cracks = new HashSet<BlockPos>();
             for (var pos : LegacyParts.bricks(part.path()))
-                if (world.random.nextInt(10) <= 3) cracks.add(pos);
+                if (world.getRandom().nextInt(10) <= 3) cracks.add(pos);
             var settings = new StructurePlaceSettings().setIgnoreEntities(true).setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING)
                     .addProcessor(BlockIgnoreProcessor.STRUCTURE_BLOCK).addProcessor(new Cracks(cracks));
             if (!template.placeInWorld(world, start, start, settings, RandomSource.create(start.asLong()), 2)) {
@@ -54,9 +54,9 @@ final class DreadLair {
             }
             if (!part.name().equals("middle")) continue;
             for (var marker : template.filterBlocks(start, settings, Blocks.STRUCTURE_BLOCK)) {
-                if (marker.nbt() == null || !"chest".equals(marker.nbt().getString("metadata"))) continue;
+                if (marker.nbt() == null || !"chest".equals(marker.nbt().getStringOr("metadata", ""))) continue;
                 world.removeBlock(marker.pos(), false);
-                if (world.getBlockEntity(marker.pos().below()) instanceof ChestBlockEntity chest) treasure(chest, world.random);
+                if (world.getBlockEntity(marker.pos().below()) instanceof ChestBlockEntity chest) treasure(chest, world.getRandom());
             }
         }
     }

@@ -15,7 +15,7 @@ import net.minecraft.world.phys.shapes.*;
 final class SolidLava extends Block {
     private static final VoxelShape COLLISION = box(0, 0, 0, 16, 14, 16);
 
-    SolidLava() { super(Properties.of().mapColor(MapColor.FIRE).strength(10, 100).requiresCorrectToolForDrops()); }
+    SolidLava() { super(Materials.blockProps().mapColor(MapColor.FIRE).strength(10, 100).requiresCorrectToolForDrops()); }
 
     @Override public VoxelShape getCollisionShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
         return COLLISION;
@@ -24,9 +24,9 @@ final class SolidLava extends Block {
     @Override public boolean isBurning(BlockState state, BlockGetter level, BlockPos pos) { return true; }
 
     @Override public void setPlacedBy(Level world, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
-        if (world.isClientSide) return;
-        world.playSound(null, pos, SoundEvents.LAVA_POP, SoundSource.BLOCKS, 0.2F + world.random.nextFloat() * 0.2F,
-                0.9F + world.random.nextFloat() * 0.15F);
+        if (world.isClientSide()) return;
+        world.playSound(null, pos, SoundEvents.LAVA_POP, SoundSource.BLOCKS, 0.2F + world.getRandom().nextFloat() * 0.2F,
+                0.9F + world.getRandom().nextFloat() * 0.15F);
         world.scheduleTick(pos, this, 10);
     }
 

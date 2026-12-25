@@ -1,8 +1,6 @@
 {
   "type": "minecraft:smelting",
-  "ingredient": {
-    "item": "abyssalcraft:abycopore"
-  },
+  "ingredient": "abyssalcraft:abycopore",
   "result": {
     "id": "abyssalcraft:copperingot"
   },

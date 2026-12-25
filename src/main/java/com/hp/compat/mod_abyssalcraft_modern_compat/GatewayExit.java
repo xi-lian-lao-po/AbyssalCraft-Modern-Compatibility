@@ -9,13 +9,13 @@ import net.minecraft.world.entity.ai.village.poi.*;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.Vec3;
 
 final class GatewayExit {
     private GatewayExit() {}
 
-    static DimensionTransition find(ServerLevel world, Entity entity, Gateway portal, Direction.Axis axis) {
+    static TeleportTransition find(ServerLevel world, Entity entity, Gateway portal, Direction.Axis axis) {
         double scale = DimensionType.getTeleportationScale(entity.level().dimensionType(), world.dimensionType());
         BlockPos origin = world.getWorldBorder().clampToBounds(entity.getX() * scale, entity.getY(), entity.getZ() * scale);
         var poi = world.getPoiManager();
@@ -40,18 +40,18 @@ final class GatewayExit {
         for (var cursor : BlockPos.spiralAround(origin, 16, Direction.EAST, Direction.SOUTH)) {
             if (!world.getWorldBorder().isWithinBounds(cursor)) continue;
             int y = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cursor.getX(), cursor.getZ());
-            if (y <= world.getMinBuildHeight() || y + 5 > world.getMaxBuildHeight()) continue;
+            if (y <= world.getMinY() || y + 5 > world.getMaxY()) continue;
             var base = new BlockPos(cursor.getX(), y, cursor.getZ());
             if (!supported(world, base, side)) continue;
-            DimensionTransition placed = create(world, entity, portal, base, side, false);
+            TeleportTransition placed = create(world, entity, portal, base, side, false);
             if (placed != null) return placed;
         }
         // 虚空中仅在有净空时建门和两侧踏板，避免清空已有建筑。
-        int floor = Mth.clamp(origin.getY(), Math.max(70, world.getMinBuildHeight() + 1), world.getMaxBuildHeight() - 10);
-        for (int y = floor; y + 5 <= world.getMaxBuildHeight(); y++) {
+        int floor = Mth.clamp(origin.getY(), Math.max(70, world.getMinY() + 1), world.getMaxY() - 10);
+        for (int y = floor; y + 5 <= world.getMaxY(); y++) {
             var base = new BlockPos(origin.getX(), y, origin.getZ());
             if (!world.getBlockState(base).isAir()) continue;
-            DimensionTransition placed = create(world, entity, portal, base, side, true);
+            TeleportTransition placed = create(world, entity, portal, base, side, true);
             if (placed != null) return placed;
         }
         return null;
@@ -64,7 +64,7 @@ final class GatewayExit {
         }
         return true;
     }
-    private static DimensionTransition create(ServerLevel world, Entity entity, Gateway portal, BlockPos base, Direction side, boolean platform) {
+    private static TeleportTransition create(ServerLevel world, Entity entity, Gateway portal, BlockPos base, Direction side, boolean platform) {
         if (entity.getBbWidth() > 2 || entity.getBbHeight() > 3) return null;
         Direction outward = side.getClockWise();
         List<BlockPos> ledges = new ArrayList<>();
@@ -84,11 +84,11 @@ final class GatewayExit {
         for (BlockPos pos : ledges) world.setBlockAndUpdate(pos, portal.frame().defaultBlockState());
         return keep(world, entity, base.above(), Vec3.atBottomCenterOf(base.above()).relative(side, 0.5), false);
     }
-    private static DimensionTransition keep(ServerLevel world, Entity entity, BlockPos pos, Vec3 point, boolean rotate) {
-        world.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(pos), 3, pos);
+    private static TeleportTransition keep(ServerLevel world, Entity entity, BlockPos pos, Vec3 point, boolean rotate) {
+        world.getChunkSource().addTicketWithRadius(TicketType.PORTAL, ChunkPos.containing(pos), 3);
         Vec3 speed = entity.getDeltaMovement();
         if (rotate) speed = new Vec3(-speed.z, speed.y, speed.x);
-        return new DimensionTransition(world, point, speed, entity.getYRot() + (rotate ? 90 : 0), entity.getXRot(),
-                DimensionTransition.DO_NOTHING);
+        return new TeleportTransition(world, point, speed, entity.getYRot() + (rotate ? 90 : 0), entity.getXRot(),
+                TeleportTransition.DO_NOTHING);
     }
 }

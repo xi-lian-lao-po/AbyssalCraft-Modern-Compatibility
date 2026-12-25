@@ -1,8 +1,6 @@
 {
   "type": "minecraft:smelting",
-  "ingredient": {
-    "item": "abyssalcraft:ethaxium"
-  },
+  "ingredient": "abyssalcraft:ethaxium",
   "result": {
     "id": "abyssalcraft:ethbrick"
   },

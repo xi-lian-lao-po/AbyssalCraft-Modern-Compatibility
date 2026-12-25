@@ -23,10 +23,10 @@ final class VariantLoot extends LootItemConditionalFunction {
                             .validate(list -> list.contains(Items.AIR) ? DataResult.error(() -> "Unknown loot variant minecraft:air") : DataResult.success(list))
                             .forGetter(function -> function.variants)
             ).apply(instance, VariantLoot::new));
-    private static final DeferredRegister<LootItemFunctionType<?>> FUNCTIONS =
+    private static final DeferredRegister<MapCodec<? extends LootItemFunction>> FUNCTIONS =
             DeferredRegister.create(Registries.LOOT_FUNCTION_TYPE, Catalog.NS);
-    private static final DeferredHolder<LootItemFunctionType<?>, LootItemFunctionType<VariantLoot>> TYPE =
-            FUNCTIONS.register("select_variant", () -> new LootItemFunctionType<>(CODEC));
+    private static final DeferredHolder<MapCodec<? extends LootItemFunction>, MapCodec<VariantLoot>> TYPE =
+            FUNCTIONS.register("select_variant", () -> CODEC);
     private final List<Item> variants;
 
     static void register(IEventBus bus) {
@@ -39,7 +39,7 @@ final class VariantLoot extends LootItemConditionalFunction {
         this.variants = List.copyOf(variants);
     }
 
-    @Override public LootItemFunctionType<VariantLoot> getType() { return TYPE.get(); }
+    @Override public MapCodec<VariantLoot> codec() { return TYPE.get(); }
 
     @Override public ItemStack run(ItemStack stack, LootContext context) {
         // 在旧版数据值函数原来的位置抽取，不能提前到数量抽取或主池权重计算之前。

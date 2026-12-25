@@ -3,12 +3,9 @@
   "downfall": 0.5,
   "has_precipitation": false,
   "effects": {
-    "grass_color": 1521500,
-    "foliage_color": 1521500,
-    "water_color": 14745518,
-    "water_fog_color": 329011,
-    "fog_color": 0,
-    "sky_color": 0
+    "grass_color": "#17375c",
+    "foliage_color": "#17375c",
+    "water_color": "#e0ffae"
   },
   "spawners": {
     "monster": [
@@ -33,12 +30,10 @@
     ]
   },
   "spawn_costs": {},
-  "carvers": {
-    "air": [
-      "abyssalcraft:realm_cave",
-      "abyssalcraft:realm_canyon"
-    ]
-  },
+  "carvers": [
+    "abyssalcraft:realm_cave",
+    "abyssalcraft:realm_canyon"
+  ],
   "features": [
     [],
     [],
@@ -47,5 +42,10 @@
     [
       "abyssalcraft:shoggoth_lair"
     ]
-  ]
+  ],
+  "attributes": {
+    "minecraft:visual/water_fog_color": "#050533",
+    "minecraft:visual/fog_color": "#000000",
+    "minecraft:visual/sky_color": "#000000"
+  }
 }

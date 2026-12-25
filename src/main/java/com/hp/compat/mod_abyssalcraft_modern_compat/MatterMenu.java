@@ -68,7 +68,7 @@ final class MatterMenu extends AbstractContainerMenu {
         return true;
     }
 
-    @Override public void clicked(int slot, int button, ClickType action, Player player) {
+    @Override public void clicked(int slot, int button, ContainerInput action, Player player) {
         if (slot < 2 || slot >= 20) {
             super.clicked(slot, button, action, player);
             return;
@@ -78,7 +78,7 @@ final class MatterMenu extends AbstractContainerMenu {
         if (index < 0 || index >= displayed.size()) return;
         var recipe = displayed.get(index);
         ItemStack output = recipe.output().copy();
-        if (action == ClickType.PICKUP) {
+        if (action == ContainerInput.PICKUP) {
             var carried = getCarried();
             if (!carried.isEmpty() && (!ItemStack.isSameItemSameComponents(carried, output)
                     || carried.getCount() + output.getCount() > carried.getMaxStackSize())) return;
@@ -86,7 +86,7 @@ final class MatterMenu extends AbstractContainerMenu {
             if (made.isEmpty()) return;
             if (carried.isEmpty()) setCarried(made);
             else carried.grow(made.getCount());
-        } else if (action == ClickType.QUICK_MOVE) {
+        } else if (action == ContainerInput.QUICK_MOVE) {
             int room = 0;
             for (int i = 20; i < 56; i++) {
                 var dest = getSlot(i);
@@ -99,12 +99,12 @@ final class MatterMenu extends AbstractContainerMenu {
             if (made.isEmpty()) return;
             moveItemStackTo(made, 20, 56, false);
             if (!made.isEmpty()) player.getInventory().placeItemBackInInventory(made);
-        } else if (action == ClickType.SWAP && (button >= 0 && button < 9 || button == 40)) {
+        } else if (action == ContainerInput.SWAP && (button >= 0 && button < 9 || button == 40)) {
             var inv = player.getInventory();
             if (!inv.getItem(button).isEmpty()) return;
             var made = tile.craft(index, recipe, 1, false);
             if (!made.isEmpty()) inv.setItem(button, made);
-        } else if (action == ClickType.THROW && getCarried().isEmpty()) {
+        } else if (action == ContainerInput.THROW && getCarried().isEmpty()) {
             var made = tile.craft(index, recipe, 1, false);
             if (!made.isEmpty()) player.drop(made, true);
         }

@@ -1,13 +1,15 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
-import net.minecraft.network.FriendlyByteBuf;
+import java.util.function.Consumer;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.player.*;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 
 final class Tome extends Item implements PotentialItem.Transporter {
@@ -16,7 +18,7 @@ final class Tome extends Item implements PotentialItem.Transporter {
     final int tier;
 
     Tome(int tier) {
-        super(new Properties().stacksTo(1));
+        super(Materials.itemProps().stacksTo(1));
         this.tier = tier;
     }
     @Override public int capacity(ItemStack stack) { return CAPACITY[tier]; }
@@ -25,8 +27,9 @@ final class Tome extends Item implements PotentialItem.Transporter {
         store(stack, capacity(stack));
         return stack;
     }
-    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        lines.add(Component.literal((int)energy(stack) + " / " + capacity(stack) + " PE"));
+    @SuppressWarnings("deprecation")
+    @Override public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
+        lines.accept(Component.literal((int)energy(stack) + " / " + capacity(stack) + " PE"));
     }
     @Override public InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
         Player user = context.getPlayer();
@@ -36,15 +39,15 @@ final class Tome extends Item implements PotentialItem.Transporter {
         if (level.getBlockEntity(pos) instanceof RitualNode node && node.center) {
             if (user instanceof ServerPlayer server && context.getHand() == InteractionHand.MAIN_HAND)
                 node.begin(server, tier);
-            return InteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.SUCCESS;
         }
         if (!RitualBlock.form(level, pos, tier, user) && !PowerSite.form(level, pos)) return InteractionResult.PASS;
-        if (!level.isClientSide) level.playSound(null, pos, AbyssalMobs.SCREAM.get(), user.getSoundSource(), 3, 1);
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        if (!level.isClientSide()) level.playSound(null, pos, AbyssalMobs.SCREAM.get(), user.getSoundSource(), 3, 1);
+        return InteractionResult.SUCCESS;
     }
-    @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    @Override public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack book = player.getItemInHand(hand);
-        if (player.isShiftKeyDown()) return InteractionResultHolder.pass(book);
+        if (player.isShiftKeyDown()) return InteractionResult.PASS;
         if (player instanceof ServerPlayer server) {
             if (SurfaceOres.SYNC_BOOK.get()) Knowledge.sync(server);
             // 页码权限始终由服务端按当前研究计算。
@@ -63,7 +66,7 @@ final class Tome extends Item implements PotentialItem.Transporter {
                 buf.writeBitSet(unlocked);
             });
         }
-        return InteractionResultHolder.sidedSuccess(book, level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     record Page(String group, String chapter, String text, int tier, String display, String condition, String module) {
@@ -112,7 +115,7 @@ final class Tome extends Item implements PotentialItem.Transporter {
         private final ItemStack original;
         private final InteractionHand hand;
 
-        Reader(int id, Inventory inv, FriendlyByteBuf buf) {
+        Reader(int id, Inventory inv, RegistryFriendlyByteBuf buf) {
             this(id, inv, buf.readEnum(InteractionHand.class), buf.readVarInt(), buf.readBitSet(), buf.readBitSet());
         }
         private Reader(int id, Inventory inv, InteractionHand hand, int tier, BitSet visible, BitSet unlocked) {
@@ -124,7 +127,7 @@ final class Tome extends Item implements PotentialItem.Transporter {
             original = inv.player.getItemInHand(hand);
         }
         @Override public boolean stillValid(Player player) {
-            return player.isAlive() && (player.level().isClientSide || player.getItemInHand(hand) == original);
+            return player.isAlive() && (player.level().isClientSide() || player.getItemInHand(hand) == original);
         }
         @Override public ItemStack quickMoveStack(Player player, int slot) { return ItemStack.EMPTY; }
         @Override public boolean clickMenuButton(Player player, int id) {
@@ -133,6 +136,6 @@ final class Tome extends Item implements PotentialItem.Transporter {
                     Component.translatable("necronomicon.inscribe")), data -> data.writeEnum(hand));
             return true;
         }
-        @Override public void clicked(int slot, int button, ClickType type, Player player) {}
+        @Override public void clicked(int slot, int button, ContainerInput type, Player player) {}
     }
 }

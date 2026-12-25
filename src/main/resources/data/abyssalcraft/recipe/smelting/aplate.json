@@ -6,9 +6,7 @@
       "option": "smeltingRecipes"
     }
   ],
-  "ingredient": {
-    "item": "abyssalcraft:aplate"
-  },
+  "ingredient": "abyssalcraft:aplate",
   "result": {
     "id": "abyssalcraft:nugget_abyssalnite"
   },

@@ -2,7 +2,6 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.core.particles.*;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
 import net.minecraft.util.Mth;
@@ -10,8 +9,10 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
+import net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.*;
 
 final class DreadedCharge extends AbstractHurtingProjectile {
@@ -24,22 +25,22 @@ final class DreadedCharge extends AbstractHurtingProjectile {
     @Override protected boolean shouldBurn() { return false; }
     @Override protected ParticleOptions getTrailParticle() { return ParticleTypes.FLAME; }
     @Override public boolean isPickable() { return false; }
-    @Override public boolean hurt(DamageSource source, float amount) { return false; }
-    @Override public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putFloat("ChargeDamage", damage);
+    @Override public boolean hurtServer(ServerLevel level, DamageSource source, float amount) { return false; }
+    @Override protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putFloat("ChargeDamage", damage);
     }
-    @Override public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        if (tag.contains("ChargeDamage")) damage = tag.getFloat("ChargeDamage");
+    @Override protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        damage = input.getFloatOr("ChargeDamage", 4);
     }
 
     @Override protected void onHit(HitResult hit) {
         if (tickCount <= 5 || !(level() instanceof ServerLevel world)) return;
         DreadTaint.spread(world, blockPosition(), 4, 3);
         if (hit instanceof EntityHitResult contact) {
-            var type = world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(Afflictions.DREAD_DAMAGE);
-            contact.getEntity().hurt(new DamageSource(type), damage);
+            var type = world.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(Afflictions.DREAD_DAMAGE);
+            contact.getEntity().hurtServer(world, new DamageSource(type), damage);
             contact.getEntity().invulnerableTime = 0;
         }
         var cloud = new AreaEffectCloud(world, getX(), getY(), getZ());
@@ -50,7 +51,7 @@ final class DreadedCharge extends AbstractHurtingProjectile {
         if (getOwner() != null) for (var victim : world.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(8)))
             if (distanceToSqr(victim) < 64) cloud.setPos(victim.getX(), victim.getY(), victim.getZ());
         world.broadcastEntityEvent(this, (byte)23);
-        world.playSound(null, blockPosition(), SoundEvents.DRAGON_FIREBALL_EXPLODE, SoundSource.MASTER, 1, world.random.nextFloat() * .1F + .9F);
+        world.playSound(null, blockPosition(), SoundEvents.DRAGON_FIREBALL_EXPLODE, SoundSource.MASTER, 1, world.getRandom().nextFloat() * .1F + .9F);
         world.addFreshEntity(cloud);
         world.explode(this, getX(), getY() + 1, getZ(), 3, false, Level.ExplosionInteraction.NONE);
         discard();

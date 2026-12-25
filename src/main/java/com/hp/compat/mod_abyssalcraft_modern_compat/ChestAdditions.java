@@ -2,7 +2,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.lang.reflect.Field;
 import java.util.*;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.entries.*;
 import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
@@ -11,11 +11,11 @@ import net.neoforged.neoforge.event.LootTableLoadEvent;
 
 final class ChestAdditions {
     private record Entry(String item, int weight, int max) {}
-    private static final Map<ResourceLocation, List<Entry>> ADDITIONS = new HashMap<>();
+    private static final Map<Identifier, List<Entry>> ADDITIONS = new HashMap<>();
     static {
         for (String line : Catalog.lines("chest_additions")) {
             String[] fields = line.split(" ");
-            ADDITIONS.computeIfAbsent(ResourceLocation.parse(fields[0]), key -> new ArrayList<>())
+            ADDITIONS.computeIfAbsent(Identifier.parse(fields[0]), key -> new ArrayList<>())
                     .add(new Entry(fields[1], Integer.parseInt(fields[2]), Integer.parseInt(fields[3])));
         }
     }

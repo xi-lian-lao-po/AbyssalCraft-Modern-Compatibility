@@ -6,9 +6,10 @@ import net.minecraft.core.*;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.*;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.vehicle.MinecartChest;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
@@ -22,16 +23,16 @@ import static com.hp.compat.mod_abyssalcraft_modern_compat.MinePlan.*;
 final class DreadMine extends Structure {
     static final MapCodec<DreadMine> CODEC = simpleCodec(DreadMine::new);
     private static final ResourceKey<LootTable> LOOT = ResourceKey.create(Registries.LOOT_TABLE,
-            ResourceLocation.fromNamespaceAndPath(Catalog.NS, "chests/mineshaft"));
+            Identifier.fromNamespaceAndPath(Catalog.NS, "chests/mineshaft"));
     DreadMine(StructureSettings settings) { super(settings); }
     @Override public StructureType<?> type() { return OmotholTemple.MINE.get(); }
     @Override protected Optional<GenerationStub> findGenerationPoint(GenerationContext ctx) {
         var chunk = ctx.chunkPos();
         Random rng = new Random(ctx.seed());
-        rng.setSeed(chunk.x * rng.nextLong() ^ chunk.z * rng.nextLong() ^ ctx.seed());
+        rng.setSeed(chunk.x() * rng.nextLong() ^ chunk.z() * rng.nextLong() ^ ctx.seed());
         // 旧版结构索引先消耗一次随机数，再询问生成器是否命中。
         rng.nextInt();
-        if (rng.nextDouble() >= .004 || rng.nextInt(80) >= Math.max(Math.abs(chunk.x), Math.abs(chunk.z)))
+        if (rng.nextDouble() >= .004 || rng.nextInt(80) >= Math.max(Math.abs(chunk.x()), Math.abs(chunk.z())))
             return Optional.empty();
         var start = new BlockPos(chunk.getMinBlockX() + 2, 50, chunk.getMinBlockZ() + 2);
         return Optional.of(new GenerationStub(start, builder -> {
@@ -49,9 +50,9 @@ final class DreadMine extends Structure {
         }
         Network(CompoundTag nbt) {
             super(OmotholTemple.MINE_PART.get(), nbt);
-            var saved = nbt.getList("Sections", Tag.TAG_INT_ARRAY);
+            var saved = nbt.getListOrEmpty("Sections");
             var list = new ArrayList<Section>();
-            for (int i = 0; i < saved.size(); i++) list.add(Section.read(saved.getIntArray(i)));
+            for (int i = 0; i < saved.size(); i++) saved.getIntArray(i).ifPresent(arr -> list.add(Section.read(arr)));
             parts = List.copyOf(list);
         }
         @Override protected void addAdditionalSaveData(StructurePieceSerializationContext ctx, CompoundTag nbt) {
@@ -133,7 +134,8 @@ final class DreadMine extends Structure {
             put(point, rail(alongZ));
             long seed = rng.nextLong();
             if (!clip.isInside(point)) return;
-            var cart = new MinecartChest(world.getLevel(), point.getX() + .5, point.getY() + .5, point.getZ() + .5);
+            var cart = new MinecartChest(EntityType.CHEST_MINECART, world.getLevel());
+            cart.setPos(point.getX() + .5, point.getY() + .5, point.getZ() + .5);
             cart.setLootTable(LOOT, seed);
             world.addFreshEntity(cart);
         }
@@ -159,7 +161,7 @@ final class DreadMine extends Structure {
             for (int z = 0; z < length; z++) {
                 var below = pos(part, 1, -1, z);
                 var state = at(below);
-                if (!state.isAir() && state.isSolidRender(world, below) && rng.nextFloat() < .7F)
+                if (!state.isAir() && state.isSolidRender() && rng.nextFloat() < .7F)
                     put(below.above(), rail(part.direction().getAxis() == Direction.Axis.Z));
             }
         }

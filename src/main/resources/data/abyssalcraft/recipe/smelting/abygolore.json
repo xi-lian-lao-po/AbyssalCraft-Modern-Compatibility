@@ -1,8 +1,6 @@
 {
   "type": "minecraft:smelting",
-  "ingredient": {
-    "item": "abyssalcraft:abygolore"
-  },
+  "ingredient": "abyssalcraft:abygolore",
   "result": {
     "id": "minecraft:gold_ingot"
   },

@@ -67,7 +67,7 @@ final class MonolithGoal extends Goal {
     @Override public boolean canUse() {
         int cooldown = Shoggoth.cooldown.get();
         if (cooldown == 0 || leader.isBaby() || leader.assisting || leader.building || leader.timer < cooldown
-                || !EventHooks.canEntityGrief(leader.level(), leader)) return false;
+                || !(leader.level() instanceof ServerLevel srv) || !EventHooks.canEntityGrief(srv, leader)) return false;
         var nearby = leader.level().getEntitiesOfClass(Shoggoth.class, leader.getBoundingBox().inflate(16),
                 s -> s != leader && s.isAlive() && !s.assisting && !s.building);
         if (nearby.size() < 3 || (site = locate()) == null) return false;
@@ -149,17 +149,17 @@ final class MonolithGoal extends Goal {
                     || !state.isAir() && !CommonHooks.canEntityDestroy(world, pos, leader)) return;
         }
         var slice = new StructureTemplate();
-        slice.load(world.registryAccess().registryOrThrow(Registries.BLOCK).asLookup(), data.data());
-        var settings = new StructurePlaceSettings().setIgnoreEntities(true).setLiquidSettings(net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings.IGNORE_WATERLOGGING);
+        slice.load(world.registryAccess().lookupOrThrow(Registries.BLOCK), data.data());
+        var settings = new StructurePlaceSettings().setIgnoreEntities(true).setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING);
         var origin = at.offset(data.min().x(), 0, data.min().z());
         for (int y = 0; y < height; y++) {
             var start = origin.above(y);
-            if (!slice.placeInWorld(world, start, start, settings, world.random, 2)) return;
+            if (!slice.placeInWorld(world, start, start, settings, world.getRandom(), 2)) return;
         }
         world.setBlock(at, Vegetation.block("shoggothbiomass").defaultBlockState(), 2);
         String id = Catalog.LEGACY.get("statue/" + rng.nextInt(7));
         var facing = Direction.from2DDataValue(rng.nextInt(3));
         world.setBlock(at.above(height), Vegetation.block(id).defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, facing), 2);
-        world.playSound(null, at.getX(), at.getY(), at.getZ(), SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 2, world.random.nextFloat() * .1F * .9F);
+        world.playSound(null, at.getX(), at.getY(), at.getZ(), SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 2, world.getRandom().nextFloat() * .1F * .9F);
     }
 }

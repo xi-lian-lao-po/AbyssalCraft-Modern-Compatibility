@@ -1,13 +1,16 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
+import java.util.function.Consumer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
+import org.jspecify.annotations.Nullable;
 
 final class Provisions extends Item {
     private static final Map<String, FoodProperties> FOODS = new HashMap<>();
@@ -22,7 +25,7 @@ final class Provisions extends Item {
     }
 
     private Provisions(String id) {
-        super(new Properties().food(FOODS.get(id)).stacksTo(PLATED.contains(id) ? 4 : 64));
+        super(Materials.itemProps().food(FOODS.get(id)).stacksTo(PLATED.contains(id) ? 4 : 64));
         this.id = id;
     }
 
@@ -35,7 +38,7 @@ final class Provisions extends Item {
 
     @Override public ItemStack finishUsingItem(ItemStack stack, Level world, LivingEntity eater) {
         var remaining = super.finishUsingItem(stack, world, eater);
-        if (world.isClientSide || !(eater instanceof Player player)) return remaining;
+        if (world.isClientSide() || !(eater instanceof Player player)) return remaining;
         if (PLATED.contains(id)) {
             var plate = new ItemStack(Materials.items.get("dirtyplate").get());
             if (remaining.isEmpty()) return plate;
@@ -53,7 +56,7 @@ final class Provisions extends Item {
                 } else {
                     player.addEffect(new MobEffectInstance(MobEffects.HUNGER, 600, 1));
                     if (!Afflictions.coralPlayer(player)) player.addEffect(new MobEffectInstance(Afflictions.CORAL, 600));
-                    player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 600));
+                    player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 600));
                 }
                 if (id.endsWith("bone")) {
                     var bone = new ItemStack(inverse ? Materials.items.get("antibone").get() : Items.BONE);
@@ -65,7 +68,7 @@ final class Provisions extends Item {
                 boolean coral = Afflictions.coralPlayer(player);
                 player.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100));
                 player.addEffect(new MobEffectInstance(MobEffects.HUNGER, coral ? 300 : 400, 1));
-                player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, coral ? 200 : 300));
+                player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, coral ? 200 : 300));
                 player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 40));
                 player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 40));
             }
@@ -74,18 +77,17 @@ final class Provisions extends Item {
     }
 
     private static final class Cloth extends Item {
-        Cloth() { super(new Properties().durability(20).setNoRepair()); }
-        @Override public boolean hasCraftingRemainingItem(ItemStack stack) {
-            return stack.getDamageValue() < stack.getMaxDamage();
+        Cloth() { super(Materials.itemProps().durability(20)); }
+        @Override public @Nullable ItemStackTemplate getCraftingRemainder(ItemInstance instance) {
+            ItemStack copy = instance instanceof ItemStack stack ? stack.copyWithCount(1)
+                    : ((ItemStackTemplate) instance).create().copyWithCount(1);
+            if (copy.getDamageValue() >= copy.getMaxDamage()) return null;
+            copy.setDamageValue(copy.getDamageValue() + 1);
+            return ItemStackTemplate.fromNonEmptyStack(copy);
         }
-        @Override public ItemStack getCraftingRemainingItem(ItemStack stack) {
-            if (!hasCraftingRemainingItem(stack)) return ItemStack.EMPTY;
-            var copy = stack.copyWithCount(1);
-            copy.setDamageValue(stack.getDamageValue() + 1);
-            return copy;
-        }
-        @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-            lines.add(Component.translatable("tooltip.abyssalcraft.cloth", stack.getDamageValue()));
+        @SuppressWarnings("deprecation")
+        @Override public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
+            lines.accept(Component.translatable("tooltip.abyssalcraft.cloth", stack.getDamageValue()));
         }
     }
 }

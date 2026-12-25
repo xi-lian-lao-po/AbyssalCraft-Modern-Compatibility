@@ -13,20 +13,23 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.shapes.*;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 final class SpiritAltar extends Block implements EntityBlock {
     private static final VoxelShape SHAPE = box(2.4, 0, 2.4, 13.6, 10.4, 13.6);
     SpiritAltar() {
-        super(Properties.of().mapColor(MapColor.METAL).strength(2.5F, 20).sound(SoundType.METAL).noOcclusion());
+        super(Materials.blockProps().mapColor(MapColor.METAL).strength(2.5F, 20).sound(SoundType.METAL).noOcclusion());
     }
     @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
     }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new Controller(pos, state); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide || type != Storage.SPIRIT_ALTAR.get() ? null :
+        return level.isClientSide() || type != Storage.SPIRIT_ALTAR.get() ? null :
                 (world, pos, block, tile) -> ((Controller)tile).tick((ServerLevel)world);
     }
     @Override public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
@@ -42,13 +45,13 @@ final class SpiritAltar extends Block implements EntityBlock {
         private boolean enabled, scanned;
 
         Controller(BlockPos pos, BlockState state) { super(Storage.SPIRIT_ALTAR.get(), pos, state); }
-        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-            super.saveAdditional(tag, registries);
-            tag.putBoolean("Enabled", enabled);
+        @Override protected void saveAdditional(ValueOutput output) {
+            super.saveAdditional(output);
+            output.putBoolean("Enabled", enabled);
         }
-        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-            super.loadAdditional(tag, registries);
-            enabled = tag.getBoolean("Enabled");
+        @Override protected void loadAdditional(ValueInput input) {
+            super.loadAdditional(input);
+            enabled = input.getBooleanOr("Enabled", false);
         }
         @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
             var tag = new CompoundTag();
@@ -103,7 +106,7 @@ final class SpiritAltar extends Block implements EntityBlock {
                     } else if (world.mayInteract(player, pos)) SpiritRoute.control(tile, mode == 2, enabled);
                 }
             }
-            player.displayClientMessage(Component.translatable("message.spiritaltar." + status), true);
+            player.sendOverlayMessage(Component.translatable("message.spiritaltar." + status));
         }
 
         private void tick(ServerLevel world) {
@@ -116,7 +119,7 @@ final class SpiritAltar extends Block implements EntityBlock {
                 var tile = world.getBlockEntity(pos);
                 if (!SpiritRoute.allowed(tile)) continue;
                 var cfg = SpiritRoute.settings(tile);
-                if (!cfg.getBoolean("isRunning")) continue;
+                if (!cfg.getBooleanOr("isRunning", false)) continue;
                 for (var plan : SpiritRoute.routes(world.registryAccess(), cfg)) dispatch(world, tile, plan);
             }
         }
@@ -126,20 +129,32 @@ final class SpiritAltar extends Block implements EntityBlock {
             if (source == null) return;
             var destination = SpiritRoute.at(world, plan.destination(), plan.entry());
             if (destination == null) return;
-            for (int i = 0; i < source.getSlots(); i++) {
-                var sample = source.getStackInSlot(i);
-                if (sample.isEmpty() || !plan.matches(sample)) continue;
-                var preview = source.extractItem(i, 1, true);
-                if (preview.isEmpty() || !ItemHandlerHelper.insertItem(destination, preview.copy(), true).isEmpty()) return;
-                var taken = source.extractItem(i, 1, false);
-                if (taken.isEmpty()) return;
+            for (int i = 0; i < source.size(); i++) {
+                var resource = source.getResource(i);
+                if (resource.isEmpty() || source.getAmountAsLong(i) <= 0) continue;
+                var sample = resource.toStack(1);
+                if (!plan.matches(sample)) continue;
+                try (var probe = Transaction.openRoot()) {
+                    if (source.extract(i, resource, 1, probe) != 1) continue;
+                    if (destination.insert(resource, 1, probe) != 1) return;
+                }
+                ItemResource moved;
+                try (var take = Transaction.openRoot()) {
+                    if (source.extract(i, resource, 1, take) != 1) return;
+                    take.commit();
+                    moved = resource;
+                }
                 var spirit = new SpiritItem(AbyssalMobs.SPIRIT.get(), world);
                 spirit.configure(tile.getBlockPos(), plan);
-                spirit.setItem(taken.copy());
+                spirit.setItem(moved.toStack(1));
                 if (!world.addFreshEntity(spirit)) {
-                    var left = source.insertItem(i, taken, false);
-                    if (!left.isEmpty()) left = ItemHandlerHelper.insertItem(source, left, false);
-                    if (!left.isEmpty()) Block.popResource(world, tile.getBlockPos(), left);
+                    int returned;
+                    try (var putBack = Transaction.openRoot()) {
+                        returned = source.insert(i, moved, 1, putBack);
+                        if (returned == 0) returned = source.insert(moved, 1, putBack);
+                        if (returned == 1) putBack.commit();
+                    }
+                    if (returned == 0) Block.popResource(world, tile.getBlockPos(), moved.toStack(1));
                 }
                 return;
             }

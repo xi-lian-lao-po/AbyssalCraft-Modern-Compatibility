@@ -13,6 +13,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 
 final class Statue extends DecorativeStatue implements EntityBlock {
@@ -70,25 +72,27 @@ final class Statue extends DecorativeStatue implements EntityBlock {
         @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
             return ClientboundBlockEntityDataPacket.create(this);
         }
-        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-            super.saveAdditional(tag, registries);
-            tag.merge(getUpdateTag(registries));
-            tag.putInt("Timer", timer);
-            tag.putInt("Tolerance", tolerance);
+        @Override protected void saveAdditional(ValueOutput output) {
+            super.saveAdditional(output);
+            output.putString("ActiveAmplifier", boost.name());
+            output.putString("ActiveDeity", activeDeity);
+            output.putInt("Timer", timer);
+            output.putInt("Tolerance", tolerance);
             if (base != null) {
-                tag.putLong("BasePosition", base.asLong());
-                tag.putInt("SiteRange", range);
+                output.putLong("BasePosition", base.asLong());
+                output.putInt("SiteRange", range);
             }
         }
-        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-            super.loadAdditional(tag, registries);
+        @Override protected void loadAdditional(ValueInput input) {
+            super.loadAdditional(input);
             boost = Charm.Boost.EMPTY;
-            for (var value : Charm.Boost.values()) if (value.name().equals(tag.getString("ActiveAmplifier"))) boost = value;
-            activeDeity = tag.getString("ActiveDeity");
-            base = tag.contains("BasePosition") ? BlockPos.of(tag.getLong("BasePosition")) : null;
-            range = base == null ? 0 : Math.max(0, Math.min(3, tag.getInt("SiteRange")));
-            timer = Math.max(0, Math.min(120, tag.getInt("Timer")));
-            tolerance = Math.max(0, Math.min(200, tag.getInt("Tolerance")));
+            String savedBoost = input.getStringOr("ActiveAmplifier", "");
+            for (var value : Charm.Boost.values()) if (value.name().equals(savedBoost)) boost = value;
+            activeDeity = input.getStringOr("ActiveDeity", "");
+            base = input.getLong("BasePosition").map(BlockPos::of).orElse(null);
+            range = base == null ? 0 : Math.max(0, Math.min(3, input.getIntOr("SiteRange", 0)));
+            timer = Math.max(0, Math.min(120, input.getIntOr("Timer", 0)));
+            tolerance = Math.max(0, Math.min(200, input.getIntOr("Tolerance", 0)));
             network.invalidate();
         }
         private boolean matched() { return ((Statue)getBlockState().getBlock()).deity.equals(activeDeity); }
@@ -124,7 +128,7 @@ final class Statue extends DecorativeStatue implements EntityBlock {
                 timer++;
                 setChanged();
                 if (timer >= 120 / Math.max(duration(), 1)) {
-                    timer = world.random.nextInt(10);
+                    timer = world.getRandom().nextInt(10);
                     for (Player player : world.getEntitiesOfClass(Player.class, area, Source::holding)) {
                         boolean main = charge(player.getMainHandItem());
                         boolean off = charge(player.getOffhandItem());
@@ -133,7 +137,7 @@ final class Statue extends DecorativeStatue implements EntityBlock {
                 }
             }
             for (ItemEntity drop : world.getEntitiesOfClass(ItemEntity.class, area, e -> accepts(e.getItem()))) {
-                if (world.random.nextInt(period) != 0) continue;
+                if (world.getRandom().nextInt(period) != 0) continue;
                 ItemStack copy = drop.getItem().copy();
                 if (charge(copy)) {
                     drop.setItem(copy);
@@ -160,7 +164,7 @@ final class Statue extends DecorativeStatue implements EntityBlock {
             if (tolerance >= 100) {
                 tolerance = 0;
                 setChanged();
-                if (base == null && !world.dimension().location().toString().equals("abyssalcraft:omothol"))
+                if (base == null && !world.dimension().identifier().toString().equals("abyssalcraft:omothol"))
                     Disruptions.trigger(world, pos, ((Statue)getBlockState().getBlock()).deity.equals("Shub-Niggurath"));
             }
         }

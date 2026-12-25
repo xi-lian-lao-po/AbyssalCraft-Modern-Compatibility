@@ -1,16 +1,20 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.*;
 import net.minecraft.stats.Stats;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.IEventBus;
@@ -22,7 +26,8 @@ final class CoralArrow extends AbstractArrow {
     private static final DeferredRegister<EntityType<?>> TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, Catalog.NS);
     static final DeferredHolder<EntityType<?>, EntityType<CoralArrow>> TYPE = TYPES.register("coraliumarrow",
             () -> EntityType.Builder.<CoralArrow>of(CoralArrow::new, MobCategory.MISC)
-                    .sized(0.5F, 0.5F).clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "coraliumarrow"));
+                    .sized(0.5F, 0.5F).clientTrackingRange(4).updateInterval(10)
+                    .build(ResourceKey.create(Registries.ENTITY_TYPE, Identifier.fromNamespaceAndPath(Catalog.NS, "coraliumarrow"))));
 
     static void register(IEventBus bus) { TYPES.register(bus); }
     private CoralArrow(EntityType<? extends CoralArrow> type, Level level) { super(type, level); }
@@ -35,39 +40,40 @@ final class CoralArrow extends AbstractArrow {
 
     @Override protected void doPostHurtEffects(LivingEntity victim) {
         super.doPostHurtEffects(victim);
-        if (!level().isClientSide && !Afflictions.CORAL.get().immune(victim))
+        if (!level().isClientSide() && !Afflictions.CORAL.get().immune(victim))
             victim.addEffect(new MobEffectInstance(Afflictions.CORAL, 100));
     }
 
     static final class Longbow extends BowItem {
-        Longbow() { super(new Properties().durability(637)); }
+        Longbow() {
+            super(Materials.itemProps("corbow").durability(637)
+                    .repairable(TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(Catalog.NS, "repair/cingot"))));
+        }
         @Override public Component getName(ItemStack stack) { return super.getName(stack).copy().withStyle(ChatFormatting.AQUA); }
-        @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-            lines.add(Component.translatable("tooltip.corbow.1"));
-            lines.add(Component.translatable("tooltip.corbow.2"));
+        @SuppressWarnings("deprecation")
+        @Override public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
+            lines.accept(Component.translatable("tooltip.corbow.1"));
+            lines.accept(Component.translatable("tooltip.corbow.2"));
         }
-        @Override public boolean isValidRepairItem(ItemStack stack, ItemStack material) {
-            return material.is(Materials.items.get("cingot").get()) || super.isValidRepairItem(stack, material);
-        }
-        @Override public void releaseUsing(ItemStack bow, Level level, LivingEntity owner, int left) {
-            if (!(owner instanceof Player player)) return;
+        @Override public boolean releaseUsing(ItemStack bow, Level level, LivingEntity owner, int left) {
+            if (!(owner instanceof Player player)) return false;
             boolean infinite = player.getAbilities().instabuild || EnchantmentsAC.level(bow, Enchantments.INFINITY) > 0;
             var ammo = player.getProjectile(bow);
             boolean canShoot = !ammo.isEmpty() || infinite;
             int charge = EventHooks.onArrowLoose(bow, level, player, getUseDuration(bow, owner) - left, canShoot);
-            if (charge < 0 || !canShoot) return;
+            if (charge < 0 || !canShoot) return false;
             float force = getPowerForTime(charge);
-            if (force < 0.1F) return;
+            if (force < 0.1F) return false;
             if (ammo.isEmpty()) ammo = new ItemStack(Items.ARROW);
             boolean free = infinite && ammo.getItem() instanceof ArrowItem;
-            if (!level.isClientSide) {
+            if (!level.isClientSide()) {
                 var arrow = new CoralArrow(player, level, ammo.copyWithCount(1), bow);
                 arrow.shootFromRotation(player, player.getXRot(), player.getYRot(), 0, 3 * force, 1);
                 arrow.setCritArrow(force == 1);
-                // 1.21.1 AbstractArrow 传入 weapon 后已由数据驱动附魔自动处理力量、冲击与火矢。
+                // 传入 weapon 后由数据驱动附魔自动处理力量、冲击与火矢。
                 if (EnchantmentsAC.level(bow, Enchantments.FLAME) > 0) arrow.igniteForSeconds(100);
                 if (free) arrow.pickup = Pickup.CREATIVE_ONLY;
-                bow.hurtAndBreak(1, player, LivingEntity.getSlotForHand(player.getUsedItemHand()));
+                bow.hurtAndBreak(1, player, player.getUsedItemHand().asEquipmentSlot());
                 level.addFreshEntity(arrow);
             }
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ARROW_SHOOT, SoundSource.NEUTRAL,
@@ -77,6 +83,7 @@ final class CoralArrow extends AbstractArrow {
                 if (ammo.isEmpty()) player.getInventory().removeItem(ammo);
             }
             player.awardStat(Stats.ITEM_USED.get(this));
+            return true;
         }
     }
 }

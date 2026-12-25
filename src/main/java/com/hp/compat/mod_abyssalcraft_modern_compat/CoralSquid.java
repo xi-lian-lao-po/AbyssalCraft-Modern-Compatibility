@@ -3,6 +3,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.*;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
@@ -11,10 +12,10 @@ import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.entity.ai.goal.RangedAttackGoal;
-import net.minecraft.world.entity.animal.Squid;
+import net.minecraft.world.entity.animal.squid.Squid;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.*;
 import net.minecraft.world.phys.*;
@@ -31,16 +32,16 @@ final class CoralSquid extends Squid implements RangedAttackMob {
         return fluid.is(FluidTags.WATER) || fluid.getType().isSame(AbyssalFluids.CORAL.source.get());
     }
 
-    static boolean spawn(EntityType<CoralSquid> type, ServerLevelAccessor world, MobSpawnType reason,
+    static boolean spawn(EntityType<CoralSquid> type, ServerLevelAccessor world, EntitySpawnReason reason,
             BlockPos pos, RandomSource random) {
         return pos.getY() > 45 && pos.getY() < world.getSeaLevel() && habitat(world, pos) && habitat(world, pos.below())
                 && !world.getBlockState(pos.above()).isRedstoneConductor(world, pos.above());
     }
 
-    @Override protected boolean updateInWaterStateAndDoFluidPushing() {
-        boolean inFluid = super.updateInWaterStateAndDoFluidPushing();
+    @Override protected boolean updateFluidInteraction() {
+        boolean inFluid = super.updateFluidInteraction();
         // 原版鱿鱼的随机游动也直接访问该标志，只给这种鱿鱼补充液态珊瑚的水下判定。
-        if (inFluid && isInFluidType(AbyssalFluids.CORAL.source.get().defaultFluidState())) wasTouchingWater = true;
+        if (inFluid && getFluidInteraction().isInFluid(AbyssalFluids.CORAL.type.get())) wasTouchingWater = true;
         return inFluid;
     }
 
@@ -50,7 +51,7 @@ final class CoralSquid extends Squid implements RangedAttackMob {
     }
 
     @Override protected void doPush(Entity other) {
-        if (!level().isClientSide && other instanceof LivingEntity living) infect(living, this);
+        if (!level().isClientSide() && other instanceof LivingEntity living) infect(living, this);
         super.doPush(other);
     }
 
@@ -61,7 +62,7 @@ final class CoralSquid extends Squid implements RangedAttackMob {
 
     @Override public void aiStep() {
         super.aiStep();
-        if (level().isClientSide) return;
+        if (level().isClientSide()) return;
         Player nearby = level().getNearestPlayer(this, 7);
         if (nearby != null && !nearby.isCreative() && nearby.isAlive() && getTarget() != nearby) setTarget(nearby);
         if (getTarget() instanceof Player player && (distanceToSqr(player) > 64 || player.isCreative()
@@ -79,11 +80,11 @@ final class CoralSquid extends Squid implements RangedAttackMob {
 
     static final class Ink extends ThrowableItemProjectile {
         Ink(EntityType<? extends Ink> type, Level level) { super(type, level); }
-        Ink(CoralSquid squid) { super(AbyssalMobs.INK.get(), squid, squid.level()); }
+        Ink(CoralSquid squid) { super(AbyssalMobs.INK.get(), squid, squid.level(), new ItemStack(Items.INK_SAC)); }
         @Override protected Item getDefaultItem() { return Items.INK_SAC; }
 
         @Override public void tick() {
-            if (level().isClientSide && SurfaceOres.ENTITY_PARTICLES.get()) {
+            if (level().isClientSide() && SurfaceOres.ENTITY_PARTICLES.get()) {
                 var motion = getDeltaMovement();
                 var pos = position().subtract(motion.scale(0.25));
                 for (int i = 0; i < 4; i++) {
@@ -102,25 +103,25 @@ final class CoralSquid extends Squid implements RangedAttackMob {
 
         @Override protected void onHitEntity(EntityHitResult hit) {
             super.onHitEntity(hit);
-            if (level().isClientSide) return;
+            if (!(level() instanceof ServerLevel world)) return;
             var other = hit.getEntity();
             if (other instanceof LivingEntity victim) {
                 if (random.nextBoolean()) infect(victim, this);
                 if (random.nextInt(4) == 0) victim.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 100), this);
-                if (random.nextInt(5) == 0) victim.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100), this);
+                if (random.nextInt(5) == 0) victim.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 100), this);
             }
             var owner = getOwner();
             float damage = owner instanceof CoralSquid squid ? (float)squid.getAttributeValue(Attributes.ATTACK_DAMAGE) : 2;
-            if (!(other instanceof CoralSquid)) other.hurt(damageSources().thrown(this, owner), damage);
+            if (!(other instanceof CoralSquid)) other.hurtServer(world, damageSources().thrown(this, owner), damage);
             if (other instanceof Player && AbyssalMobs.hardcore.get()) {
-                var kind = level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(AbyssalMobs.PIERCING);
-                other.hurt(new DamageSource(kind, this, owner), damage * 0.5F);
+                var kind = world.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(AbyssalMobs.PIERCING);
+                other.hurtServer(world, new DamageSource(kind, this, owner), damage * 0.5F);
             }
         }
 
         @Override protected void onHit(HitResult hit) {
             super.onHit(hit);
-            if (!level().isClientSide) discard();
+            if (!level().isClientSide()) discard();
         }
     }
 }

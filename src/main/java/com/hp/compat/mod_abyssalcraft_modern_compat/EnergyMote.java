@@ -3,12 +3,16 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.*;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.core.*;
 import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.Level;
 
-final class EnergyMote extends TextureSheetParticle {
+final class EnergyMote extends SingleQuadParticle {
     private static final int[] COLORS = {0x413FAA, 0x295930, 0x275087};
     private final int tint;
     private final SpriteSet sprites;
@@ -18,7 +22,7 @@ final class EnergyMote extends TextureSheetParticle {
         emit(level, pos, front.getStepX() * distance, front.getStepY() * distance, front.getStepZ() * distance);
     }
     static void emit(Level level, BlockPos pos, int x, int y, int z) {
-        int step = 1 + Minecraft.getInstance().options.particles().get().getId();
+        int step = 1 + Minecraft.getInstance().options.particles().get().ordinal();
         double count = Math.sqrt(x * x + y * y + z * z) * 15;
         for (int i = 0; i < count; i += step) {
             double offset = i / count;
@@ -29,7 +33,7 @@ final class EnergyMote extends TextureSheetParticle {
     }
 
     private EnergyMote(ClientLevel world, double x, double y, double z, SpriteSet sprites, Set<EnergyMote> live) {
-        super(world, x, y, z, 0, 0, 0);
+        super(world, x, y, z, 0, 0, 0, sprites.get(0, 7));
         this.sprites = sprites;
         this.live = live;
         lifetime = 20;
@@ -52,7 +56,7 @@ final class EnergyMote extends TextureSheetParticle {
     @Override public float getQuadSize(float partialTick) {
         return quadSize * Math.min(1, (age + partialTick) * 32 / lifetime);
     }
-    @Override public ParticleRenderType getRenderType() { return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT; }
+    @Override protected Layer getLayer() { return Layer.TRANSLUCENT; }
     @Override public void tick() {
         super.tick();
         if (!isAlive()) return;
@@ -72,7 +76,7 @@ final class EnergyMote extends TextureSheetParticle {
         private final Set<EnergyMote> live = Collections.newSetFromMap(new WeakHashMap<>());
         Provider(SpriteSet sprites) { this.sprites = sprites; }
         @Override public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z,
-                                                 double dx, double dy, double dz) {
+                                                 double dx, double dy, double dz, RandomSource random) {
             if (live.size() >= 10000) return null;
             var mote = new EnergyMote(level, x, y, z, sprites, live);
             live.add(mote);

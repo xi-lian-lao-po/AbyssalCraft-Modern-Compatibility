@@ -3,7 +3,6 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.*;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Inventory;
@@ -15,13 +14,15 @@ import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.level.block.state.properties.*;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 final class ProcessingFurnace extends WorkshopBlock {
     private static final BooleanProperty LIT = BlockStateProperties.LIT;
     private final boolean transmute;
 
     ProcessingFurnace(boolean transmute) {
-        super(Properties.of().strength(2.5F, 12).sound(SoundType.STONE).mapColor(MapColor.STONE)
+        super(Materials.blockProps().strength(2.5F, 12).sound(SoundType.STONE).mapColor(MapColor.STONE)
                 .requiresCorrectToolForDrops().lightLevel(state -> state.getValue(LIT) ? 13 : 0));
         this.transmute = transmute;
         registerDefaultState(defaultBlockState().setValue(LIT, false));
@@ -30,7 +31,7 @@ final class ProcessingFurnace extends WorkshopBlock {
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(FACING, LIT); }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new Machine(pos, state); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : createTickerHelper(type, transmute ? Storage.TRANSMUTATOR.get() : Storage.CRYSTALLIZER.get(), Machine::process);
+        return level.isClientSide() ? null : createTickerHelper(type, transmute ? Storage.TRANSMUTATOR.get() : Storage.CRYSTALLIZER.get(), Machine::process);
     }
     @Override public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (!state.getValue(LIT) || !SurfaceOres.BLOCK_PARTICLES.get()) return;
@@ -62,17 +63,17 @@ final class ProcessingFurnace extends WorkshopBlock {
         @Override protected AbstractContainerMenu createMenu(int id, Inventory player) {
             return new ProcessingMenu(id, player, this, data);
         }
-        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-            super.saveAdditional(tag, registries);
-            tag.putInt(transmute ? "BurnTime" : "ShapeTime", data.get(0));
-            tag.putInt(transmute ? "ProcessTime" : "FormTime", data.get(1));
-            tag.putInt("FuelLength", data.get(2));
+        @Override protected void saveAdditional(ValueOutput output) {
+            super.saveAdditional(output);
+            output.putInt(transmute ? "BurnTime" : "ShapeTime", data.get(0));
+            output.putInt(transmute ? "ProcessTime" : "FormTime", data.get(1));
+            output.putInt("FuelLength", data.get(2));
         }
-        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-            super.loadAdditional(tag, registries);
-            data.set(0, Math.max(0, tag.getInt(transmute ? "BurnTime" : "ShapeTime")));
-            data.set(1, Math.max(0, Math.min(199, tag.getInt(transmute ? "ProcessTime" : "FormTime"))));
-            data.set(2, Math.max(data.get(0), tag.getInt("FuelLength")));
+        @Override protected void loadAdditional(ValueInput input) {
+            super.loadAdditional(input);
+            data.set(0, Math.max(0, input.getIntOr(transmute ? "BurnTime" : "ShapeTime", 0)));
+            data.set(1, Math.max(0, Math.min(199, input.getIntOr(transmute ? "ProcessTime" : "FormTime", 0))));
+            data.set(2, Math.max(data.get(0), input.getIntOr("FuelLength", 0)));
         }
         @Override public int[] getSlotsForFace(Direction face) {
             return face == Direction.UP ? TOP : face == Direction.DOWN ? (transmute ? SINGLE : BOTTOM) : SIDE;
@@ -98,7 +99,11 @@ final class ProcessingFurnace extends WorkshopBlock {
         private void consume(int slot) {
             var stack = items.get(slot);
             if (stack.getCount() > 1) stack.shrink(1);
-            else items.set(slot, stack.is(Items.POTION) ? new ItemStack(Items.GLASS_BOTTLE) : stack.getCraftingRemainingItem());
+            else if (stack.is(Items.POTION)) items.set(slot, new ItemStack(Items.GLASS_BOTTLE));
+            else {
+                var remainder = stack.getCraftingRemainder();
+                items.set(slot, remainder == null ? ItemStack.EMPTY : remainder.create());
+            }
         }
         private static void process(Level level, BlockPos pos, BlockState state, Machine machine) {
             var data = machine.data;

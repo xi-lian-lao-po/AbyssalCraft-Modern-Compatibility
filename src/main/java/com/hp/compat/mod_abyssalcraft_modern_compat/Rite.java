@@ -7,17 +7,23 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.*;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.animal.*;
-import net.minecraft.world.entity.animal.horse.Horse;
+import net.minecraft.world.entity.animal.chicken.Chicken;
+import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.animal.equine.Horse;
+import net.minecraft.world.entity.animal.feline.Ocelot;
+import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.entity.animal.rabbit.Rabbit;
+import net.minecraft.world.entity.animal.sheep.Sheep;
+import net.minecraft.world.entity.animal.wolf.Wolf;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.enchantment.*;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.phys.AABB;
 
 record Rite(String id, String kind, int tier, String dimension, int cost, boolean living, boolean sensitive,
@@ -38,17 +44,17 @@ record Rite(String id, String kind, int tier, String dimension, int cost, boolea
         if (token.equals("?")) return true;
         for (String key : token.split("\\|")) {
             if (key.startsWith("#")) {
-                if (stack.is(TagKey.create(Registries.ITEM, ResourceLocation.parse(key.substring(1))))) return true;
+                if (stack.is(TagKey.create(Registries.ITEM, Identifier.parse(key.substring(1))))) return true;
                 continue;
             }
             boolean any = key.startsWith("*");
             if (any) key = key.substring(1);
-            if (stack.is(BuiltInRegistries.ITEM.get(ResourceLocation.parse(key))) && (any || stack.getDamageValue() == 0)) return true;
+            if (stack.is(BuiltInRegistries.ITEM.getValue(Identifier.parse(key))) && (any || stack.getDamageValue() == 0)) return true;
         }
         return false;
     }
     static Rite select(ServerLevel world, int tier, List<ItemStack> stacks, ItemStack core) {
-        String dim = world.dimension().location().toString();
+        String dim = world.dimension().identifier().toString();
         for (var rite : ALL) {
             if (tier < rite.tier || !rite.enabled() || !(rite.dimension.equals("*") || rite.dimension.equals(dim))
                     || !accepts(rite.center, core)) continue;
@@ -83,14 +89,14 @@ record Rite(String id, String kind, int tier, String dimension, int cost, boolea
                 if (!node.item.isEnchantable() || node.item.is(Items.BOOK) && !SurfaceOres.ENCHANT_BOOKS.get()) yield false;
                 if (!SurfaceOres.MERGED_BOOKS.get() && stacks.stream().anyMatch(
                         s -> s.getOrDefault(DataComponents.REPAIR_COST, 0) > 0 || StackData.has(s, "RepairCost"))) {
-                    player.displayClientMessage(Component.translatable("message.ritual.massenchanttamper"), true);
+                    player.sendOverlayMessage(Component.translatable("message.ritual.massenchanttamper"));
                     yield false;
                 }
                 yield stacks.stream().allMatch(s -> s.getRarity() == Rarity.UNCOMMON);
             }
             case "RespawnJzahar" -> pos.equals(new BlockPos(4, 54, 85));
             case "Resurrection" -> Reanimation.get(world).prepare(node, stacks, layout);
-            case "Weather" -> world.getBiome(pos).value().getPrecipitationAt(pos) == Biome.Precipitation.RAIN;
+            case "Weather" -> world.getBiome(pos).value().getPrecipitationAt(pos, world.getSeaLevel()) == Biome.Precipitation.RAIN;
             case "DreadSpawn" -> !world.getEntitiesOfClass(DreadSpawn.class, area).isEmpty();
             case "Breeding" -> !world.getEntitiesOfClass(Animal.class, area).isEmpty();
             case "Corruption", "Cleansing", "Purging", "Curing" -> RitualTerrain.prepare(world, node, id);
@@ -98,14 +104,14 @@ record Rite(String id, String kind, int tier, String dimension, int cost, boolea
         };
     }
     static void lightning(ServerLevel world, BlockPos pos, boolean visual) {
-        var bolt = EntityType.LIGHTNING_BOLT.create(world);
+        var bolt = EntityType.LIGHTNING_BOLT.create(world, EntitySpawnReason.EVENT);
         if (bolt == null) return;
-        bolt.moveTo(pos.getX(), pos.getY(), pos.getZ());
+        bolt.snapTo(pos.getX(), pos.getY(), pos.getZ());
         bolt.setVisualOnly(visual);
         world.addFreshEntity(bolt);
     }
     private ItemStack output(ItemStack original) {
-        var item = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(result)));
+        var item = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(result)));
         for (String key : keys) {
             if (key.equals("ench") || key.equals("Enchantments")) {
                 var ench = original.get(DataComponents.ENCHANTMENTS);
@@ -138,17 +144,18 @@ record Rite(String id, String kind, int tier, String dimension, int cost, boolea
                 }
             }
             case "Summon" -> {
-                Mob mob = id.equals("summonAsorah") ? AbyssalMobs.ASORAH.get().create(world) : AbyssalMobs.SACTHOTH.get().create(world);
+                Mob mob = id.equals("summonAsorah") ? AbyssalMobs.ASORAH.get().create(world, EntitySpawnReason.MOB_SUMMONED)
+                        : AbyssalMobs.SACTHOTH.get().create(world, EntitySpawnReason.MOB_SUMMONED);
                 if (mob == null) return;
-                mob.moveTo(pos.getX(), pos.getY() + 1, pos.getZ());
-                mob.finalizeSpawn(world, world.getCurrentDifficultyAt(pos.above()), MobSpawnType.MOB_SUMMONED, null);
+                mob.snapTo(pos.getX(), pos.getY() + 1, pos.getZ());
+                mob.finalizeSpawn(world, world.getCurrentDifficultyAt(pos.above()), EntitySpawnReason.MOB_SUMMONED, null);
                 if (world.addFreshEntity(mob)) {
                     mob.setPortalCooldown();
                     for (var nearby : world.getEntitiesOfClass(ServerPlayer.class, mob.getBoundingBox().inflate(5)))
                         net.minecraft.advancements.CriteriaTriggers.SUMMONED_ENTITY.trigger(nearby, mob);
                     if (id.equals("summonSacthoth")) Sacthoth.announce(world);
                     else if (Sacthoth.dialogs.get()) for (var listener : world.players())
-                        listener.displayClientMessage(Component.literal("Asorah: ").append(Component.translatable("message.asorah.spawn")), false);
+                        listener.sendSystemMessage(Component.literal("Asorah: ").append(Component.translatable("message.asorah.spawn")), false);
                 }
             }
             case "PotionAoE" -> {
@@ -181,7 +188,7 @@ record Rite(String id, String kind, int tier, String dimension, int cost, boolea
             case "Breeding" -> breed(world, area);
             case "DreadSpawn" -> {
                 for (var spawn : world.getEntitiesOfClass(DreadSpawn.class, area)) {
-                    var copy = spawn.getType().create(world);
+                    var copy = spawn.getType().create(world, EntitySpawnReason.EVENT);
                     if (copy == null) continue;
                     copy.copyPosition(spawn);
                     world.addFreshEntity(copy);
@@ -190,11 +197,10 @@ record Rite(String id, String kind, int tier, String dimension, int cost, boolea
             case "RespawnJzahar" -> OmotholTemple.restore(world, player);
             case "Resurrection" -> Reanimation.get(world).revive(world, node);
             case "Weather" -> {
-                if (world.getLevelData() instanceof ServerLevelData data) {
-                    if (!world.isRaining()) data.setRaining(true);
-                    else if (!world.isThundering()) data.setThundering(true);
-                    else { data.setRaining(false); data.setThundering(false); }
-                }
+                var data = world.getWeatherData();
+                if (!world.isRaining()) data.setRaining(true);
+                else if (!world.isThundering()) data.setThundering(true);
+                else { data.setRaining(false); data.setThundering(false); }
             }
             case "Corruption", "Cleansing", "Purging", "Curing" -> RitualTerrain.schedule(world, node, id);
             default -> throw new IllegalStateException("Unmapped ritual " + id);
@@ -221,11 +227,11 @@ record Rite(String id, String kind, int tier, String dimension, int cost, boolea
         for (int i = 0; i < groups.size(); i++) {
             List<Animal> group = groups.get(i);
             int count = group.size();
-            if (count <= 2 || count < 45 && count % 5 != 0 && world.random.nextInt(10 - count / 5) != 0) continue;
-            Animal target = group.get(world.random.nextInt(count));
-            if (i >= 4) target.hurt(world.damageSources().magic(), 200000);
+            if (count <= 2 || count < 45 && count % 5 != 0 && world.getRandom().nextInt(10 - count / 5) != 0) continue;
+            Animal target = group.get(world.getRandom().nextInt(count));
+            if (i >= 4) target.hurtServer(world, world.damageSources().magic(), 200000);
             else {
-                var evil = AbyssalMobs.ANIMALS.get(List.of("evilcow","evilchicken","evilpig","evilsheep").get(i)).get().create(world);
+                var evil = AbyssalMobs.ANIMALS.get(List.of("evilcow","evilchicken","evilpig","evilsheep").get(i)).get().create(world, EntitySpawnReason.EVENT);
                 if (evil == null) continue;
                 evil.copyPosition(target);
                 if (world.addFreshEntity(evil)) target.discard();

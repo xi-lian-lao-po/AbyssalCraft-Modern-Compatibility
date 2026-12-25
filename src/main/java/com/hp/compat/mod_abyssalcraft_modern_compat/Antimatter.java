@@ -9,11 +9,16 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.ai.goal.*;
-import net.minecraft.world.entity.animal.*;
-import net.minecraft.world.entity.monster.*;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.chicken.Chicken;
+import net.minecraft.world.entity.animal.cow.Cow;
+import net.minecraft.world.entity.animal.pig.Pig;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.skeleton.Skeleton;
+import net.minecraft.world.entity.monster.spider.Spider;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.event.EventHooks;
@@ -48,7 +53,7 @@ final class Antimatter {
         else if (victim instanceof Player) name = "player";
         else return;
         var type = EntityType.byString(Catalog.PREFIX + "anti" + name).orElse(null);
-        if (type == null || !(type.create(world, null, victim.blockPosition(), MobSpawnType.CONVERSION, false, false) instanceof Mob mob)) return;
+        if (type == null || !(type.create(world, null, victim.blockPosition(), EntitySpawnReason.CONVERSION, false, false) instanceof Mob mob)) return;
         mob.copyPosition(victim);
         if (victim instanceof Player player) {
             var text = player.getName().getString();
@@ -66,7 +71,7 @@ final class Antimatter {
     static final class Flying extends Bat {
         Flying(EntityType<? extends Bat> type, Level world) { super(type, world); }
         @Override protected void pushEntities() {
-            if (level().isClientSide || !isAlive()) return;
+            if (level().isClientSide() || !isAlive()) return;
             for (var bat : level().getEntitiesOfClass(Bat.class, getBoundingBox(), e -> e != this && e.isAlive()))
                 if (Antimatter.collide(this, bat, Bat.class)) return;
         }
@@ -78,13 +83,13 @@ final class Antimatter {
             goalSelector.addGoal(0, new FloatGoal(this));
             goalSelector.addGoal(1, new PanicGoal(this, 1.4));
             goalSelector.addGoal(2, new BreedGoal(this, 1));
-            goalSelector.addGoal(3, new TemptGoal(this, 1, Ingredient.of(Items.WHEAT_SEEDS), false));
+            goalSelector.addGoal(3, new TemptGoal(this, 1, stack -> stack.is(Items.WHEAT_SEEDS), false));
             goalSelector.addGoal(4, new FollowParentGoal(this, 1.1));
             goalSelector.addGoal(5, new RandomStrollGoal(this, 1));
             goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 6));
             goalSelector.addGoal(7, new RandomLookAroundGoal(this));
         }
-        @Override public Hen getBreedOffspring(ServerLevel world, AgeableMob mate) { return AbyssalMobs.ANTI_CHICKEN.get().create(world); }
+        @Override public Hen getBreedOffspring(ServerLevel world, AgeableMob mate) { return AbyssalMobs.ANTI_CHICKEN.get().create(world, EntitySpawnReason.BREEDING); }
         @Override protected void doPush(Entity other) { if (!Antimatter.collide(this, other, Chicken.class)) super.doPush(other); }
     }
 
@@ -94,7 +99,7 @@ final class Antimatter {
             goalSelector.addGoal(0, new FloatGoal(this));
             goalSelector.addGoal(1, new PanicGoal(this, 2));
             goalSelector.addGoal(2, new BreedGoal(this, 1));
-            goalSelector.addGoal(3, new TemptGoal(this, 1.25, Ingredient.of(Items.WHEAT), false));
+            goalSelector.addGoal(3, new TemptGoal(this, 1.25, stack -> stack.is(Items.WHEAT), false));
             goalSelector.addGoal(4, new FollowParentGoal(this, 1.25));
             goalSelector.addGoal(5, new RandomStrollGoal(this, 1));
             goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 6));
@@ -106,9 +111,9 @@ final class Antimatter {
             if (player.getAbilities().instabuild) return InteractionResult.PASS;
             player.playSound(SoundEvents.COW_MILK, 1, 1);
             player.setItemInHand(hand, ItemUtils.createFilledResult(stack, player, new ItemStack(Materials.items.get("antiwater").get())));
-            return InteractionResult.sidedSuccess(level().isClientSide);
+            return InteractionResult.SUCCESS;
         }
-        @Override public Bovine getBreedOffspring(ServerLevel world, AgeableMob mate) { return AbyssalMobs.ANTI_COW.get().create(world); }
+        @Override public Bovine getBreedOffspring(ServerLevel world, AgeableMob mate) { return AbyssalMobs.ANTI_COW.get().create(world, EntitySpawnReason.BREEDING); }
         @Override protected void doPush(Entity other) { if (!Antimatter.collide(this, other, Cow.class)) super.doPush(other); }
     }
 
@@ -118,19 +123,19 @@ final class Antimatter {
             goalSelector.addGoal(0, new FloatGoal(this));
             goalSelector.addGoal(1, new PanicGoal(this, 1.25));
             goalSelector.addGoal(3, new BreedGoal(this, 1));
-            goalSelector.addGoal(4, new TemptGoal(this, 1.2, Ingredient.of(Items.CARROT_ON_A_STICK), false));
-            goalSelector.addGoal(4, new TemptGoal(this, 1.2, Ingredient.of(Items.CARROT), false));
+            goalSelector.addGoal(4, new TemptGoal(this, 1.2, stack -> stack.is(Items.CARROT_ON_A_STICK), false));
+            goalSelector.addGoal(4, new TemptGoal(this, 1.2, stack -> stack.is(Items.CARROT), false));
             goalSelector.addGoal(5, new FollowParentGoal(this, 1.1));
             goalSelector.addGoal(6, new RandomStrollGoal(this, 1));
             goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 6));
             goalSelector.addGoal(8, new RandomLookAroundGoal(this));
         }
         @Override public boolean isFood(ItemStack stack) { return stack.is(Items.CARROT); }
-        @Override protected SoundEvent getAmbientSound() { return SoundEvents.PIG_AMBIENT; }
-        @Override protected SoundEvent getHurtSound(DamageSource source) { return SoundEvents.PIG_HURT; }
-        @Override protected SoundEvent getDeathSound() { return SoundEvents.PIG_DEATH; }
-        @Override protected void playStepSound(BlockPos pos, BlockState state) { playSound(SoundEvents.PIG_STEP, .15F, 1); }
-        @Override public Swine getBreedOffspring(ServerLevel world, AgeableMob mate) { return AbyssalMobs.ANTI_PIG.get().create(world); }
+        @Override protected SoundEvent getAmbientSound() { return SoundEvents.PIG_SOUNDS.get(net.minecraft.world.entity.animal.pig.PigSoundVariants.SoundSet.CLASSIC).adultSounds().ambientSound().value(); }
+        @Override protected SoundEvent getHurtSound(DamageSource source) { return SoundEvents.PIG_SOUNDS.get(net.minecraft.world.entity.animal.pig.PigSoundVariants.SoundSet.CLASSIC).adultSounds().hurtSound().value(); }
+        @Override protected SoundEvent getDeathSound() { return SoundEvents.PIG_SOUNDS.get(net.minecraft.world.entity.animal.pig.PigSoundVariants.SoundSet.CLASSIC).adultSounds().deathSound().value(); }
+        @Override protected void playStepSound(BlockPos pos, BlockState state) { playSound(SoundEvents.PIG_STEP.value(), .15F, 1); }
+        @Override public Swine getBreedOffspring(ServerLevel world, AgeableMob mate) { return AbyssalMobs.ANTI_PIG.get().create(world, EntitySpawnReason.BREEDING); }
         @Override protected void doPush(Entity other) { if (!Antimatter.collide(this, other, Pig.class)) super.doPush(other); }
     }
 }

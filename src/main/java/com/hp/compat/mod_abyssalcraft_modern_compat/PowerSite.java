@@ -3,13 +3,14 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 import com.mojang.serialization.MapCodec;
 import java.util.*;
 import net.minecraft.core.*;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 final class PowerSite extends BaseEntityBlock {
     private static final List<Direction> CARDINAL = List.of(Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST);
@@ -56,17 +57,17 @@ final class PowerSite extends BaseEntityBlock {
             return true;
         }
     }
-    PowerSite() { super(Properties.of().mapColor(MapColor.STONE).strength(6, 24)); }
+    PowerSite() { super(Materials.blockProps().mapColor(MapColor.STONE).strength(6, 24)); }
     @Override protected MapCodec<? extends BaseEntityBlock> codec() { return MapCodec.unit(this); }
     @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new Base(pos, state); }
-    @Override public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+    @Override protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData) {
         return new ItemStack(Vegetation.block("monolithstone"));
     }
     static boolean form(Level level, BlockPos pos) {
         if (!level.getBlockState(pos).is(Vegetation.block("monolithstone"))) return false;
         for (Shape shape : Shape.values()) if (shape.loaded(level, pos) && shape.matches(level, pos)) {
-            if (level.isClientSide) return true;
+            if (level.isClientSide()) return true;
             if (!level.setBlockAndUpdate(pos, Vegetation.block("multiblock").defaultBlockState())
                     || !(level.getBlockEntity(pos) instanceof Base base)) return false;
             base.shape = shape;
@@ -76,32 +77,33 @@ final class PowerSite extends BaseEntityBlock {
         }
         return false;
     }
-    @Override public void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {
-        if (!next.is(this) && !level.isClientSide && level.getBlockEntity(pos) instanceof Base base) base.apply(false);
-        super.onRemove(state, level, pos, next, moving);
-    }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : createTickerHelper(type, Storage.SITE.get(), Base::tick);
+        return level.isClientSide() ? null : createTickerHelper(type, Storage.SITE.get(), Base::tick);
     }
     static final class Base extends BlockEntity {
         private Shape shape;
         private int delay;
         private boolean valid;
         Base(BlockPos pos, BlockState state) { super(Storage.SITE.get(), pos, state); }
-        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-            super.loadAdditional(tag, registries);
+        @Override protected void loadAdditional(ValueInput input) {
+            super.loadAdditional(input);
             shape = null;
-            for (var variant : Shape.values()) if (variant.key().equals(tag.getString("Structure"))) shape = variant;
-            valid = shape != null && tag.getBoolean("Valid");
+            String saved = input.getStringOr("Structure", "");
+            for (var variant : Shape.values()) if (variant.key().equals(saved)) shape = variant;
+            valid = shape != null && input.getBooleanOr("Valid", false);
         }
-        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-            super.saveAdditional(tag, registries);
-            if (shape != null) tag.putString("Structure", shape.key());
-            tag.putBoolean("Valid", valid);
+        @Override protected void saveAdditional(ValueOutput output) {
+            super.saveAdditional(output);
+            if (shape != null) output.putString("Structure", shape.key());
+            output.putBoolean("Valid", valid);
+        }
+        @Override public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+            if (level != null && !level.isClientSide()) apply(false);
+            super.preRemoveSideEffects(pos, state);
         }
         boolean owns(BlockPos pos) { return valid && shape != null && shape.nodes(worldPosition).contains(pos); }
         private void apply(boolean next) {
-            if (shape == null) return;
+            if (shape == null || level == null) return;
             if (valid != next) { valid = next; setChanged(); }
             for (var pos : shape.nodes(worldPosition)) if (level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof Statue.Source source)
                 source.attach(worldPosition, valid ? shape.bonus : 0);

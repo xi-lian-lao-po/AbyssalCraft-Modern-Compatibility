@@ -6,9 +6,7 @@
       "option": "smeltingRecipes"
     }
   ],
-  "ingredient": {
-    "item": "abyssalcraft:alegs"
-  },
+  "ingredient": "abyssalcraft:alegs",
   "result": {
     "id": "abyssalcraft:nugget_abyssalnite"
   },

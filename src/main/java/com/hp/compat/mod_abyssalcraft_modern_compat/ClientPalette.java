@@ -1,41 +1,144 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.ColorTargetState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.serialization.MapCodec;
+import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.entity.player.PlayerRenderer;
-import net.minecraft.client.renderer.item.ItemProperties;
-import net.minecraft.client.resources.PlayerSkin;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.FastColor;
+import net.minecraft.client.color.block.BlockTintSources;
+import net.minecraft.client.color.item.ItemTintSource;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.entity.ArrowRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.ItemEntityRenderer;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import net.minecraft.client.renderer.entity.state.ArrowRenderState;
+import net.minecraft.client.renderer.item.properties.conditional.ConditionalItemModelProperty;
+import net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemModelProperty;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.state.gui.pip.PictureInPictureRenderState;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ItemOwner;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerModelType;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterConditionalItemModelPropertyEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
+import net.neoforged.neoforge.client.event.RegisterPictureInPictureRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterRangeSelectItemModelPropertyEvent;
+import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
+import net.minecraft.client.renderer.block.FluidModel;
+import net.minecraft.client.resources.model.sprite.Material;
+import net.neoforged.neoforge.client.event.RegisterFluidModelsEvent;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.client.renderstate.AvatarRenderStateModifier;
+import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
+import org.jspecify.annotations.Nullable;
 
 final class ClientPalette {
-    static void register(IEventBus bus, int[] colors) {
+    // 26.1.2 默认 EYES 管线改为透明度混合；此处注册加法混合发光管线以保持无白框亮眼效果。
+    static final RenderPipeline EYES_ADDITIVE = RenderPipelines.EYES.toBuilder()
+            .withLocation(Identifier.fromNamespaceAndPath(Catalog.NS, "pipeline/eyes_additive"))
+            .withColorTargetState(new ColorTargetState(BlendFunction.ADDITIVE)).build();
+
+    static RenderType eyes(Identifier texture) {
+        return RenderType.create("abyssalcraft_eyes_" + texture.getPath(), RenderSetup.builder(EYES_ADDITIVE)
+                .withTexture("Sampler0", texture).sortOnUpload().createRenderSetup());
+    }
+
+    private static final class ScrollTint implements ItemTintSource {
+        static final ScrollTint INSTANCE = new ScrollTint();
+        static final MapCodec<ScrollTint> CODEC = MapCodec.unit(INSTANCE);
+        @Override public int calculate(ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity owner) {
+            return ARGB.opaque(Scroll.color(stack));
+        }
+        @Override public MapCodec<? extends ItemTintSource> type() { return CODEC; }
+    }
+
+    private record FlagProperty(java.util.function.Predicate<ItemStack> test, MapCodec<FlagProperty> codec) implements ConditionalItemModelProperty {
+        @Override public boolean get(ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity owner, int seed, ItemDisplayContext ctx) {
+            return test.test(stack);
+        }
+        @Override public MapCodec<? extends ConditionalItemModelProperty> type() { return codec; }
+    }
+
+    private record ValueProperty(java.util.function.ToDoubleFunction<ItemStack> getter, MapCodec<ValueProperty> codec) implements RangeSelectItemModelProperty {
+        @Override public float get(ItemStack stack, @Nullable ClientLevel level, @Nullable ItemOwner owner, int seed) {
+            return (float)getter.applyAsDouble(stack);
+        }
+        @Override public MapCodec<? extends RangeSelectItemModelProperty> type() { return codec; }
+    }
+
+    private static void flag(RegisterConditionalItemModelPropertyEvent event, String name, java.util.function.Predicate<ItemStack> test) {
+        FlagProperty[] holder = new FlagProperty[1];
+        MapCodec<FlagProperty> codec = MapCodec.unit(() -> holder[0]);
+        holder[0] = new FlagProperty(test, codec);
+        event.register(Identifier.fromNamespaceAndPath(Catalog.NS, name), codec);
+    }
+
+    private static void value(RegisterRangeSelectItemModelPropertyEvent event, String name, java.util.function.ToDoubleFunction<ItemStack> getter) {
+        ValueProperty[] holder = new ValueProperty[1];
+        MapCodec<ValueProperty> codec = MapCodec.unit(() -> holder[0]);
+        holder[0] = new ValueProperty(getter, codec);
+        event.register(Identifier.fromNamespaceAndPath(Catalog.NS, name), codec);
+    }
+
+    static void register(IEventBus bus, int[] colors, java.util.Map<String, byte[]> serverData) {
+        TomeScreen.cacheRecipes(serverData);
+        bus.addListener((RegisterRenderPipelinesEvent event) -> event.registerPipeline(EYES_ADDITIVE));
+        bus.addListener((RegisterRenderStateModifiersEvent event) ->
+                event.registerAvatarEntityModifier(new AvatarRenderStateModifier() {
+                    @Override
+                    public <T extends net.minecraft.world.entity.Avatar & net.minecraft.client.entity.ClientAvatarEntity> void accept(
+                            T entity, net.minecraft.client.renderer.entity.state.AvatarRenderState state) {
+                        state.setRenderData(CoralPlayerLayer.CORAL_KEY,
+                                entity instanceof Player player && Afflictions.coralPlayer(player));
+                    }
+                }));
         bus.addListener((EntityRenderersEvent.AddLayers event) -> {
-            for (PlayerSkin.Model skin : event.getSkins())
-                if (event.getSkin(skin) instanceof PlayerRenderer renderer)
-                    renderer.addLayer(new CoralPlayerLayer(renderer));
+            for (PlayerModelType skin : event.getSkins()) {
+                var renderer = event.getPlayerRenderer(skin);
+                if (renderer != null) renderer.addLayer(new CoralPlayerLayer(renderer));
+            }
         });
         bus.addListener(RealmSky::register);
-        bus.addListener((RegisterClientExtensionsEvent event) -> {
-            for (var family : java.util.List.of(AbyssalFluids.CORAL, AbyssalFluids.ANTI)) {
-                var still = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "block/" + family.sprite + "_still");
-                var flow = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "block/" + family.sprite + "_flow");
-                event.registerFluidType(new IClientFluidTypeExtensions() {
-                    @Override public ResourceLocation getStillTexture() { return still; }
-                    @Override public ResourceLocation getFlowingTexture() { return flow; }
-                }, family.type.get());
+        bus.addListener((RegisterPictureInPictureRenderersEvent event) ->
+                event.register(TomeScreen.SitePipState.class, TomeScreen.SitePipRenderer::new));
+        bus.addListener((RegisterColorHandlersEvent.ItemTintSources event) ->
+                event.register(Identifier.fromNamespaceAndPath(Catalog.NS, "scroll_spell"), ScrollTint.CODEC));
+        bus.addListener((RegisterConditionalItemModelPropertyEvent event) -> {
+            flag(event, "staff_rending", GatekeeperStaff::rending);
+            flag(event, "cage_captured", DimensionalCage::occupied);
+            flag(event, "tablet_cursed", StoneTablet::cursed);
+            flag(event, "scroll_inscribed", stack -> StackData.has(stack, "Spell"));
+        });
+        bus.addListener((RegisterRangeSelectItemModelPropertyEvent event) -> {
+            value(event, "configurator_mode", stack -> SpiritTablet.mode(stack) * 0.5);
+            value(event, "antidote_content", Antidote::appearance);
+        });
+        bus.addListener((RegisterFluidModelsEvent event) -> {
+            for (var family : List.of(AbyssalFluids.CORAL, AbyssalFluids.ANTI)) {
+                var still = new Material(Identifier.fromNamespaceAndPath(Catalog.NS, "block/" + family.sprite + "_still"));
+                var flow = new Material(Identifier.fromNamespaceAndPath(Catalog.NS, "block/" + family.sprite + "_flow"));
+                event.register(new FluidModel.Unbaked(still, flow, null, (net.neoforged.neoforge.client.fluid.FluidTintSource) null),
+                        family.source.get(), family.moving.get());
             }
+        });
+        bus.addListener((RegisterClientExtensionsEvent event) -> {
             event.registerItem(SamuraiArmor.INSTANCE,
                     Materials.items.get("dreadiumsamuraihelmet").get(),
                     Materials.items.get("dreadiumsamuraiplate").get(),
@@ -56,87 +159,32 @@ final class ClientPalette {
             event.register(Storage.RENDING_MENU.get(), EnergyScreen::new);
             event.register(Storage.FILTER.get(), SpiritScreen::new);
         });
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                AbyssalMobs.SHADOWS.forEach((form, type) ->
-                        event.registerEntityRenderer(type.get(), context -> new ShadowRenderer(context, form))));
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerEntityRenderer(AbyssalMobs.ZOMBIE.get(), AbyssalZombieRenderer::new));
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerEntityRenderer(AbyssalMobs.REMNANT.get(), RemnantRenderer::new));
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerEntityRenderer(AbyssalMobs.MINION.get(), RemnantRenderer.GuardRenderer::new));
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerEntityRenderer(AbyssalMobs.GHOUL.get(), GhoulRenderer::new));
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerEntityRenderer(AbyssalMobs.DEPTHS.get(), GhoulRenderer::new));
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerEntityRenderer(AbyssalMobs.GOLIATH.get(), GoliathRenderer::new));
         bus.addListener((EntityRenderersEvent.RegisterRenderers event) -> {
+            AbyssalMobs.SHADOWS.forEach((form, type) ->
+                    event.registerEntityRenderer(type.get(), context -> new ShadowRenderer(context, form)));
+            event.registerEntityRenderer(AbyssalMobs.ZOMBIE.get(), AbyssalZombieRenderer::new);
+            event.registerEntityRenderer(AbyssalMobs.REMNANT.get(), RemnantRenderer::new);
+            event.registerEntityRenderer(AbyssalMobs.MINION.get(), RemnantRenderer.GuardRenderer::new);
+            event.registerEntityRenderer(AbyssalMobs.GHOUL.get(), GhoulRenderer::new);
+            event.registerEntityRenderer(AbyssalMobs.DEPTHS.get(), GhoulRenderer::new);
+            event.registerEntityRenderer(AbyssalMobs.GOLIATH.get(), GoliathRenderer::new);
             event.registerEntityRenderer(AbyssalMobs.SQUID.get(), CoralSquidRenderer::new);
-            event.registerEntityRenderer(AbyssalMobs.INK.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
-        });
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerBlockEntityRenderer(Storage.GHOUL_HEAD.get(), GhoulRenderer.Head::new));
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerBlockEntityRenderer(Storage.ENCOUNTER.get(), JzaharEffigy::new));
-        bus.addListener((RegisterParticleProvidersEvent event) ->
-                event.registerSpriteSet(Storage.STREAM.get(), EnergyMote.Provider::new));
-        bus.addListener((RegisterParticleProvidersEvent event) ->
-                event.registerSpriteSet(Storage.CORAL_DUST.get(), CoralDust.Provider::new));
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerBlockEntityRenderer(Storage.ENERGY.get(), EnergyPedestalRenderer::new));
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerBlockEntityRenderer(Storage.RITUAL.get(), RitualRenderer::new));
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerEntityRenderer(OblivionCore.TYPE.get(), CoreRenderer::new));
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerEntityRenderer(OblivionCore.BOMB.get(), CoreRenderer::new));
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerEntityRenderer(PowerstoneTracker.TYPE.get(), context ->
-                        new net.minecraft.client.renderer.entity.ThrownItemRenderer<>(context, 1, true)));
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerEntityRenderer(CoralArrow.TYPE.get(), context ->
-                        new net.minecraft.client.renderer.entity.ArrowRenderer<CoralArrow>(context) {
-                            private static final ResourceLocation SKIN = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "textures/model/corarrow.png");
-                            @Override public ResourceLocation getTextureLocation(CoralArrow entity) { return SKIN; }
-                        }));
-        bus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(() -> {
-            for (var family : java.util.List.of(AbyssalFluids.CORAL, AbyssalFluids.ANTI)) {
-                var translucent = net.minecraft.client.renderer.RenderType.translucent();
-                net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(family.source.get(), translucent);
-                net.minecraft.client.renderer.ItemBlockRenderTypes.setRenderLayer(family.moving.get(), translucent);
-            }
-            ItemProperties.register(Materials.items.get("configurator").get(), ResourceLocation.parse("mode"),
-                    (stack, world, owner, seed) -> SpiritTablet.mode(stack) * 0.5F);
-            ItemProperties.register(Materials.items.get("staff").get(), ResourceLocation.fromNamespaceAndPath(Catalog.NS, "mode"),
-                    (stack, world, owner, seed) -> GatekeeperStaff.rending(stack) ? 1 : 0);
-            ItemProperties.register(Materials.items.get("interdimensionalcage").get(), ResourceLocation.parse("captured"),
-                    (stack, world, owner, seed) -> DimensionalCage.occupied(stack) ? 1 : 0);
-            ItemProperties.register(Materials.items.get("stonetablet").get(), ResourceLocation.parse("cursed"),
-                    (stack, world, owner, seed) -> StoneTablet.cursed(stack) ? 1 : 0);
-            for (String variant : java.util.List.of("basic", "lesser", "moderate", "greater"))
-                ItemProperties.register(Materials.items.get("scroll_" + variant).get(), ResourceLocation.parse("inscribed"),
-                        (stack, world, owner, seed) -> StackData.has(stack, "Spell") ? 1 : 0);
-            var bow = Materials.items.get("corbow").get();
-            ItemProperties.register(bow, ResourceLocation.parse("pulling"), (stack, world, owner, seed) ->
-                    owner != null && owner.isUsingItem() && owner.getUseItem() == stack ? 1 : 0);
-            ItemProperties.register(bow, ResourceLocation.parse("pull"), (stack, world, owner, seed) ->
-                    owner != null && owner.getUseItem().is(bow) ? (stack.getUseDuration(owner) - owner.getUseItemRemainingTicks()) / 20F : 0F);
-            for (String name : java.util.List.of("coralium_antidote", "dread_antidote"))
-                ItemProperties.register(Materials.items.get(name).get(), ResourceLocation.parse("content"),
-                        (stack, level, entity, seed) -> Antidote.appearance(stack));
-        }));
-        ToolKeys.register(bus);
-        ClientKnowledge.register();
-        bus.addListener((RegisterParticleProvidersEvent event) ->
-                event.registerSpriteSet(Storage.VOID_DUST.get(), VoidDust.Provider::new));
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) -> {
+            event.registerEntityRenderer(AbyssalMobs.INK.get(), ThrownItemRenderer::new);
+            event.registerBlockEntityRenderer(Storage.GHOUL_HEAD.get(), GhoulRenderer.Head::new);
+            event.registerBlockEntityRenderer(Storage.ENCOUNTER.get(), JzaharEffigy::new);
+            event.registerBlockEntityRenderer(Storage.ENERGY.get(), EnergyPedestalRenderer::new);
+            event.registerBlockEntityRenderer(Storage.RITUAL.get(), RitualRenderer::new);
+            event.registerEntityRenderer(OblivionCore.TYPE.get(), CoreRenderer::new);
+            event.registerEntityRenderer(OblivionCore.BOMB.get(), CoreRenderer::new);
+            event.registerEntityRenderer(PowerstoneTracker.TYPE.get(), context ->
+                    new ThrownItemRenderer<>(context, 1, true));
+            event.registerEntityRenderer(CoralArrow.TYPE.get(), CoralArrowRenderer::new);
             event.registerEntityRenderer(AbyssalMobs.OFFSPRING.get(), DarkOffspringRenderer::new);
-            event.registerEntityRenderer(AbyssalMobs.ACID.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
+            event.registerEntityRenderer(AbyssalMobs.ACID.get(), ThrownItemRenderer::new);
             event.registerEntityRenderer(AbyssalMobs.SHOGGOTH.get(), ShoggothRenderer::new);
             event.registerEntityRenderer(AbyssalMobs.ASORAH.get(), ctx -> new AbyssDragonRenderer(ctx, true));
             event.registerEntityRenderer(AbyssalMobs.JZAHAR.get(), JzaharRenderer::new);
-            event.registerEntityRenderer(AbyssalMobs.ESSENCE.get(), net.minecraft.client.renderer.entity.ItemEntityRenderer::new);
+            event.registerEntityRenderer(AbyssalMobs.ESSENCE.get(), ItemEntityRenderer::new);
             event.registerEntityRenderer(AbyssalMobs.BLACK_HOLE.get(), JzaharRenderer.Force::new);
             event.registerEntityRenderer(AbyssalMobs.IMPLOSION.get(), JzaharRenderer.Force::new);
             event.registerEntityRenderer(AbyssalMobs.SPECTRAL.get(), ctx -> new AbyssDragonRenderer(ctx, false));
@@ -145,7 +193,7 @@ final class ClientPalette {
                     event.registerEntityRenderer(type.get(), ctx -> new WarpedAnimalRenderer(ctx, id)));
             event.registerEntityRenderer(AbyssalMobs.CHAGAROTH.get(), ChagarothRenderer::new);
             event.registerEntityRenderer(AbyssalMobs.CHARGE.get(), DreadedChargeRenderer::new);
-            event.registerEntityRenderer(AbyssalMobs.SLUG.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
+            event.registerEntityRenderer(AbyssalMobs.SLUG.get(), ThrownItemRenderer::new);
             event.registerEntityRenderer(AbyssalMobs.DREAD_SPAWN.get(), context -> new DreadSpawnRenderer(context, 1));
             event.registerEntityRenderer(AbyssalMobs.GREATER.get(), context -> new DreadSpawnRenderer(context, 2));
             event.registerEntityRenderer(AbyssalMobs.BEAST.get(), context -> new DreadSpawnRenderer(context, 3));
@@ -154,51 +202,44 @@ final class ClientPalette {
             event.registerEntityRenderer(AbyssalMobs.DREADLING.get(), GolemRenderer.Dreadling::new);
             event.registerEntityRenderer(AbyssalMobs.FIST.get(), context -> new DreadServantRenderer<>(context, false));
             event.registerEntityRenderer(AbyssalMobs.SPAWN.get(), context -> new DreadServantRenderer<>(context, true));
+            event.registerEntityRenderer(AbyssalMobs.GUARD.get(), DreadguardRenderer::new);
+            event.registerEntityRenderer(AbyssalMobs.SACTHOTH.get(), SacthothRenderer::new);
+            event.registerEntityRenderer(AbyssalMobs.SPIRIT.get(), ItemEntityRenderer::new);
         });
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerEntityRenderer(AbyssalMobs.GUARD.get(), DreadguardRenderer::new));
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerEntityRenderer(AbyssalMobs.SACTHOTH.get(), SacthothRenderer::new));
-        bus.addListener((RegisterParticleProvidersEvent event) ->
-                event.registerSpriteSet(Storage.BLUE_FLAME.get(), net.minecraft.client.particle.FlameParticle.Provider::new));
-        bus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerEntityRenderer(AbyssalMobs.SPIRIT.get(), net.minecraft.client.renderer.entity.ItemEntityRenderer::new));
+        bus.addListener((RegisterParticleProvidersEvent event) -> {
+            event.registerSpriteSet(Storage.STREAM.get(), EnergyMote.Provider::new);
+            event.registerSpriteSet(Storage.CORAL_DUST.get(), CoralDust.Provider::new);
+            event.registerSpriteSet(Storage.VOID_DUST.get(), VoidDust.Provider::new);
+            event.registerSpriteSet(Storage.BLUE_FLAME.get(), net.minecraft.client.particle.FlameParticle.Provider::new);
+        });
+        ToolKeys.register(bus);
+        ClientKnowledge.register();
         bus.addListener((RegisterGuiLayersEvent event) ->
                 event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS,
-                        ResourceLocation.fromNamespaceAndPath(Catalog.NS, "depths_helmet"),
+                        Identifier.fromNamespaceAndPath(Catalog.NS, "depths_helmet"),
                         (graphics, deltaTracker) -> helmet(graphics)));
-        bus.addListener((RegisterColorHandlersEvent.Item event) -> {
-            for (String id : Scroll.TYPES.subList(0, 4))
-                event.register((stack, layer) -> FastColor.ARGB32.opaque(layer == 1 ? Scroll.color(stack) : 0xffffff),
-                        Materials.items.get(id).get());
-        });
-        bus.addListener((RegisterColorHandlersEvent.Item event) -> Catalog.CRYSTALS.forEach((id, crystal) ->
-                event.register((stack, layer) -> FastColor.ARGB32.opaque(colors[crystal.index()]),
-                        Materials.items.get(id).get())));
-        bus.addListener((RegisterColorHandlersEvent.Block event) -> Catalog.CRYSTALS.forEach((id, crystal) -> {
-            if (Catalog.BLOCKS.contains(id)) event.register((state, world, pos, layer) ->
-                    colors[crystal.index()], Materials.blocks.get(id).get());
+        bus.addListener((RegisterColorHandlersEvent.BlockTintSources event) -> Catalog.CRYSTALS.forEach((id, crystal) -> {
+            if (Catalog.BLOCKS.contains(id)) event.register(
+                    List.of(BlockTintSources.constant(ARGB.opaque(colors[crystal.index()]))),
+                    Materials.blocks.get(id).get());
         }));
     }
 
-    private static final ResourceLocation BLUR = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "textures/misc/coraliumblur.png");
+    private static final class CoralArrowRenderer extends ArrowRenderer<CoralArrow, ArrowRenderState> {
+        private static final Identifier SKIN = Identifier.fromNamespaceAndPath(Catalog.NS, "textures/model/corarrow.png");
+        CoralArrowRenderer(EntityRendererProvider.Context context) { super(context); }
+        @Override public ArrowRenderState createRenderState() { return new ArrowRenderState(); }
+        @Override protected Identifier getTextureLocation(ArrowRenderState state) { return SKIN; }
+    }
 
-    private static void helmet(GuiGraphics graphics) {
+    private static final Identifier BLUR = Identifier.fromNamespaceAndPath(Catalog.NS, "textures/misc/coraliumblur.png");
+
+    private static void helmet(GuiGraphicsExtractor graphics) {
         var client = Minecraft.getInstance();
         if (client.player == null || !client.options.getCameraType().isFirstPerson() ||
                 Outfit.wearing(client.player, EquipmentSlot.HEAD) != Outfit.DEPTHS) return;
         int w = graphics.guiWidth(), h = graphics.guiHeight();
-        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
-        com.mojang.blaze3d.systems.RenderSystem.depthMask(false);
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        try {
-            graphics.setColor(1, 1, 1, ModuleOption.overlay.get().floatValue());
-            graphics.blit(BLUR, 0, 0, -90, 0F, 0F, w, h, w, h);
-        } finally {
-            graphics.setColor(1, 1, 1, 1);
-            com.mojang.blaze3d.systems.RenderSystem.depthMask(true);
-            com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
-            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
-        }
+        int tint = ARGB.white(ModuleOption.overlay.get().floatValue());
+        graphics.blit(RenderPipelines.GUI_TEXTURED, BLUR, 0, 0, 0F, 0F, w, h, w, h, tint);
     }
 }

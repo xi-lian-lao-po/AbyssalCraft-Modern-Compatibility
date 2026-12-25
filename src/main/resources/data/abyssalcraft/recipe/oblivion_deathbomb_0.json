@@ -7,21 +7,11 @@
     "~%%"
   ],
   "key": {
-    "#": {
-      "item": "abyssalcraft:antiwater"
-    },
-    "~": {
-      "item": "abyssalcraft:cwater"
-    },
-    "%": {
-      "item": "minecraft:obsidian"
-    },
-    "&": {
-      "item": "abyssalcraft:oc"
-    },
-    "$": {
-      "item": "abyssalcraft:odbcore"
-    }
+    "#": "abyssalcraft:antiwater",
+    "~": "abyssalcraft:cwater",
+    "%": "minecraft:obsidian",
+    "&": "abyssalcraft:oc",
+    "$": "abyssalcraft:odbcore"
   },
   "result": {
     "id": "abyssalcraft:odb"

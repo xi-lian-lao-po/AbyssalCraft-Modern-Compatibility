@@ -3,7 +3,8 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
 import net.minecraft.world.*;
@@ -13,6 +14,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.EyeOfEnder;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.*;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.*;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -20,32 +23,34 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 final class PowerstoneTracker extends Item {
     private static final DeferredRegister<EntityType<?>> TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, Catalog.NS);
+    private static final ResourceKey<EntityType<?>> KEY = ResourceKey.create(Registries.ENTITY_TYPE,
+            Identifier.fromNamespaceAndPath(Catalog.NS, "powerstonetracker"));
     static final DeferredHolder<EntityType<?>, EntityType<Orb>> TYPE = TYPES.register("powerstonetracker",
             () -> EntityType.Builder.<Orb>of(Orb::new, MobCategory.MISC).sized(0.25F, 0.25F)
-                    .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "powerstonetracker"));
+                    .clientTrackingRange(4).updateInterval(10).build(KEY));
     static void register(IEventBus bus) { TYPES.register(bus); }
-    PowerstoneTracker() { super(new Properties()); }
+    PowerstoneTracker() { super(Materials.itemProps()); }
     @Override public boolean isFoil(ItemStack stack) { return true; }
 
-    @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    @Override public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         var hit = getPlayerPOVHitResult(level, player, ClipContext.Fluid.NONE);
         if (hit.getType() == HitResult.Type.BLOCK && level.getBlockState(hit.getBlockPos()).getBlock() instanceof Powerstone)
-            return InteractionResultHolder.pass(stack);
+            return InteractionResult.PASS;
         if (level instanceof ServerLevel world) {
             BlockPos point = Powerstone.nearest(world, player.blockPosition());
-            if (point == null) return InteractionResultHolder.fail(stack);
+            if (point == null) return InteractionResult.FAIL;
             var orb = new Orb(TYPE.get(), world);
             orb.setPos(player.position());
             orb.setItem(new ItemStack(this));
-            orb.signalTo(point);
-            if (!world.addFreshEntity(orb)) return InteractionResultHolder.fail(stack);
+            orb.signalTo(Vec3.atCenterOf(point));
+            if (!world.addFreshEntity(orb)) return InteractionResult.FAIL;
             world.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENDER_EYE_LAUNCH,
-                    SoundSource.NEUTRAL, 0.5F, 0.4F / (world.random.nextFloat() * 0.4F + 0.8F));
+                    SoundSource.NEUTRAL, 0.5F, 0.4F / (world.getRandom().nextFloat() * 0.4F + 0.8F));
             world.levelEvent(null, 1003, player.blockPosition(), 0);
             if (!player.isCreative()) stack.shrink(1);
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        return InteractionResult.SUCCESS;
     }
 
     static final class Orb extends EyeOfEnder {
@@ -54,11 +59,10 @@ final class PowerstoneTracker extends Item {
         private boolean recover;
         Orb(EntityType<? extends Orb> type, Level level) { super(type, level); }
 
-        @Override public void signalTo(BlockPos goal) {
-            double dx = goal.getX() - getX(), dz = goal.getZ() - getZ();
+        @Override public void signalTo(Vec3 goal) {
+            double dx = goal.x - getX(), dz = goal.z - getZ();
             double distance = Math.hypot(dx, dz);
-            destination = distance > 12 ? position().add(dx * 12 / distance, 8, dz * 12 / distance)
-                    : new Vec3(goal.getX(), goal.getY(), goal.getZ());
+            destination = distance > 12 ? position().add(dx * 12 / distance, 8, dz * 12 / distance) : goal;
             recover = random.nextInt(5) > 0;
             age = 0;
         }
@@ -68,7 +72,7 @@ final class PowerstoneTracker extends Item {
             Vec3 motion = getDeltaMovement();
             Vec3 next = position().add(motion);
             setPos(next);
-            if (level().isClientSide) {
+            if (level().isClientSide()) {
                 if (!SurfaceOres.ENTITY_PARTICLES.get()) return;
                 Vec3 trail = next.subtract(motion.scale(0.25));
                 if (isInWater()) {
@@ -95,22 +99,25 @@ final class PowerstoneTracker extends Item {
             }
         }
 
-        @Override public void addAdditionalSaveData(CompoundTag tag) {
-            super.addAdditionalSaveData(tag);
+        @Override protected void addAdditionalSaveData(ValueOutput output) {
+            super.addAdditionalSaveData(output);
             if (destination == null) return;
-            tag.putDouble("GoalX", destination.x);
-            tag.putDouble("GoalY", destination.y);
-            tag.putDouble("GoalZ", destination.z);
-            tag.putInt("Flight", age);
-            tag.putBoolean("Recover", recover);
+            output.putDouble("GoalX", destination.x);
+            output.putDouble("GoalY", destination.y);
+            output.putDouble("GoalZ", destination.z);
+            output.putInt("Flight", age);
+            output.putBoolean("Recover", recover);
         }
 
-        @Override public void readAdditionalSaveData(CompoundTag tag) {
-            super.readAdditionalSaveData(tag);
-            if (!tag.contains("GoalX")) return;
-            destination = new Vec3(tag.getDouble("GoalX"), tag.getDouble("GoalY"), tag.getDouble("GoalZ"));
-            age = Math.min(80, Math.max(0, tag.getInt("Flight")));
-            recover = tag.getBoolean("Recover");
+        @Override protected void readAdditionalSaveData(ValueInput input) {
+            super.readAdditionalSaveData(input);
+            double gx = input.getDoubleOr("GoalX", Double.NaN);
+            double gy = input.getDoubleOr("GoalY", Double.NaN);
+            double gz = input.getDoubleOr("GoalZ", Double.NaN);
+            if (Double.isNaN(gx) || Double.isNaN(gy) || Double.isNaN(gz)) return;
+            destination = new Vec3(gx, gy, gz);
+            age = Math.min(80, Math.max(0, input.getIntOr("Flight", 0)));
+            recover = input.getBooleanOr("Recover", false);
         }
     }
 }

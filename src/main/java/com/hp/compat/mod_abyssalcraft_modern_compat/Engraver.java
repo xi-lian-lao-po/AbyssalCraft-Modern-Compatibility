@@ -3,7 +3,6 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 import com.mojang.serialization.MapCodec;
 import java.util.*;
 import net.minecraft.core.*;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.*;
 import net.minecraft.world.inventory.*;
@@ -13,13 +12,15 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 final class Engraver extends WorkshopBlock {
     private static final Map<Item, Relics.Engraving> DIES = new IdentityHashMap<>();
     private static final Map<Item, Float> COINS = new IdentityHashMap<>();
 
     Engraver() {
-        super(Properties.of().mapColor(MapColor.STONE).sound(SoundType.STONE).strength(2.5F, 12).requiresCorrectToolForDrops().noOcclusion());
+        super(Materials.blockProps().mapColor(MapColor.STONE).sound(SoundType.STONE).strength(2.5F, 12).requiresCorrectToolForDrops().noOcclusion());
     }
 
     static void prepare() {
@@ -37,7 +38,7 @@ final class Engraver extends WorkshopBlock {
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(FACING); }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new Machine(pos, state); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : createTickerHelper(type, Storage.ENGRAVER.get(), Machine::process);
+        return level.isClientSide() ? null : createTickerHelper(type, Storage.ENGRAVER.get(), Machine::process);
     }
     static final class Machine extends MachineInventory {
         private static final int[] TOP = {0}, BOTTOM = {2, 1}, SIDES = {1};
@@ -51,13 +52,13 @@ final class Engraver extends WorkshopBlock {
         @Override protected AbstractContainerMenu createMenu(int window, Inventory inventory) {
             return new EngraverMenu(window, inventory, this, synced);
         }
-        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-            super.saveAdditional(tag, registries);
-            tag.putInt("ProcessTime", progress);
+        @Override protected void saveAdditional(ValueOutput output) {
+            super.saveAdditional(output);
+            output.putInt("ProcessTime", progress);
         }
-        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-            super.loadAdditional(tag, registries);
-            progress = Math.max(0, Math.min(199, tag.getInt("ProcessTime")));
+        @Override protected void loadAdditional(ValueInput input) {
+            super.loadAdditional(input);
+            progress = Math.max(0, Math.min(199, input.getIntOr("ProcessTime", 0)));
         }
         private Item result() {
             var input = items.get(0);
@@ -103,6 +104,5 @@ final class Engraver extends WorkshopBlock {
         }
         @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction face) { return canPlaceItem(slot, stack); }
         @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction face) { return false; }
-
     }
 }

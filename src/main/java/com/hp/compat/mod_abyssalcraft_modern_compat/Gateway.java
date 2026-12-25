@@ -8,13 +8,13 @@ import net.minecraft.server.level.*;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.village.poi.PoiType;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.material.PushReaction;
-import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.level.portal.TeleportTransition;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
@@ -39,7 +39,7 @@ final class Gateway extends NetherPortalBlock {
 
     final int type;
     Gateway(int type) {
-        super(Properties.of().noCollission().randomTicks().strength(-1).sound(SoundType.GLASS)
+        super(Materials.blockProps().noCollision().randomTicks().strength(-1).sound(SoundType.GLASS)
                 .lightLevel(state -> 11).pushReaction(PushReaction.BLOCK).noLootTable());
         this.type = type;
     }
@@ -81,7 +81,7 @@ final class Gateway extends NetherPortalBlock {
     private boolean matches(BlockState state, Direction side, GatewayFlame flame) {
         return flame == null ? same(state, side) : state.isAir() || state.is(flame);
     }
-    private boolean intact(LevelAccessor level, BlockPos pos, Direction side) {
+    private boolean intact(LevelReader level, BlockPos pos, Direction side) {
         return findFrame(level, pos, side, null) != null;
     }
     boolean ignite(ServerLevel world, BlockPos pos, GatewayFlame flame) {
@@ -95,7 +95,7 @@ final class Gateway extends NetherPortalBlock {
         }
         return false;
     }
-    private Frame findFrame(LevelAccessor level, BlockPos pos, Direction side, GatewayFlame flame) {
+    private Frame findFrame(LevelReader level, BlockPos pos, Direction side, GatewayFlame flame) {
         var left = side.getOpposite();
         for (int i = 0; i < 21 && matches(level.getBlockState(pos.below()), side, flame); i++) pos = pos.below();
         for (int i = 0; i < 21 && matches(level.getBlockState(pos.relative(left)), side, flame); i++) pos = pos.relative(left);
@@ -120,8 +120,9 @@ final class Gateway extends NetherPortalBlock {
         }
         return null;
     }
-    @Override public BlockState updateShape(BlockState state, Direction direction, BlockState neighbor,
-                                            LevelAccessor world, BlockPos pos, BlockPos adjacent) {
+    @Override protected BlockState updateShape(BlockState state, LevelReader world, ScheduledTickAccess ticks,
+                                               BlockPos pos, Direction direction, BlockPos adjacent, BlockState neighbor,
+                                               RandomSource random) {
         Direction.Axis axis = state.getValue(AXIS);
         if (direction.getAxis().isHorizontal() && direction.getAxis() != axis) return state;
         Direction side = axis == Direction.Axis.X ? Direction.EAST : Direction.SOUTH;
@@ -129,37 +130,38 @@ final class Gateway extends NetherPortalBlock {
     }
 
     @Override public void animateTick(BlockState state, Level world, BlockPos pos, RandomSource random) {}
-    @Override public void randomTick(BlockState state, ServerLevel world, BlockPos pos, RandomSource random) {
-        if (world.dimension().location().toString().equals(GatewayRoute.WORLDS.get(type + 1))
-                || !world.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)
+    @Override protected void randomTick(BlockState state, ServerLevel world, BlockPos pos, RandomSource random) {
+        if (world.dimension().identifier().toString().equals(GatewayRoute.WORLDS.get(type + 1))
+                || !world.getGameRules().get(GameRules.SPAWN_MOBS)
                 || random.nextInt(2000) >= world.getDifficulty().getId()) return;
         if (SurfaceOres.PORTAL_NEAR_PLAYER.get() && world.getNearestPlayer(pos.getX(), pos.getY(), pos.getZ(), 32, false) == null) return;
         var mob = EntityType.byString(Catalog.PREFIX + MOBS.get(type)).orElse(null);
         if (mob == null || world.getEntitiesOfClass(LivingEntity.class, new AABB(pos).inflate(16), e -> e.getType() == mob).size() >= 10) return;
-        while (pos.getY() > world.getMinBuildHeight() && world.getBlockState(pos).is(this)) pos = pos.below();
+        while (pos.getY() > world.getMinY() && world.getBlockState(pos).is(this)) pos = pos.below();
         if (!world.getBlockState(pos).isFaceSturdy(world, pos, Direction.UP)) return;
-        Entity spawned = mob.spawn(world, pos.above(), MobSpawnType.STRUCTURE);
+        Entity spawned = mob.spawn(world, pos.above(), EntitySpawnReason.STRUCTURE);
         if (spawned != null) spawned.setPortalCooldown();
     }
     @Override public int getPortalTransitionTime(ServerLevel world, Entity entity) { return 0; }
     @Override public Portal.Transition getLocalTransition() { return Portal.Transition.NONE; }
-    @Override public DimensionTransition getPortalDestination(ServerLevel world, Entity entity, BlockPos pos) {
+    @Override public TeleportTransition getPortalDestination(ServerLevel world, Entity entity, BlockPos pos) {
         if (!entity.isAlive() || entity.isPassenger() || entity.isVehicle()
                 || entity.getType() == EntityType.WITHER || entity.getType() == EntityType.ENDER_DRAGON
                 || entity.getBbWidth() > 2 || entity.getBbHeight() > 3) return null;
-        String destination = GatewayRoute.destination(type, world.dimension().location().toString());
-        var target = world.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(destination)));
-        if (target == null || !entity.canChangeDimensions(world, target)) return null;
+        String destination = GatewayRoute.destination(type, world.dimension().identifier().toString());
+        var target = world.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(destination)));
+        if (target == null || !entity.canTeleport(world, target)) return null;
         BlockState state = world.getBlockState(pos);
         Direction.Axis axis = state.hasProperty(AXIS) ? state.getValue(AXIS) : Direction.Axis.X;
         return GatewayExit.find(target, entity, this, axis);
     }
-    @Override public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
+    @Override protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity,
+                                          InsideBlockEffectApplier effectApplier, boolean isPrecise) {
         if (!(level instanceof ServerLevel world) || !entity.isAlive() || entity.isPassenger() || entity.isVehicle()
                 || entity.getType() == EntityType.WITHER || entity.getType() == EntityType.ENDER_DRAGON) return;
-        String destination = GatewayRoute.destination(type, world.dimension().location().toString());
-        var target = world.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(destination)));
-        if (target == null || !entity.canChangeDimensions(world, target)) return;
+        String destination = GatewayRoute.destination(type, world.dimension().identifier().toString());
+        var target = world.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(destination)));
+        if (target == null || !entity.canTeleport(world, target)) return;
         int cooldown = entity instanceof ServerPlayer ? SurfaceOres.PORTAL_COOLDOWN.get() : entity.getDimensionChangingDelay();
         if (entity.isOnPortalCooldown()) {
             entity.setPortalCooldown(cooldown);
@@ -172,9 +174,9 @@ final class Gateway extends NetherPortalBlock {
             return;
         }
         entity.setPortalCooldown(cooldown);
-        var moved = entity.changeDimension(exit);
+        var moved = entity.teleport(exit);
         if (moved != null) moved.setPortalCooldown(cooldown);
         com.mojang.logging.LogUtils.getLogger().debug("Gateway {} transferred {} from {} to {} at {} with cooldown {}",
-                type, entity.getUUID(), world.dimension().location(), destination, moved == null ? null : moved.blockPosition(), cooldown);
+                type, entity.getUUID(), world.dimension().identifier(), destination, moved == null ? null : moved.blockPosition(), cooldown);
     }
 }

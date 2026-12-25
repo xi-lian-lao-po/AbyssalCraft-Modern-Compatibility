@@ -1,8 +1,6 @@
 {
   "type": "minecraft:smelting",
-  "ingredient": {
-    "item": "abyssalcraft:coraliumcobblestone"
-  },
+  "ingredient": "abyssalcraft:coraliumcobblestone",
   "result": {
     "id": "abyssalcraft:cstone"
   },

@@ -1,13 +1,14 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.TooltipDisplay;
 
 final class StoneTablet extends Item {
-    StoneTablet() { super(new Properties().stacksTo(1)); }
+    StoneTablet() { super(Materials.itemProps().stacksTo(1)); }
 
     static boolean cursed(ItemStack stack) {
         return StackData.has(stack, "Cursed");
@@ -15,7 +16,7 @@ final class StoneTablet extends Item {
 
     static boolean filled(ItemStack stack) {
         var tag = StackData.read(stack);
-        return tag.contains("ItemInventory", Tag.TAG_LIST) && tag.contains("PotEnergy", Tag.TAG_ANY_NUMERIC);
+        return tag.get( "ItemInventory") instanceof ListTag && tag.get("PotEnergy") instanceof NumericTag;
     }
 
     static boolean accepts(ItemStack stack) {
@@ -24,7 +25,7 @@ final class StoneTablet extends Item {
 
     static boolean cargo(ItemStack stack) {
         return !stack.isEmpty() && !(stack.getItem() instanceof StoneTablet || stack.getItem() instanceof CrystalBag)
-                && stack.getItem().canFitInsideContainerItems();
+                && stack.canFitInsideContainerItems();
     }
 
     ItemStack example(boolean curse) {
@@ -39,11 +40,12 @@ final class StoneTablet extends Item {
 
     @Override public boolean isFoil(ItemStack stack) { return filled(stack); }
 
-    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        if (cursed(stack)) lines.add(Component.translatable("tooltip.stonetablet.cursed").withStyle(ChatFormatting.DARK_PURPLE));
+    @SuppressWarnings("deprecation")
+    @Override public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
+        if (cursed(stack)) lines.accept(Component.translatable("tooltip.stonetablet.cursed").withStyle(ChatFormatting.DARK_PURPLE));
         if (filled(stack)) {
-            lines.add(Component.literal((int) StackData.getFloat(stack, "PotEnergy") + " PE"));
-            lines.add(Component.translatable("tooltip.stonetablet.contents", StackData.getList(stack, "ItemInventory", Tag.TAG_COMPOUND).size()));
+            lines.accept(Component.literal((int) StackData.getFloat(stack, "PotEnergy") + " PE"));
+            lines.accept(Component.translatable("tooltip.stonetablet.contents", StackData.getList(stack, "ItemInventory", Tag.TAG_COMPOUND).size()));
         }
     }
 }

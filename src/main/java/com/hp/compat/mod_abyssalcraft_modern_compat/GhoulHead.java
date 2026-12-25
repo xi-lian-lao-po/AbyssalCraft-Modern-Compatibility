@@ -15,7 +15,7 @@ final class GhoulHead extends HorizontalDirectionalBlock implements EntityBlock 
     final int variant;
 
     GhoulHead(int variant) {
-        super(Properties.of().sound(SoundType.WOOL).strength(1, 6).noOcclusion());
+        super(Materials.blockProps().sound(SoundType.WOOL).strength(1, 6).noOcclusion());
         this.variant = variant;
         registerDefaultState(defaultBlockState().setValue(FACING, Direction.SOUTH));
     }
@@ -30,7 +30,7 @@ final class GhoulHead extends HorizontalDirectionalBlock implements EntityBlock 
     @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
     }
-    @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.ENTITYBLOCK_ANIMATED; }
+    @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.INVISIBLE; }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new Tile(pos, state); }
 
     static final class Tile extends BlockEntity {

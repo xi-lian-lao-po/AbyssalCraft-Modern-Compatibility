@@ -1,7 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
@@ -13,11 +12,16 @@ import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.*;
 import net.minecraft.world.entity.ai.navigation.*;
+import net.minecraft.world.entity.animal.FlyingAnimal;
+import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 final class DreadSpawn extends Monster implements RangedAttackMob {
@@ -68,7 +72,7 @@ final class DreadSpawn extends Monster implements RangedAttackMob {
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
 
-    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
+    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, EntitySpawnReason reason,
             SpawnGroupData group) {
         if (initialized) return group;
         var result = super.finalizeSpawn(world, difficulty, reason, group);
@@ -79,22 +83,22 @@ final class DreadSpawn extends Monster implements RangedAttackMob {
         setHealth(getMaxHealth());
         return result;
     }
-    @Override public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putBoolean("AbyssalSpawnApplied", initialized);
+    @Override protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putBoolean("AbyssalSpawnApplied", initialized);
     }
-    @Override public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        initialized = tag.getBoolean("AbyssalSpawnApplied");
+    @Override protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        initialized = input.getBooleanOr("AbyssalSpawnApplied", false);
     }
-    @Override public boolean checkSpawnRules(LevelAccessor world, MobSpawnType reason) {
+    @Override public boolean checkSpawnRules(LevelAccessor world, EntitySpawnReason reason) {
         return belowLimit(this, getType(), 4) && super.checkSpawnRules(world, reason);
     }
     static boolean belowLimit(Mob source, EntityType<?> type, int limit) {
         return source.level().getEntities(type, source.getBoundingBox().inflate(32), Entity::isAlive).size() < limit;
     }
     static boolean create(ServerLevel level, Mob source, EntityType<? extends Mob> type, double impulse) {
-        var mob = type.create(level, null, source.blockPosition(), MobSpawnType.MOB_SUMMONED, false, false);
+        var mob = type.create(level, null, source.blockPosition(), EntitySpawnReason.MOB_SUMMONED, false, false);
         if (mob == null) return false;
         mob.copyPosition(source);
         if (impulse != 0) mob.push(impulse, 0, 0);
@@ -106,7 +110,8 @@ final class DreadSpawn extends Monster implements RangedAttackMob {
         if (!(level() instanceof ServerLevel world) || !isAlive()) return;
         LivingEntity target = getTarget();
         if (ranged != null && target != null) {
-            boolean far = distanceToSqr(target) > 15 || target instanceof FlyingMob || target.getY() > getY() + 4;
+            boolean flying = target instanceof FlyingAnimal || target instanceof Ghast || target instanceof Phantom;
+            boolean far = distanceToSqr(target) > 15 || flying || target.getY() > getY() + 4;
             if (far != shooting) {
                 shooting = far;
                 goalSelector.removeGoal(far ? melee : ranged);
@@ -138,8 +143,8 @@ final class DreadSpawn extends Monster implements RangedAttackMob {
             for (int i = 0; i < 2; i++) create(world, this, next, 0);
         }
     }
-    @Override public boolean doHurtTarget(Entity target) {
-        boolean hit = super.doHurtTarget(target);
+    @Override public boolean doHurtTarget(ServerLevel level, Entity target) {
+        boolean hit = super.doHurtTarget(level, target);
         if (hit && target instanceof LivingEntity victim && !Afflictions.DREAD.get().immune(victim))
             victim.addEffect(new MobEffectInstance(Afflictions.DREAD, 100));
         AbyssalMobs.pierce(this, target, (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() / (rank() == Rank.BEAST ? 12 : 8));
@@ -158,11 +163,11 @@ final class DreadSpawn extends Monster implements RangedAttackMob {
     }
     @Override public void tick() {
         super.tick();
-        if (!level().isClientSide) entityData.set(CLIMB, horizontalCollision);
+        if (!level().isClientSide()) entityData.set(CLIMB, horizontalCollision);
     }
     @Override protected PathNavigation createNavigation(Level world) { return new WallClimberNavigation(this, world); }
     @Override public boolean onClimbable() { return entityData.get(CLIMB); }
-    @Override public boolean causeFallDamage(float distance, float multiplier, DamageSource damage) { return false; }
+    @Override public boolean causeFallDamage(double distance, float multiplier, DamageSource damage) { return false; }
     @Override public float getVoicePitch() { return rank() == Rank.SMALL ? super.getVoicePitch() : random.nextFloat() - random.nextFloat() * .2F + (rank() == Rank.BEAST ? .3F : .6F); }
     @Override protected SoundEvent getAmbientSound() { return AbyssalMobs.SPAWN_IDLE.get(); }
     @Override protected SoundEvent getHurtSound(DamageSource damage) { return AbyssalMobs.SPAWN_HIT.get(); }

@@ -1,7 +1,7 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
@@ -11,17 +11,20 @@ import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.*;
 import net.minecraft.world.entity.ambient.Bat;
 import net.minecraft.world.entity.monster.*;
+import net.minecraft.world.entity.monster.skeleton.Skeleton;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.enchantment.*;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 abstract class AntiFighter extends ArmedUndead {
     private boolean initialized;
     AntiFighter(EntityType<? extends AntiFighter> type, Level level) { super(type, level); }
-    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
+    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, EntitySpawnReason reason,
             SpawnGroupData group) {
         if (initialized) return group;
         var result = super.finalizeSpawn(world, difficulty, reason, group);
@@ -42,13 +45,13 @@ abstract class AntiFighter extends ArmedUndead {
         applyHoliday(null);
         return result;
     }
-    @Override public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putBoolean("AbyssalSpawnApplied", initialized);
+    @Override protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putBoolean("AbyssalSpawnApplied", initialized);
     }
-    @Override public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        initialized = tag.getBoolean("AbyssalSpawnApplied");
+    @Override protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        initialized = input.getBooleanOr("AbyssalSpawnApplied", false);
     }
 
     static final class Mirror extends AntiFighter {
@@ -63,12 +66,13 @@ abstract class AntiFighter extends ArmedUndead {
             targetSelector.addGoal(1, new HurtByTargetGoal(this));
             targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
             targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Mob.class, 10, true, false,
-                    e -> e instanceof Bat && !(e instanceof Antimatter.Flying) || e instanceof Witch));
-            targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, Mob.class, 100, true, false, e -> !(e instanceof Mirror)));
+                    (e, lvl) -> e instanceof Bat && !(e instanceof Antimatter.Flying) || e instanceof Witch));
+            targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, Mob.class, 100, true, false,
+                    (e, lvl) -> !(e instanceof Mirror)));
         }
-        @Override public boolean doHurtTarget(Entity target) {
+        @Override public boolean doHurtTarget(ServerLevel level, Entity target) {
             AbyssalMobs.pierce(this, target, (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * .375F);
-            return super.doHurtTarget(target);
+            return super.doHurtTarget(level, target);
         }
         @Override protected void doPush(Entity other) {
             if (!AbyssalMobs.hardcore.get() || !Antimatter.collide(this, other, Player.class)) super.doPush(other);
@@ -104,7 +108,7 @@ abstract class AntiFighter extends ArmedUndead {
             int power = EnchantmentsAC.level(weapon, Enchantments.POWER);
             double base = getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue();
             arrow.setBaseDamage(strength * base + random.nextGaussian() * .25 + difficulty * .11F + (power > 0 ? power * .5 + .5 : 0));
-            // 1.21.1 击退由箭矢携带的 weapon 物品组件（Enchantments.PUNCH）自动结算。
+            // 击退由箭矢携带的 weapon 物品组件（Enchantments.PUNCH）自动结算。
             if (EnchantmentsAC.level(weapon, Enchantments.FLAME) > 0) arrow.igniteForSeconds(100);
             playSound(SoundEvents.SKELETON_SHOOT, 1, 1 / (random.nextFloat() * .4F + .8F));
             level().addFreshEntity(arrow);

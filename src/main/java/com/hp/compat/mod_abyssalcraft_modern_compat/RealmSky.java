@@ -1,75 +1,105 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
+import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
-import com.mojang.math.Axis;
-import net.minecraft.client.Camera;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.DimensionSpecialEffects;
-import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.resources.ResourceLocation;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.client.renderer.state.level.SkyRenderState;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.material.FogType;
-import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
+import net.neoforged.neoforge.client.CustomSkyboxRenderer;
+import net.neoforged.neoforge.client.event.RegisterCustomEnvironmentEffectRendererEvent;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
 
-final class RealmSky extends DimensionSpecialEffects {
-    private final ResourceLocation sky;
-    private final int realm, color;
+final class RealmSky implements CustomSkyboxRenderer {
+    private final Identifier sky;
+    private final int color;
+    private GpuBuffer cubeBuffer;
 
-    static void register(RegisterDimensionSpecialEffectsEvent event) {
+    static void register(RegisterCustomEnvironmentEffectRendererEvent event) {
         int[] colors = {0, 0x00692d, 0x640e0e, 0x281e28, 0x1e141e};
         for (int i = 1; i < colors.length; i++) {
-            event.register(ResourceLocation.parse(GatewayRoute.WORLDS.get(i)), new RealmSky(i, colors[i]));
+            event.registerSkyboxRenderer(Identifier.parse(GatewayRoute.WORLDS.get(i)), new RealmSky(i, colors[i]));
         }
     }
 
     private RealmSky(int index, int tint) {
-        super(index == 2 ? Float.NaN : 8F, false, SkyType.NONE, false, false);
-        realm = index;
-        color = tint;
-        String id = ResourceLocation.parse(GatewayRoute.WORLDS.get(Math.min(3, index))).getPath();
-        sky = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "textures/environment/" + id + "_sky.png");
+        color = ARGB.opaque(tint);
+        String id = Identifier.parse(GatewayRoute.WORLDS.get(Math.min(3, index))).getPath();
+        sky = Identifier.fromNamespaceAndPath(Catalog.NS, "textures/environment/" + id + "_sky.png");
     }
 
-    @Override public Vec3 getBrightnessDependentFogColor(Vec3 color, float brightness) {
-        if (realm == 2) return new Vec3(0.2, 0.03, 0.03);
-        if (realm >= 3) return Vec3.fromRGB24(10518688).scale(0.15);
-        return color.multiply(brightness * 0.94 + 0.06, brightness * 0.94 + 0.06, brightness * 0.91 + 0.09);
-    }
-
-    @Override public boolean isFoggyAt(int x, int z) { return realm == 2 || realm == 3; }
-
-    @Override public boolean renderSky(ClientLevel level, int ticks, float partialTick, Matrix4f modelViewMatrix, Camera camera,
-            Matrix4f projection, boolean foggy, Runnable setupFog) {
-        setupFog.run();
-        if (foggy || camera.getFluidInCamera() == FogType.LAVA || camera.getFluidInCamera() == FogType.POWDER_SNOW) return true;
-        if (camera.getEntity() instanceof LivingEntity entity &&
-                (entity.hasEffect(MobEffects.BLINDNESS) || entity.hasEffect(MobEffects.DARKNESS))) return true;
-        RenderSystem.enableBlend();
-        RenderSystem.depthMask(false);
-        try {
-            RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-            RenderSystem.setShaderTexture(0, sky);
-            var buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+    // 按需在渲染线程创建六面天空盒顶点缓冲，保留旧版六面贴图与维度染色。
+    private GpuBuffer buffer() {
+        if (cubeBuffer != null && !cubeBuffer.isClosed()) return cubeBuffer;
+        try (ByteBufferBuilder builder = ByteBufferBuilder.exactlySized(24 * DefaultVertexFormat.POSITION_TEX_COLOR.getVertexSize())) {
+            BufferBuilder bufferBuilder = new BufferBuilder(builder, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
             for (int face = 0; face < 6; face++) {
-                var pose = new Matrix4f(modelViewMatrix);
-                if (face > 0) {
-                    int turn = face == 3 ? 180 : (face == 1 || face == 4 ? 90 : -90);
-                    pose.rotate((face < 4 ? Axis.XP : Axis.ZP).rotationDegrees(turn));
+                Matrix4f pose = new Matrix4f();
+                switch (face) {
+                    case 1 -> pose.rotationX((float)(Math.PI / 2));
+                    case 2 -> pose.rotationX((float)(-Math.PI / 2));
+                    case 3 -> pose.rotationX((float)Math.PI);
+                    case 4 -> pose.rotationZ((float)(Math.PI / 2));
+                    case 5 -> pose.rotationZ((float)(-Math.PI / 2));
+                    default -> {}
                 }
-                for (int corner = 0; corner < 4; corner++) {
-                    int u = corner >= 2 ? 1 : 0, v = corner == 1 || corner == 2 ? 1 : 0;
-                    buffer.addVertex(pose, 200*u-100, -100, 200*v-100).setUv(u*16, v*16)
-                            .setColor(color >> 16, color >> 8 & 255, color & 255, 255);
-                }
+                bufferBuilder.addVertex(pose, -100.0F, -100.0F, -100.0F).setUv(0.0F, 0.0F).setColor(color);
+                bufferBuilder.addVertex(pose, -100.0F, -100.0F, 100.0F).setUv(0.0F, 16.0F).setColor(color);
+                bufferBuilder.addVertex(pose, 100.0F, -100.0F, 100.0F).setUv(16.0F, 16.0F).setColor(color);
+                bufferBuilder.addVertex(pose, 100.0F, -100.0F, -100.0F).setUv(16.0F, 0.0F).setColor(color);
             }
-            BufferUploader.drawWithShader(buffer.buildOrThrow());
-        } finally {
-            RenderSystem.depthMask(true);
-            RenderSystem.disableBlend();
+            try (MeshData meshData = bufferBuilder.buildOrThrow()) {
+                cubeBuffer = RenderSystem.getDevice().createBuffer(
+                        () -> "Abyssal realm sky buffer " + sky, GpuBuffer.USAGE_VERTEX, meshData.vertexBuffer());
+            }
+        }
+        return cubeBuffer;
+    }
+
+    @Override
+    public boolean renderSky(LevelRenderState levelRenderState, SkyRenderState skyRenderState, Matrix4fc modelViewMatrix, Runnable setupFog) {
+        setupFog.run();
+        var camera = levelRenderState.cameraRenderState;
+        if (camera.fogType == FogType.LAVA || camera.fogType == FogType.POWDER_SNOW) return true;
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.getCameraEntity() instanceof LivingEntity entity
+                && (entity.hasEffect(MobEffects.BLINDNESS) || entity.hasEffect(MobEffects.DARKNESS))) return true;
+        AbstractTexture texture = minecraft.getTextureManager().getTexture(sky);
+        RenderSystem.AutoStorageIndexBuffer autoIndices = RenderSystem.getSequentialBuffer(VertexFormat.Mode.QUADS);
+        GpuBuffer indexBuffer = autoIndices.getBuffer(36);
+        GpuTextureView colorTexture = minecraft.getMainRenderTarget().getColorTextureView();
+        GpuTextureView depthTexture = minecraft.getMainRenderTarget().getDepthTextureView();
+        GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms()
+                .writeTransform(new Matrix4f(modelViewMatrix), new Vector4f(1.0F, 1.0F, 1.0F, 1.0F), new Vector3f(), new Matrix4f());
+        try (RenderPass renderPass = RenderSystem.getDevice()
+                .createCommandEncoder()
+                .createRenderPass(() -> "Abyssal realm sky", colorTexture, OptionalInt.empty(), depthTexture, OptionalDouble.empty())) {
+            renderPass.setPipeline(RenderPipelines.END_SKY);
+            RenderSystem.bindDefaultUniforms(renderPass);
+            renderPass.setUniform("DynamicTransforms", dynamicTransforms);
+            renderPass.bindTexture("Sampler0", texture.getTextureView(), texture.getSampler());
+            renderPass.setVertexBuffer(0, buffer());
+            renderPass.setIndexBuffer(indexBuffer, autoIndices.type());
+            renderPass.drawIndexed(0, 0, 36, 1);
         }
         return true;
     }

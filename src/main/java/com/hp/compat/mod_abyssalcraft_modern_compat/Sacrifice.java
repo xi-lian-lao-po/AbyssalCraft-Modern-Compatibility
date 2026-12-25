@@ -22,8 +22,8 @@ final class Sacrifice {
     }
     boolean cooling() { return cooldown > 0; }
     void read(CompoundTag tag) {
-        cooldown = Math.min(delay, Math.max(0, tag.getInt("CoolDown")));
-        collected = Math.min(threshold - 1, Math.max(0, tag.getInt("CollectionLimit")));
+        cooldown = Math.min(delay, Math.max(0, tag.getIntOr("CoolDown", 0)));
+        collected = Math.min(threshold - 1, Math.max(0, tag.getIntOr("CollectionLimit", 0)));
         target = null;
     }
     void write(CompoundTag tag) {

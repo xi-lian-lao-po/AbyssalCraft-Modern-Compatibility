@@ -8,7 +8,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.*;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
@@ -24,9 +24,9 @@ import static com.hp.compat.mod_abyssalcraft_modern_compat.StrongholdPlan.*;
 final class AbyssStronghold extends Structure {
     static final MapCodec<AbyssStronghold> CODEC = simpleCodec(AbyssStronghold::new);
     private static final ResourceKey<LootTable> CORRIDOR = ResourceKey.create(Registries.LOOT_TABLE,
-            ResourceLocation.fromNamespaceAndPath(Catalog.NS, "chests/stronghold_corridor"));
+            Identifier.fromNamespaceAndPath(Catalog.NS, "chests/stronghold_corridor"));
     private static final ResourceKey<LootTable> CROSSING = ResourceKey.create(Registries.LOOT_TABLE,
-            ResourceLocation.fromNamespaceAndPath(Catalog.NS, "chests/stronghold_crossing"));
+            Identifier.fromNamespaceAndPath(Catalog.NS, "chests/stronghold_crossing"));
     AbyssStronghold(StructureSettings settings) { super(settings); }
     @Override public StructureType<?> type() { return OmotholTemple.STRONGHOLD.get(); }
     @Override protected Optional<GenerationStub> findGenerationPoint(GenerationContext ctx) {
@@ -34,7 +34,7 @@ final class AbyssStronghold extends Structure {
         var start = new BlockPos(chunk.getMinBlockX() + 2, 64, chunk.getMinBlockZ() + 2);
         return Optional.of(new GenerationStub(start, builder -> {
             Random rng = new Random(ctx.seed());
-            rng.setSeed(chunk.x * rng.nextLong() ^ chunk.z * rng.nextLong() ^ ctx.seed());
+            rng.setSeed(chunk.x() * rng.nextLong() ^ chunk.z() * rng.nextLong() ^ ctx.seed());
             rng.nextInt();
             builder.addPiece(new Network(StrongholdPlan.create(rng, start.getX(), start.getZ(), ctx.chunkGenerator().getSeaLevel())));
         }));
@@ -47,9 +47,9 @@ final class AbyssStronghold extends Structure {
         }
         Network(CompoundTag tag) {
             super(OmotholTemple.STRONGHOLD_PART.get(), tag);
-            var saved = tag.getList("Rooms", Tag.TAG_INT_ARRAY);
+            var saved = tag.getListOrEmpty("Rooms");
             var loaded = new ArrayList<Room>();
-            for (int i=0; i<saved.size(); i++) loaded.add(Room.read(saved.getIntArray(i)));
+            for (int i = 0; i < saved.size(); i++) saved.getIntArray(i).ifPresent(arr -> loaded.add(Room.read(arr)));
             rooms = List.copyOf(loaded);
         }
         @Override protected void addAdditionalSaveData(StructurePieceSerializationContext ctx, CompoundTag tag) {
@@ -68,7 +68,7 @@ final class AbyssStronghold extends Structure {
 
     private record PaletteKey(String id, String facing, String half, Direction orientation) {
         BlockState resolve() {
-            Block block = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse(id)).orElseThrow(() -> new NoSuchElementException(id));
+            Block block = BuiltInRegistries.BLOCK.getOptional(Identifier.parse(id)).orElseThrow(() -> new NoSuchElementException(id));
             BlockState state = block.defaultBlockState();
             if (!facing.isEmpty()) state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, Objects.requireNonNull(Direction.byName(facing)));
             if (half.equals("double")) state = state.setValue(BlockStateProperties.SLAB_TYPE, SlabType.DOUBLE);

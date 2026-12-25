@@ -2,10 +2,9 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.*;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
 import net.minecraft.tags.*;
@@ -22,6 +21,8 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.common.IShearable;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.Tags;
@@ -29,9 +30,18 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 
 class WarpedAnimal extends Monster {
     enum Species {
-        PIG(EntityType.PIG, Items.PORKCHOP, 15, SoundEvents.PIG_AMBIENT, SoundEvents.PIG_STEP, SoundEvents.PIG_DEATH),
-        COW(EntityType.COW, Items.LEATHER, 15, SoundEvents.COW_AMBIENT, SoundEvents.COW_STEP, SoundEvents.COW_DEATH),
-        CHICKEN(EntityType.CHICKEN, Items.FEATHER, 10, SoundEvents.CHICKEN_AMBIENT, SoundEvents.CHICKEN_STEP, SoundEvents.CHICKEN_DEATH),
+        PIG(EntityType.PIG, Items.PORKCHOP, 15,
+                SoundEvents.PIG_SOUNDS.get(net.minecraft.world.entity.animal.pig.PigSoundVariants.SoundSet.CLASSIC).adultSounds().ambientSound().value(),
+                SoundEvents.PIG_STEP.value(),
+                SoundEvents.PIG_SOUNDS.get(net.minecraft.world.entity.animal.pig.PigSoundVariants.SoundSet.CLASSIC).adultSounds().deathSound().value()),
+        COW(EntityType.COW, Items.LEATHER, 15,
+                SoundEvents.COW_SOUNDS.get(net.minecraft.world.entity.animal.cow.CowSoundVariants.SoundSet.CLASSIC).ambientSound().value(),
+                SoundEvents.COW_SOUNDS.get(net.minecraft.world.entity.animal.cow.CowSoundVariants.SoundSet.CLASSIC).stepSound().value(),
+                SoundEvents.COW_SOUNDS.get(net.minecraft.world.entity.animal.cow.CowSoundVariants.SoundSet.CLASSIC).deathSound().value()),
+        CHICKEN(EntityType.CHICKEN, Items.FEATHER, 10,
+                SoundEvents.CHICKEN_SOUNDS.get(net.minecraft.world.entity.animal.chicken.ChickenSoundVariants.SoundSet.CLASSIC).adultSounds().ambientSound().value(),
+                SoundEvents.CHICKEN_STEP.value(),
+                SoundEvents.CHICKEN_SOUNDS.get(net.minecraft.world.entity.animal.chicken.ChickenSoundVariants.SoundSet.CLASSIC).adultSounds().deathSound().value()),
         SHEEP(EntityType.SHEEP, Items.WHITE_WOOL, 12, SoundEvents.SHEEP_AMBIENT, SoundEvents.SHEEP_STEP, SoundEvents.SHEEP_DEATH);
         final EntityType<?> disguise;
         final Item drop;
@@ -76,11 +86,11 @@ class WarpedAnimal extends Monster {
         config.pop();
     }
 
-    private record Form(ResourceLocation id, Species species, float chance) {
+    private record Form(Identifier id, Species species, float chance) {
         static Form parse(String text) {
             String[] fields = text.split(";");
             if (fields.length < 2 || fields.length > 3) return null;
-            ResourceLocation id = ResourceLocation.tryParse(fields[0]);
+            Identifier id = Identifier.tryParse(fields[0]);
             try {
                 int index = Integer.parseInt(fields[1]);
                 float chance = fields.length == 3 ? Float.parseFloat(fields[2]) : 1;
@@ -102,14 +112,14 @@ class WarpedAnimal extends Monster {
                 world.levelEvent(1016, mirror.blockPosition(), 0);
                 return;
             }
-        } else if (victim instanceof Mob mob && mob.hasCustomName() && !mob.getType().is(Tags.EntityTypes.BOSSES)) {
+        } else if (victim instanceof Mob mob && mob.hasCustomName() && !mob.getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES)) {
             Reanimation.get(world).record(mob);
         } else if (!(victim instanceof WarpedAnimal)) {
             var list = transformations.get();
             for (int i = list.size() - 1; i >= 0; i--) {
                 var form = Form.parse(list.get(i));
                 if (form == null || !form.id.equals(EntityType.getKey(victim.getType()))) continue;
-                if (world.random.nextFloat() < form.chance && transform(world, victim, form.species)) return;
+                if (world.getRandom().nextFloat() < form.chance && transform(world, victim, form.species)) return;
                 break;
             }
         }
@@ -117,7 +127,7 @@ class WarpedAnimal extends Monster {
     }
     private static boolean transform(ServerLevel world, LivingEntity from, Species species) {
         var type = AbyssalMobs.ANIMALS.get(species.id(true)).get();
-        var demon = type.create(world, null, from.blockPosition(), MobSpawnType.CONVERSION, false, false);
+        var demon = type.create(world, null, from.blockPosition(), EntitySpawnReason.CONVERSION, false, false);
         if (demon == null) return false;
         demon.copyPosition(from);
         return world.addFreshEntity(demon);
@@ -152,11 +162,12 @@ class WarpedAnimal extends Monster {
     @Override public Component getName() {
         return demon || species == null || hasCustomName() ? super.getName() : species.disguise.getDescription();
     }
-    @Override public boolean checkSpawnRules(LevelAccessor world, MobSpawnType reason) {
-        return (demon || !newMoon.get() || !level().isDay() && world.getMoonBrightness() == 0)
+    @Override public boolean checkSpawnRules(LevelAccessor world, EntitySpawnReason reason) {
+        float moon = world instanceof ServerLevel server ? server.getMoonBrightness(blockPosition()) : 1F;
+        return (demon || !newMoon.get() || !level().isBrightOutside() && moon == 0)
                 && super.checkSpawnRules(world, reason);
     }
-    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
+    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, EntitySpawnReason reason,
             SpawnGroupData group) {
         if (initialized) return group;
         var result = super.finalizeSpawn(world, difficulty, reason, group);
@@ -170,9 +181,9 @@ class WarpedAnimal extends Monster {
                 || level().dimension() == Level.NETHER && random.nextBoolean())) burning = true;
         return result;
     }
-    @Override public boolean doHurtTarget(Entity target) {
+    @Override public boolean doHurtTarget(ServerLevel level, Entity target) {
         AbyssalMobs.pierce(this, target, (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * .375F);
-        return super.doHurtTarget(target);
+        return super.doHurtTarget(level, target);
     }
     @Override public float getVoicePitch() { return demon ? .2F : super.getVoicePitch(); }
     @Override protected float getSoundVolume() { return species == Species.COW ? .4F : super.getSoundVolume(); }
@@ -180,20 +191,20 @@ class WarpedAnimal extends Monster {
     @Override protected SoundEvent getHurtSound(DamageSource source) { return SoundEvents.GHAST_HURT; }
     @Override protected SoundEvent getDeathSound() { return species.death; }
     @Override protected void playStepSound(BlockPos pos, BlockState state) { playSound(species.step, .15F, 1); }
-    @Override public boolean causeFallDamage(float distance, float multiplier, DamageSource source) {
+    @Override public boolean causeFallDamage(double distance, float multiplier, DamageSource source) {
         return species != Species.CHICKEN && super.causeFallDamage(distance, multiplier, source);
     }
 
-    @Override protected void customServerAiStep() {
+    @Override protected void customServerAiStep(ServerLevel level) {
         if (eat != null) grazing = eat.getEatAnimationTick();
-        super.customServerAiStep();
+        super.customServerAiStep(level);
     }
     @Override public void handleEntityEvent(byte id) {
         if (id == 10 && eat != null) grazing = 40;
         else super.handleEntityEvent(id);
     }
     @Override public void aiStep() {
-        if (level().isClientSide && grazing > 0) grazing--;
+        if (level().isClientSide() && grazing > 0) grazing--;
         super.aiStep();
         if (species == Species.CHICKEN) {
             lastFlap = flap;
@@ -216,16 +227,16 @@ class WarpedAnimal extends Monster {
         if (!canIgnite() || burning || !stack.is(Items.FLINT_AND_STEEL)) return super.mobInteract(player, hand);
         level().playSound(player, getX(), getY(), getZ(), SoundEvents.FLINTANDSTEEL_USE, getSoundSource(), 1, random.nextFloat() * .4F + .8F);
         player.swing(hand);
-        if (!level().isClientSide) {
+        if (!level().isClientSide()) {
             burning = true;
-            stack.hurtAndBreak(1, player, LivingEntity.getSlotForHand(hand));
+            stack.hurtAndBreak(1, player, hand.asEquipmentSlot());
         }
-        return InteractionResult.sidedSuccess(level().isClientSide);
+        return InteractionResult.SUCCESS;
     }
     private void spreadFire(ServerLevel world) {
         if (!burning && canIgnite()) burning = world.getBlockStatesIfLoaded(getBoundingBox().deflate(1E-6))
                 .anyMatch(s -> s.is(BlockTags.FIRE) || s.is(Blocks.LAVA));
-        if (burning && isInWaterRainOrBubble()) burning = false;
+        if (burning && isInWaterOrRain()) burning = false;
         if (!burning) return;
         var fire = mimic.get() ? Vegetation.block("fire") : Blocks.FIRE;
         for (int i = 0; i < 4; i++) {
@@ -235,20 +246,20 @@ class WarpedAnimal extends Monster {
         }
     }
 
-    @Override public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putBoolean("AbyssalSpawnApplied", initialized);
-        if (demon) tag.putBoolean("CanBurn", burning);
+    @Override protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putBoolean("AbyssalSpawnApplied", initialized);
+        if (demon) output.putBoolean("CanBurn", burning);
         if (!victimId().isEmpty()) {
-            tag.putString("PlayerUUID", victimId());
-            tag.putString("PlayerName", victimName());
+            output.putString("PlayerUUID", victimId());
+            output.putString("PlayerName", victimName());
         }
     }
-    @Override public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        initialized = tag.getBoolean("AbyssalSpawnApplied");
-        burning = tag.getBoolean("CanBurn");
-        String uuid = tag.getString("PlayerUUID"), name = tag.getString("PlayerName");
+    @Override protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        initialized = input.getBooleanOr("AbyssalSpawnApplied", false);
+        burning = input.getBooleanOr("CanBurn", false);
+        String uuid = input.getStringOr("PlayerUUID", ""), name = input.getStringOr("PlayerName", "");
         if (uuid.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}") && !name.isBlank()) {
             entityData.set(VICTIM, uuid);
             entityData.set(NAME, name);

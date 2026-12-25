@@ -1,8 +1,6 @@
 {
   "type": "minecraft:smelting",
-  "ingredient": {
-    "item": "abyssalcraft:abydreadbrick"
-  },
+  "ingredient": "abyssalcraft:abydreadbrick",
   "result": {
     "id": "abyssalcraft:cracked_abydreadbrick"
   },

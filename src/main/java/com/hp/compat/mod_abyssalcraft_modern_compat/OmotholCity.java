@@ -2,7 +2,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
@@ -25,7 +25,7 @@ final class OmotholCity extends Feature<NoneFeatureConfiguration> {
 
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
         var level = ctx.level().getLevel();
-        if (!enabled.get() || !level.dimension().location().toString().equals(GatewayRoute.WORLDS.get(3))) return false;
+        if (!enabled.get() || !level.dimension().identifier().toString().equals(GatewayRoute.WORLDS.get(3))) return false;
         int z = ctx.origin().getZ() >> 4;
         // 旧代码横向条件为恒真，实际保留的是神殿所在的整条区块带。
         if (z >= -1 && z <= 6) return false;
@@ -99,14 +99,14 @@ final class OmotholCity extends Feature<NoneFeatureConfiguration> {
         }
 
         private StructureTemplate template(String name) {
-            var id = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "omothol/" + name);
+            var id = Identifier.fromNamespaceAndPath(Catalog.NS, "omothol/" + name);
             return world.getLevel().getServer().getStructureManager().get(id).orElse(null);
         }
 
         private boolean fits(StructureTemplate part, BlockPos origin, StructurePlaceSettings settings) {
             if (part == null) return false;
             var box = part.getBoundingBox(settings, origin);
-            return box.minY() >= world.getMinBuildHeight() && box.maxY() < world.getMaxBuildHeight()
+            return box.minY() >= world.getMinY() && box.maxY() <= world.getMaxY()
                     && world.ensureCanWrite(new BlockPos(box.minX(), box.minY(), box.minZ()))
                     && world.ensureCanWrite(new BlockPos(box.maxX(), box.maxY(), box.maxZ()));
         }
@@ -135,7 +135,7 @@ final class OmotholCity extends Feature<NoneFeatureConfiguration> {
                 var markers = new HashMap<BlockPos, String>();
                 var marked = extra == null ? main : extra;
                 for (var info : marked.filterBlocks(anchor, settings, Blocks.STRUCTURE_BLOCK)) {
-                    if (info.nbt() != null) markers.put(info.pos(), info.nbt().getString("metadata"));
+                    if (info.nbt() != null) markers.put(info.pos(), info.nbt().getStringOr("metadata", ""));
                 }
                 CityMarkers.apply(world, rng, name, turn, markers);
                 done = true;

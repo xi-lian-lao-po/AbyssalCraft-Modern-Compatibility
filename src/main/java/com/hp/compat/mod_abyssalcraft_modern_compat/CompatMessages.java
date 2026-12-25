@@ -7,7 +7,7 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.*;
@@ -19,7 +19,7 @@ import org.slf4j.Logger;
 final class CompatMessages {
     private static final Logger LOG = LogUtils.getLogger();
     static final Set<Item> crystals = Collections.newSetFromMap(new IdentityHashMap<>());
-    static final Map<Item,ResourceLocation> armor = new IdentityHashMap<>();
+    static final Map<Item,Identifier> armor = new IdentityHashMap<>();
     static final List<MatterRecipes.Recipe> materials = new ArrayList<>();
     private static final Map<String, Set<EntityType<?>>> entities = new HashMap<>();
     private static final List<Rule> rules = new ArrayList<>();
@@ -59,7 +59,7 @@ final class CompatMessages {
     private static final RegistryAccess BUILTIN_ACCESS = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
 
     private static ItemStack stack(CompoundTag tag, String key) {
-        var stack = StackData.load(BUILTIN_ACCESS, tag.getCompound(key));
+        var stack = StackData.load(BUILTIN_ACCESS, tag.getCompoundOrEmpty(key));
         if (stack.isEmpty() || stack.getCount() > stack.getMaxStackSize()) throw new IllegalArgumentException(key);
         return stack;
     }
@@ -74,7 +74,7 @@ final class CompatMessages {
         };
         if (group != null) {
             var type = value instanceof EntityType<?> entity ? entity :
-                    BuiltInRegistries.ENTITY_TYPE.getOptional(ResourceLocation.parse(value.toString())).orElseThrow();
+                    BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse(value.toString())).orElseThrow();
             entities.computeIfAbsent(group, n -> new HashSet<>()).add(type);
             return;
         }
@@ -96,22 +96,22 @@ final class CompatMessages {
                 materials.add(new MatterRecipes.Recipe(stack(tag,"output"), Collections.unmodifiableMap(costs)));
             }
             case "addGhoulArmor" -> {
-                var outer = ResourceLocation.parse(tag.getString("res1"));
-                var inner = ResourceLocation.parse(tag.getString("res2"));
-                var pieces = new IdentityHashMap<Item,ResourceLocation>();
+                var outer = Identifier.parse(tag.getStringOr("res1", ""));
+                var inner = Identifier.parse(tag.getStringOr("res2", ""));
+                var pieces = new IdentityHashMap<Item,Identifier>();
                 for (String part : List.of("helmet","chestplate","leggings","boots"))
                     pieces.put(stack(tag,part).getItem(),part.equals("leggings") ? inner : outer);
                 armor.putAll(pieces);
             }
             case "addGhoulHelmet", "addGhoulChestplate", "addGhoulLeggings", "addGhoulBoots" ->
-                    armor.put(stack(tag,key.substring(8).toLowerCase(Locale.ROOT)).getItem(),ResourceLocation.parse(tag.getString("res")));
+                    armor.put(stack(tag,key.substring(8).toLowerCase(Locale.ROOT)).getItem(),Identifier.parse(tag.getStringOr("res", "")));
             case "addCrystallization", "addSingleCrystallization", "addOredictCrystallization",
                  "addSingleOredictCrystallization", "addTransmutation", "addOredictTransmutation" -> {
                 boolean transmute = key.endsWith("Transmutation"), tags = key.contains("Oredict");
                 boolean single = transmute || key.contains("Single");
-                float xp = tag.getFloat("xp");
-                if (!tag.contains("xp",99) || !Float.isFinite(xp) || xp < 0) throw new IllegalArgumentException("xp");
-                String input = tags ? "#" + tagId(tag.getString("input")) :
+                float xp = tag.getFloatOr("xp", Float.NaN);
+                if (!Float.isFinite(xp) || xp < 0) throw new IllegalArgumentException("xp");
+                String input = tags ? "#" + tagId(tag.getStringOr("input", "")) :
                         BuiltInRegistries.ITEM.getKey(stack(tag,"input").getItem()).toString();
                 rules.add(new Rule(transmute, input, product(tag, single ? "" : "1", tags),
                         single ? null : product(tag,"2",tags), xp));
@@ -120,20 +120,20 @@ final class CompatMessages {
         }
     }
 
-    private static ResourceLocation tagId(String name) {
+    private static Identifier tagId(String name) {
         if (name.startsWith("#")) name = name.substring(1);
         if (!name.contains(":")) {
             for (String prefix : List.of("ingot","nugget","dust","gem","ore","block","crystal","plate","rod")) {
                 if (name.startsWith(prefix) && name.length() > prefix.length()) {
                     String material = name.substring(prefix.length()).replaceAll("([a-z])([A-Z])","$1_$2").toLowerCase(Locale.ROOT);
-                    return ResourceLocation.fromNamespaceAndPath("c", prefix + "s/" + material);
+                    return Identifier.fromNamespaceAndPath("c", prefix + "s/" + material);
                 }
             }
         }
-        return ResourceLocation.parse(name);
+        return Identifier.parse(name);
     }
 
-    private record Output(ItemStack fixed, ResourceLocation tag, int count) {
+    private record Output(ItemStack fixed, Identifier tag, int count) {
         ItemStack resolve() {
             if (fixed != null) return fixed;
             for (var holder : BuiltInRegistries.ITEM.getTagOrEmpty(TagKey.create(Registries.ITEM, tag))) {
@@ -147,9 +147,9 @@ final class CompatMessages {
         String field = "output" + suffix;
         if (!tags) return new Output(stack(tag, field), null, 0);
         String quantity = "quantity" + suffix;
-        int count = tag.contains(quantity) ? tag.getInt(quantity) : 1;
+        int count = tag.contains(quantity) ? tag.getIntOr(quantity, 1) : 1;
         if (count < 1 || count > 64) throw new IllegalArgumentException(quantity);
-        return new Output(null,tagId(tag.getString(field)),count);
+        return new Output(null,tagId(tag.getStringOr(field, "")),count);
     }
 
     private record Rule(boolean transmute, String input, Output first, Output second, float xp) {}

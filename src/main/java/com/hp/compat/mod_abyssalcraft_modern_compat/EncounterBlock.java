@@ -1,9 +1,7 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
@@ -14,7 +12,10 @@ import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.*;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -34,8 +35,8 @@ final class EncounterBlock extends Block implements EntityBlock {
     }
 
     EncounterBlock(String id) {
-        super(id.equals("shoggothbiomass") ? Properties.of().mapColor(MapColor.COLOR_GREEN).strength(1, 18)
-                .sound(SoundType.SAND).lightLevel(s -> 7).noOcclusion() : Properties.of().noCollission().noOcclusion());
+        super(id.equals("shoggothbiomass") ? Materials.blockProps().mapColor(MapColor.COLOR_GREEN).strength(1, 18)
+                .sound(SoundType.SAND).lightLevel(s -> 7).noOcclusion() : Materials.blockProps().noCollision().noOcclusion());
         biomass = id.equals("shoggothbiomass");
         target = switch (id) {
             case "chagarothspawner" -> "chagaroth";
@@ -52,17 +53,18 @@ final class EncounterBlock extends Block implements EntityBlock {
     @Override public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return biomass ? SOFT : Shapes.empty();
     }
-    @Override public ItemStack getCloneItemStack(LevelReader world, BlockPos pos, BlockState state) {
+    @Override protected ItemStack getCloneItemStack(LevelReader world, BlockPos pos, BlockState state, boolean includeData) {
         return biomass ? new ItemStack(this) : ItemStack.EMPTY;
     }
-    @Override public void entityInside(BlockState state, Level world, BlockPos pos, Entity entity) {
+    @Override protected void entityInside(BlockState state, Level world, BlockPos pos, Entity entity,
+                                          InsideBlockEffectApplier effectApplier, boolean isPrecise) {
         if (biomass && !EntityType.getKey(entity.getType()).toString().equals(Catalog.PREFIX + "lessershoggoth"))
             entity.setDeltaMovement(entity.getDeltaMovement().multiply(0.4, 1, 0.4));
     }
 
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new Trigger(pos, state); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level world, BlockState state, BlockEntityType<T> type) {
-        if (world.isClientSide || type != Storage.ENCOUNTER.get()) return null;
+        if (world.isClientSide() || type != Storage.ENCOUNTER.get()) return null;
         return (level, pos, current, tile) -> {
             if (tile instanceof Trigger t && level instanceof ServerLevel server) t.tick(server, this);
         };
@@ -80,16 +82,16 @@ final class EncounterBlock extends Block implements EntityBlock {
 
         Trigger(BlockPos pos, BlockState state) { super(Storage.ENCOUNTER.get(), pos, state); }
 
-        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-            super.saveAdditional(tag, registries);
-            tag.putInt("Cooldown", cooldown);
-            tag.putInt("SpawnedShoggoths", spawned);
+        @Override protected void saveAdditional(ValueOutput output) {
+            super.saveAdditional(output);
+            output.putInt("Cooldown", cooldown);
+            output.putInt("SpawnedShoggoths", spawned);
         }
 
-        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-            super.loadAdditional(tag, registries);
-            cooldown = Math.max(0, tag.getInt("Cooldown"));
-            spawned = Math.max(0, tag.getInt("SpawnedShoggoths"));
+        @Override protected void loadAdditional(ValueInput input) {
+            super.loadAdditional(input);
+            cooldown = Math.max(0, input.getIntOr("Cooldown", 0));
+            spawned = Math.max(0, input.getIntOr("SpawnedShoggoths", 0));
         }
 
         private void tick(ServerLevel world, EncounterBlock block) {
@@ -106,12 +108,12 @@ final class EncounterBlock extends Block implements EntityBlock {
                 if (summon(world, pos, false)) world.removeBlock(pos, false);
                 return;
             }
-            if (!world.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)) return;
+            if (!world.getGameRules().get(GameRules.SPAWN_MOBS)) return;
             if (++cooldown < interval.get()) {
                 if ((cooldown & 31) == 0) setChanged();
                 return;
             }
-            cooldown = world.random.nextInt(10);
+            cooldown = world.getRandom().nextInt(10);
             setChanged();
             reset(world, true);
             if (world.getNearestPlayer(pos.getX(), pos.getY(), pos.getZ(), playerRange.get(), false) == null) return;
@@ -123,15 +125,16 @@ final class EncounterBlock extends Block implements EntityBlock {
         }
 
         private boolean summon(ServerLevel world, BlockPos at, boolean soft) {
-            if (!(type.create(world) instanceof Mob mob)) return false;
-            mob.moveTo(at.getX(), at.getY(), at.getZ(), soft ? mob.getYRot() : Mth.wrapDegrees(world.random.nextFloat()*360F),
+            if (!(type.create(world, EntitySpawnReason.SPAWNER) instanceof Mob mob)) return false;
+            mob.snapTo(at.getX(), at.getY(), at.getZ(), soft ? mob.getYRot() : Mth.wrapDegrees(world.getRandom().nextFloat()*360F),
                     soft ? mob.getXRot() : 10F);
             if (soft && at.getY() >= worldPosition.getY()+15)
-                mob.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 10, 100));
-            mob.finalizeSpawn(world, world.getCurrentDifficultyAt(worldPosition), MobSpawnType.SPAWNER, null);
+                mob.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 10, 100));
+            mob.finalizeSpawn(world, world.getCurrentDifficultyAt(worldPosition), EntitySpawnReason.SPAWNER, null);
             return world.addFreshEntity(mob);
         }
 
+        @SuppressWarnings("deprecation")
         private static BlockPos spawnPoint(ServerLevel world, BlockPos pos) {
             if (world.isEmptyBlock(pos.above()) && world.isEmptyBlock(pos.above(2))) return pos.above();
             for (int step = 1; step <= 4; step *= 4) {
@@ -153,7 +156,7 @@ final class EncounterBlock extends Block implements EntityBlock {
                 BlockPos p = pos.offset(offset[0], 0, offset[1]);
                 if (world.hasChunkAt(p) && world.getBlockEntity(p) instanceof Trigger t &&
                         t.getBlockState().getBlock() instanceof EncounterBlock block && block.biomass) {
-                    t.cooldown = world.random.nextInt(30);
+                    t.cooldown = world.getRandom().nextInt(30);
                     t.setChanged();
                     if (again) t.reset(world, false);
                 }

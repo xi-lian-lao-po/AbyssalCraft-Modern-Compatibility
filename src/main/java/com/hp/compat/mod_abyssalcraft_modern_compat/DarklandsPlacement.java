@@ -36,7 +36,7 @@ public final class DarklandsPlacement {
         if (Arrays.stream(weights).sum() == 0) return original;
         List<T> regions = new ArrayList<>();
         for (String id : REGIONS) {
-            ResourceKey<Biome> key = ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Catalog.NS, id));
+            ResourceKey<Biome> key = ResourceKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath(Catalog.NS, id));
             T value;
             try {
                 value = lookup.apply(key);
@@ -51,8 +51,8 @@ public final class DarklandsPlacement {
         boolean changed = false;
         for (var pair : original.values()) {
             var key = ((Holder<?>)pair.getSecond()).unwrapKey().orElse(null);
-            int chosen = key == null || !key.location().getNamespace().equals("minecraft") ? -1 :
-                    select(pair.getFirst(), key.location().getPath(), weights);
+            int chosen = key == null || !key.identifier().getNamespace().equals("minecraft") ? -1 :
+                    select(pair.getFirst(), key.identifier().getPath(), weights);
             if (chosen < 0) entries.add(pair);
             else {
                 entries.add(Pair.of(pair.getFirst(), regions.get(chosen)));
@@ -63,7 +63,7 @@ public final class DarklandsPlacement {
     }
 
     private static boolean allowed(Holder<Biome> biome) {
-        var id = biome.unwrapKey().orElseThrow().location();
+        var id = biome.unwrapKey().orElseThrow().identifier();
         int index = id.getNamespace().equals(Catalog.NS) ? REGIONS.indexOf(id.getPath()) : -1;
         return index < 0 || SPAWN.get(index).get();
     }
@@ -79,8 +79,8 @@ public final class DarklandsPlacement {
         if (allowed(biomes.getNoiseBiome(x >> 2, y >> 2, z >> 2, sampler))) return start;
         var candidate = biomes.findBiomeHorizontal(x, y, z, 2048, 8,
                 b -> allowed(b) && !b.is(net.minecraft.tags.BiomeTags.IS_OCEAN) && !b.is(net.minecraft.tags.BiomeTags.IS_RIVER),
-                world.random, true, sampler);
-        return candidate == null ? start : new net.minecraft.world.level.ChunkPos(candidate.getFirst());
+                world.getRandom(), true, sampler);
+        return candidate == null ? start : net.minecraft.world.level.ChunkPos.containing(candidate.getFirst());
     }
 
     static int select(Climate.ParameterPoint p, String biome, int[] weights) {

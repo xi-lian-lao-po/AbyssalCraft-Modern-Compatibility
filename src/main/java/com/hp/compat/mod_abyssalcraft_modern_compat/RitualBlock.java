@@ -51,14 +51,14 @@ final class RitualBlock extends BaseEntityBlock {
     final boolean center;
 
     RitualBlock(boolean center) {
-        super(Properties.of().mapColor(MapColor.STONE).strength(6, 12).noOcclusion().lightLevel(s -> center ? 5 : 0));
+        super(Materials.blockProps().mapColor(MapColor.STONE).strength(6, 12).noOcclusion().lightLevel(s -> center ? 5 : 0));
         this.center = center;
         shape = center ? box(2.4, 0, 2.4, 13.6, 16, 13.6) : box(4, 0, 4, 12, 16, 12);
         registerDefaultState(defaultBlockState().setValue(MATERIAL, Stone.COBBLESTONE));
     }
 
     static int tier(Level level) {
-        String id = level.dimension().location().toString();
+        String id = level.dimension().identifier().toString();
         int index = GatewayRoute.WORLDS.indexOf(id);
         if (index >= 0) return Math.min(index, 3);
         for (String rule : SurfaceOres.RITUAL_DIMENSIONS.get())
@@ -82,17 +82,17 @@ final class RitualBlock extends BaseEntityBlock {
             if (!level.hasChunkAt(p) || level.getBlockState(p).isCollisionShapeFullBlock(level, p)) return false;
         }
         boolean split = false;
-        ChunkPos chunk = new ChunkPos(pos);
-        for (BlockPos p : ring) if (!new ChunkPos(p).equals(chunk)) {
+        ChunkPos chunk = ChunkPos.containing(pos);
+        for (BlockPos p : ring) if (!ChunkPos.containing(p).equals(chunk)) {
             split = true;
-            if (level.isClientSide) level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK_MARKER, Blocks.BARRIER.defaultBlockState()),
+            if (level.isClientSide()) level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK_MARKER, Blocks.BARRIER.defaultBlockState()),
                     p.getX() + .5, p.getY() + 1.5, p.getZ() + .5, 0, 0, 0);
         }
         if (split) {
-            if (level.isClientSide) player.displayClientMessage(Component.translatable("message.ritual.notsamechunk"), true);
+            if (level.isClientSide()) player.sendOverlayMessage(Component.translatable("message.ritual.notsamechunk"));
             return false;
         }
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             level.destroyBlock(pos, false);
             for (BlockPos p : ring) level.destroyBlock(p, false);
             level.setBlock(pos, Materials.blocks.get("ritualaltar").get().defaultBlockState().setValue(MATERIAL, stone), 2);
@@ -111,40 +111,35 @@ final class RitualBlock extends BaseEntityBlock {
     @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new RitualNode(pos, state); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return center || level.isClientSide ? createTickerHelper(type, Storage.RITUAL.get(), RitualNode::tick) : null;
+        return center || level.isClientSide() ? createTickerHelper(type, Storage.RITUAL.get(), RitualNode::tick) : null;
     }
-    @Override protected ItemInteractionResult useItemOn(ItemStack held, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (!(level.getBlockEntity(pos) instanceof RitualNode node)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-        if (player.isShiftKeyDown() && held.getItem() instanceof Tome) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
-        if (node.running()) return ItemInteractionResult.CONSUME;
+    @Override protected InteractionResult useItemOn(ItemStack held, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!(level.getBlockEntity(pos) instanceof RitualNode node)) return InteractionResult.TRY_WITH_EMPTY_HAND;
+        if (player.isShiftKeyDown() && held.getItem() instanceof Tome) return InteractionResult.PASS;
+        if (node.running()) return InteractionResult.CONSUME;
         if (node.item.isEmpty() && !held.isEmpty()) {
-            if (!level.isClientSide) {
+            if (!level.isClientSide()) {
                 node.item = held.split(1);
                 node.sync();
                 level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, .5F,
-                        level.random.nextFloat() - level.random.nextFloat() * .2F + 1);
+                        level.getRandom().nextFloat() - level.getRandom().nextFloat() * .2F + 1);
             }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            return InteractionResult.SUCCESS;
         }
-        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        return InteractionResult.TRY_WITH_EMPTY_HAND;
     }
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof RitualNode node)) return InteractionResult.PASS;
         if (node.running()) return InteractionResult.CONSUME;
         if (node.item.isEmpty()) return InteractionResult.PASS;
-        if (!level.isClientSide) {
+        if (!level.isClientSide()) {
             if (!player.getInventory().add(node.item)) return InteractionResult.FAIL;
             else if (node.item.isEmpty()) node.item = ItemStack.EMPTY;
             node.sync();
             level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, .5F,
-                    level.random.nextFloat() - level.random.nextFloat() * .2F + 1);
+                    level.getRandom().nextFloat() - level.getRandom().nextFloat() * .2F + 1);
         }
-        return InteractionResult.sidedSuccess(level.isClientSide);
-    }
-    @Override public void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {
-        if (!state.is(next.getBlock()) && !level.isClientSide && level.getBlockEntity(pos) instanceof RitualNode node)
-            popResource(level, pos, node.item);
-        super.onRemove(state, level, pos, next, moving);
+        return InteractionResult.SUCCESS;
     }
     @Override public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
         if (!center || !SurfaceOres.BLOCK_PARTICLES.get()) return;

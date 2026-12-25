@@ -33,7 +33,7 @@ final class HouseTrigger extends Block {
         SitePreview.initialize(input.sites());
     }
 
-    HouseTrigger() { super(Properties.of().strength(1F, Float.MAX_VALUE).sound(SoundType.WOOD).noOcclusion()); }
+    HouseTrigger() { super(Materials.blockProps().strength(1F, Float.MAX_VALUE).sound(SoundType.WOOD).noOcclusion()); }
 
     @Override public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext ctx) { return SHAPE; }
 
@@ -43,12 +43,12 @@ final class HouseTrigger extends Block {
         if (!world.mayInteract(player, pos) || !player.mayUseItemAt(pos, hit.getDirection(), player.getMainHandItem()))
             return InteractionResult.FAIL;
         boolean large = Afflictions.coralPlayer(player);
-        if (!large && world.random.nextFloat() > 0.1F) {
-            player.displayClientMessage(Component.translatable("house.abyssalcraft.aborted"), false);
+        if (!large && world.getRandom().nextFloat() > 0.1F) {
+            player.sendSystemMessage(Component.translatable("house.abyssalcraft.aborted"));
             world.removeBlock(pos, false);
             return InteractionResult.CONSUME;
         }
-        boolean inverse = !large && world.random.nextBoolean();
+        boolean inverse = !large && world.getRandom().nextBoolean();
         var parts = houses;
         var part = large ? (ModuleOption.enabled("ethaxium_brick_stairs") ? parts.full() : parts.plain())
                 : inverse ? parts.inverted() : parts.cottage();
@@ -57,19 +57,19 @@ final class HouseTrigger extends Block {
             if (!world.isInWorldBounds(target) || !world.getWorldBorder().isWithinBounds(target) || !world.hasChunkAt(target)
                     || !world.mayInteract(player, target) || !player.mayUseItemAt(target, hit.getDirection(), player.getMainHandItem())
                     || world.getBlockState(target).hasBlockEntity() || world.getBlockState(target).getDestroySpeed(world, target) < 0) {
-                player.displayClientMessage(Component.translatable("house.abyssalcraft.blocked"), false);
+                player.sendSystemMessage(Component.translatable("house.abyssalcraft.blocked"));
                 return InteractionResult.FAIL;
             }
         }
         var template = new StructureTemplate();
-        template.load(world.registryAccess().registryOrThrow(Registries.BLOCK).asLookup(), part.data());
+        template.load(world.registryAccess().lookupOrThrow(Registries.BLOCK), part.data());
         var min = part.min();
         var origin = pos.offset(min.x(), min.y(), min.z());
         var settings = new StructurePlaceSettings().setIgnoreEntities(true).setLiquidSettings(net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings.IGNORE_WATERLOGGING);
-        if (!template.placeInWorld(world, origin, origin, settings, world.random, UPDATE_CLIENTS)) return InteractionResult.FAIL;
+        if (!template.placeInWorld(world, origin, origin, settings, world.getRandom(), UPDATE_CLIENTS)) return InteractionResult.FAIL;
         if (!large) {
             world.removeBlock(pos, false);
-            player.displayClientMessage(Component.translatable("house.abyssalcraft." + (inverse ? "inverted" : "small")), false);
+            player.sendSystemMessage(Component.translatable("house.abyssalcraft." + (inverse ? "inverted" : "small")));
         }
         return InteractionResult.CONSUME;
     }

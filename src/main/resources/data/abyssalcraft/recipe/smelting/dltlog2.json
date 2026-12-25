@@ -1,8 +1,6 @@
 {
   "type": "minecraft:smelting",
-  "ingredient": {
-    "item": "abyssalcraft:dltlog2"
-  },
+  "ingredient": "abyssalcraft:dltlog2",
   "result": {
     "id": "minecraft:charcoal"
   },

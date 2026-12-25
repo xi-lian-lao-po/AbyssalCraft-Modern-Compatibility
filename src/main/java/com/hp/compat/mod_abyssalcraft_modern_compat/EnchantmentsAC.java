@@ -4,7 +4,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -17,7 +17,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 
 final class EnchantmentsAC {
     static final TagKey<EntityType<?>> SHADOW_TAG = TagKey.create(Registries.ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(Catalog.NS, "shadow_entities"));
+            Identifier.fromNamespaceAndPath(Catalog.NS, "shadow_entities"));
     static final ResourceKey<Enchantment> CORAL = key("coralium");
     static final ResourceKey<Enchantment> DREAD = key("dread");
     static final ResourceKey<Enchantment> SAPPING = key("sapping");
@@ -26,7 +26,7 @@ final class EnchantmentsAC {
     static final ResourceKey<Enchantment> IRON_WALL = key("iron_wall");
 
     private static ResourceKey<Enchantment> key(String name) {
-        return ResourceKey.create(Registries.ENCHANTMENT, ResourceLocation.fromNamespaceAndPath(Catalog.NS, name));
+        return ResourceKey.create(Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath(Catalog.NS, name));
     }
 
     static boolean infusion(Holder<Enchantment> enchantment) {
@@ -46,15 +46,15 @@ final class EnchantmentsAC {
     }
 
     static boolean isShadow(Entity entity) {
-        return entity.getType().is(SHADOW_TAG);
+        return entity.getType().builtInRegistryHolder().is(SHADOW_TAG);
     }
 
     static boolean isUndead(Entity entity) {
-        return entity.getType().is(EntityTypeTags.UNDEAD);
+        return entity.getType().builtInRegistryHolder().is(EntityTypeTags.UNDEAD);
     }
 
     static boolean isArthropod(Entity entity) {
-        return entity.getType().is(EntityTypeTags.ARTHROPOD);
+        return entity.getType().builtInRegistryHolder().is(EntityTypeTags.ARTHROPOD);
     }
 
     static void register() {
@@ -63,7 +63,7 @@ final class EnchantmentsAC {
 
     private static void onPostDamage(LivingDamageEvent.Post event) {
         LivingEntity victim = event.getEntity();
-        if (victim.level().isClientSide) return;
+        if (victim.level().isClientSide()) return;
         // 铁壁附魔：受击后清零击退速度。
         if (level(victim.getItemBySlot(EquipmentSlot.CHEST), IRON_WALL) > 0) {
             victim.setDeltaMovement(0, 0, 0);

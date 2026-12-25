@@ -11,14 +11,14 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 final class DreadTaint {
     private static ResourceKey<Biome> key(String id) {
-        return ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(Catalog.NS, id));
+        return ResourceKey.create(Registries.BIOME, Identifier.fromNamespaceAndPath(Catalog.NS, id));
     }
     private static final ResourceKey<Biome> DREAD = key("dreadlands");
     private static final Set<ResourceKey<Biome>> PROTECTED = Set.of(DREAD, key("dreadlands_forest"),
             key("dreadlands_mountains"), key("purified_dreadlands"), key("purged"));
 
     static void spread(ServerLevel world, BlockPos center, int before, int after) {
-        var target = world.registryAccess().registryOrThrow(Registries.BIOME).getHolderOrThrow(DREAD);
+        var target = world.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(DREAD);
         int x0 = QuartPos.fromBlock(center.getX() - before), x1 = QuartPos.fromBlock(center.getX() + after);
         int z0 = QuartPos.fromBlock(center.getZ() - before), z1 = QuartPos.fromBlock(center.getZ() + after);
         List<ChunkAccess> changed = new ArrayList<>(4);
@@ -37,7 +37,7 @@ final class DreadTaint {
                     var current = chunk.getNoiseBiome(x, y, z);
                     return (mask & bit(x, z)) != 0 && !protectedBiome(current) ? target : current;
                 }, world.getChunkSource().randomState().sampler());
-                chunk.setUnsaved(true);
+                chunk.markUnsaved();
                 changed.add(chunk);
             }
         if (!changed.isEmpty()) world.getChunkSource().chunkMap.resendBiomesForChunks(changed);

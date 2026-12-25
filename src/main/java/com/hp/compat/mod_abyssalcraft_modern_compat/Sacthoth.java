@@ -5,14 +5,14 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.*;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.*;
 import net.minecraft.sounds.*;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.*;
+import net.minecraft.world.clock.WorldClocks;
 import net.minecraft.world.damagesource.*;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.*;
@@ -25,17 +25,19 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.event.EventHooks;
 
 final class Sacthoth extends Monster {
     private static final EntityDataAccessor<Boolean> CLIMB = SynchedEntityData.defineId(Sacthoth.class, EntityDataSerializers.BOOLEAN);
-    static final AttributeModifier HOLIDAY = new AttributeModifier(ResourceLocation.fromNamespaceAndPath(Catalog.NS, "halloween_attack_boost"),
+    static final AttributeModifier HOLIDAY = new AttributeModifier(Identifier.fromNamespaceAndPath(Catalog.NS, "halloween_attack_boost"),
             8, AttributeModifier.Operation.ADD_VALUE);
     private static ModConfigSpec.DoubleValue health, attack;
     private static ModConfigSpec.IntValue interval, amount;
     static ModConfigSpec.BooleanValue dialogs;
-    private final ServerBossEvent bar = new ServerBossEvent(getDisplayName(), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.PROGRESS);
+    private final ServerBossEvent bar = new ServerBossEvent(getUUID(), getDisplayName(), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.PROGRESS);
     private int breath;
     private boolean initialized;
 
@@ -51,7 +53,6 @@ final class Sacthoth extends Monster {
 
     Sacthoth(EntityType<? extends Sacthoth> type, Level level) {
         super(type, level);
-        noCulling = true;
         bar.setDarkenScreen(true);
     }
     static AttributeSupplier.Builder attributes() {
@@ -68,7 +69,7 @@ final class Sacthoth extends Monster {
         targetSelector.addGoal(1, new HurtByTargetGoal(this));
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
-    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason,
+    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, EntitySpawnReason reason,
             SpawnGroupData group) {
         if (initialized) return group;
         var result = super.finalizeSpawn(level, difficulty, reason, group);
@@ -81,14 +82,17 @@ final class Sacthoth extends Monster {
         var now = LocalDate.now();
         if (now.getMonthValue() == 10 && now.getDayOfMonth() == 31 && !strength.hasModifier(HOLIDAY.id()))
             strength.addPermanentModifier(HOLIDAY);
-        if (level instanceof ServerLevel world && world.isDay()) world.setDayTime(14000);
+        if (level instanceof ServerLevel world && world.isBrightOutside()) {
+            var clock = world.registryAccess().lookupOrThrow(Registries.WORLD_CLOCK).getOrThrow(WorldClocks.OVERWORLD);
+            world.clockManager().setTotalTicks(clock, 14000);
+        }
         return result;
     }
     static void announce(ServerLevel world) {
         if (dialogs.get()) for (var player : world.players()) speak(player, "spawn.1");
     }
     private static void speak(Player player, String key) {
-        player.displayClientMessage(Component.literal("Sacthoth: ").append(Component.translatable("message.sacthoth." + key)), false);
+        player.sendSystemMessage(Component.literal("Sacthoth: ").append(Component.translatable("message.sacthoth." + key)));
     }
     @Override public Component getName() { return super.getName().copy().withStyle(ChatFormatting.DARK_RED); }
     @Override public void startSeenByPlayer(ServerPlayer player) {
@@ -99,8 +103,8 @@ final class Sacthoth extends Monster {
         super.stopSeenByPlayer(player);
         bar.removePlayer(player);
     }
-    @Override protected void customServerAiStep() {
-        super.customServerAiStep();
+    @Override protected void customServerAiStep(ServerLevel level) {
+        super.customServerAiStep(level);
         float ratio = getHealth() / getMaxHealth();
         bar.setName(getDisplayName());
         bar.setProgress(ratio);
@@ -115,27 +119,27 @@ final class Sacthoth extends Monster {
     }
     @Override public void tick() {
         super.tick();
-        if (!level().isClientSide) entityData.set(CLIMB, horizontalCollision);
+        if (!level().isClientSide()) entityData.set(CLIMB, horizontalCollision);
     }
     @Override protected PathNavigation createNavigation(Level level) { return new WallClimberNavigation(this, level); }
     @Override public boolean onClimbable() { return entityData.get(CLIMB); }
     @Override public void checkDespawn() {}
     @Override public boolean canBeAffected(MobEffectInstance effect) { return false; }
-    @Override public boolean causeFallDamage(float distance, float multiplier, DamageSource source) { return false; }
+    @Override public boolean causeFallDamage(double distance, float multiplier, DamageSource source) { return false; }
     @Override public float getVoicePitch() { return random.nextFloat() - random.nextFloat() * .2F + .6F; }
     @Override protected float getSoundVolume() { return 5; }
     @Override protected SoundEvent getAmbientSound() { return SoundEvents.BLAZE_AMBIENT; }
     @Override protected SoundEvent getHurtSound(DamageSource source) { return SoundEvents.BLAZE_HURT; }
     @Override protected SoundEvent getDeathSound() { return AbyssalMobs.BOSS_DEATH.get(); }
 
-    @Override public boolean doHurtTarget(Entity target) {
-        boolean hit = super.doHurtTarget(target);
-        if (hit && target instanceof LivingEntity living) living.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 60));
+    @Override public boolean doHurtTarget(ServerLevel level, Entity target) {
+        boolean hit = super.doHurtTarget(level, target);
+        if (hit && target instanceof LivingEntity living) living.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 60));
         AbyssalMobs.pierce(this, target, (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * .15F);
         return hit;
     }
-    @Override public boolean hurt(DamageSource source, float damage) {
-        if (source.is(DamageTypes.GENERIC_KILL)) return super.hurt(source, damage);
+    @Override public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        if (source.is(DamageTypes.GENERIC_KILL)) return super.hurtServer(level, source, damage);
         if (damage > 30) damage = 10 + random.nextInt(10);
         if (source.is(DamageTypes.IN_WALL)) {
             shift(getX() + (random.nextDouble() - .5) * 64, getY() + random.nextInt(64) - 32, getZ() + (random.nextDouble() - .5) * 64);
@@ -147,11 +151,11 @@ final class Sacthoth extends Monster {
                 speak(player, blast ? "damage.explosion" : "damage.projectile");
             return false;
         }
-        if (source.is(DamageTypes.FELL_OUT_OF_WORLD) && getY() <= level().getMinBuildHeight()) {
-            if (!level().isClientSide) discard();
+        if (source.is(DamageTypes.FELL_OUT_OF_WORLD) && getY() <= level.getMinY()) {
+            discard();
             return false;
         }
-        return super.hurt(source, damage);
+        return super.hurtServer(level, source, damage);
     }
     private void shift(double x, double y, double z) {
         if (!(level() instanceof ServerLevel world)) return;
@@ -167,13 +171,13 @@ final class Sacthoth extends Monster {
         world.playSound(null, start.x, start.y, start.z, SoundEvents.ENDERMAN_TELEPORT, getSoundSource(), 1, 1);
         playSound(SoundEvents.ENDERMAN_TELEPORT, 1, 1);
     }
-    private void burn(LivingEntity target, int duration) {
+    private void burn(ServerLevel world, LivingEntity target, int duration) {
         float damage = (float)(getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * Math.max(0, 7.5 - distanceTo(target)) / 15);
         if (damage <= 0) return;
-        var type = level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(Afflictions.SHADOW);
-        if (!target.hurt(new DamageSource(type), damage)) return;
+        var type = world.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(Afflictions.SHADOW);
+        if (!target.hurtServer(world, new DamageSource(type), damage)) return;
         target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, duration));
-        target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, duration, 1));
+        target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, duration, 1));
     }
     private void combat(ServerLevel world) {
         if (amount.get() > 0 && tickCount % interval.get() == 0) heal(amount.get());
@@ -197,12 +201,12 @@ final class Sacthoth extends Monster {
         var target = BreathAttack.target(this, 4, 8, 4);
         if (target == null) return;
         for (var nearby : world.getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(2), Entity::isAlive))
-            if (random.nextInt(3) == 0) burn(nearby, 100);
-        burn(target, 200);
+            if (random.nextInt(3) == 0) burn(world, nearby, 100);
+        burn(world, target, 200);
     }
     @Override public void aiStep() {
         if (isAlive() && level() instanceof ServerLevel world) combat(world);
-        if (level().isClientSide && SurfaceOres.ENTITY_PARTICLES.get()) {
+        if (level().isClientSide() && SurfaceOres.ENTITY_PARTICLES.get()) {
             float light = getLightLevelDependentMagicValue();
             for (int i = 0; light > .1F && i < 2 * light; i++)
                 level().addParticle(ParticleTypes.LARGE_SMOKE, getRandomX(.5), getRandomY(), getRandomZ(.5), 0, 0, 0);
@@ -231,11 +235,11 @@ final class Sacthoth extends Monster {
         level().addFreshEntity(new ItemEntity(level(), getX() + offset(), getY() + random.nextInt(3), getZ() + offset(),
                 new ItemStack(Materials.items.get(id).get(), count)));
     }
-    private void summon(ShadowMob.Form form) {
-        var minion = AbyssalMobs.SHADOWS.get(form).get().create(level());
+    private void summon(ServerLevel world, ShadowMob.Form form) {
+        var minion = AbyssalMobs.SHADOWS.get(form).get().create(world, EntitySpawnReason.MOB_SUMMONED);
         if (minion == null) return;
         minion.copyPosition(this);
-        level().addFreshEntity(minion);
+        world.addFreshEntity(minion);
     }
     @Override protected void tickDeath() {
         ++deathTime;
@@ -265,24 +269,24 @@ final class Sacthoth extends Monster {
                 }
             }
         }
-        if (deathTime >= 100 && deathTime <= 110) summon(ShadowMob.Form.CREATURE);
-        if (deathTime >= 160 && deathTime <= 165) summon(ShadowMob.Form.MONSTER);
+        if (deathTime >= 100 && deathTime <= 110) summon(world, ShadowMob.Form.CREATURE);
+        if (deathTime >= 160 && deathTime <= 165) summon(world, ShadowMob.Form.MONSTER);
         if (deathTime >= 200) {
-            summon(ShadowMob.Form.BEAST);
+            summon(world, ShadowMob.Form.BEAST);
             world.addFreshEntity(new ItemEntity(world, getX(), getY(), getZ(), new ItemStack(Materials.items.get("soulreaper").get())));
             remove(RemovalReason.KILLED);
         }
     }
-    @Override public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putBoolean("AbyssalSpawnApplied", initialized);
-        tag.putInt("BreathTimer", breath);
-        tag.putInt("DeathTicks", deathTime);
+    @Override protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putBoolean("AbyssalSpawnApplied", initialized);
+        output.putInt("BreathTimer", breath);
+        output.putInt("DeathTicks", deathTime);
     }
-    @Override public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        initialized = tag.getBoolean("AbyssalSpawnApplied");
-        breath = tag.getInt("BreathTimer");
-        if (tag.contains("DeathTicks")) deathTime = tag.getInt("DeathTicks");
+    @Override protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        initialized = input.getBooleanOr("AbyssalSpawnApplied", false);
+        breath = input.getIntOr("BreathTimer", 0);
+        deathTime = input.getIntOr("DeathTicks", 0);
     }
 }

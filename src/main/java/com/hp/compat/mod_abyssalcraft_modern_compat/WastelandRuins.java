@@ -4,7 +4,7 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -19,7 +19,7 @@ import static com.hp.compat.mod_abyssalcraft_modern_compat.StructureData.*;
 final class WastelandRuins {
     private static volatile Template ruin, link, last;
     private static final ResourceKey<LootTable> CORRIDOR = ResourceKey.create(Registries.LOOT_TABLE,
-            ResourceLocation.fromNamespaceAndPath(Catalog.NS, "chests/stronghold_corridor"));
+            Identifier.fromNamespaceAndPath(Catalog.NS, "chests/stronghold_corridor"));
 
     static void initialize(Map<String, byte[]> data) {
         var building = new StructureData();
@@ -93,7 +93,7 @@ final class WastelandRuins {
 
     private static StructureTemplate read(WorldGenLevel world, Template part) {
         var result = new StructureTemplate();
-        result.load(world.registryAccess().registryOrThrow(Registries.BLOCK).asLookup(), part.data());
+        result.load(world.registryAccess().lookupOrThrow(Registries.BLOCK), part.data());
         return result;
     }
     private static boolean place(WorldGenLevel world, BlockPos center, Template part, StructureTemplate template, RandomSource rng) {

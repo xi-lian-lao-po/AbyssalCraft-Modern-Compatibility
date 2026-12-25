@@ -1,15 +1,13 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
 import net.minecraft.world.*;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.*;
-import net.minecraft.world.entity.monster.*;
-import net.minecraft.world.item.*;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -24,13 +22,13 @@ abstract class CoralUndead extends JuvenileUndead {
         super.aiStep();
     }
 
-    @Override public boolean doHurtTarget(Entity target) {
-        boolean hit = super.doHurtTarget(target);
+    @Override public boolean doHurtTarget(ServerLevel level, Entity target) {
+        boolean hit = super.doHurtTarget(level, target);
         if (hit) {
             if (target instanceof LivingEntity living && (wasteland() || AbyssalMobs.infect.get())
                     && !Afflictions.CORAL.get().immune(living))
                 living.addEffect(new MobEffectInstance(Afflictions.CORAL, 100), this);
-            int difficulty = level().getDifficulty().getId();
+            int difficulty = level.getDifficulty().getId();
             if (getMainHandItem().isEmpty() && isOnFire() && random.nextFloat() < difficulty * 0.3F)
                 target.igniteForSeconds(2 * difficulty);
         }
@@ -38,7 +36,7 @@ abstract class CoralUndead extends JuvenileUndead {
         return hit;
     }
 
-    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType type,
+    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, EntitySpawnReason type,
             SpawnGroupData group) {
         if (initialized) return group;
         initialized = true;

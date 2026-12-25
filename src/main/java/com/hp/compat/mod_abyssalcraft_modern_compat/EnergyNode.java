@@ -4,11 +4,16 @@ import net.minecraft.core.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 final class EnergyNode extends MachineInventory {
     private static final int[] BOTH = {0, 1}, NONE = {};
@@ -57,25 +62,37 @@ final class EnergyNode extends MachineInventory {
         return rending != null ? face == Direction.DOWN && slot > 1 : spec.kind().equals("container");
     }
     @Override public int getMaxStackSize() { return rending == null ? 1 : 64; }
-    @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.saveAdditional(tag, registries);
-        if (rending != null) rending.write(tag);
-        if (sacrifice != null) sacrifice.write(tag);
-        if (energy > 0) tag.putFloat("PotEnergy", energy);
+    @Override protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        if (rending != null) {
+            CompoundTag tag = new CompoundTag();
+            rending.write(tag);
+            output.store("Rending", CompoundTag.CODEC, tag);
+        }
+        if (sacrifice != null) {
+            CompoundTag tag = new CompoundTag();
+            sacrifice.write(tag);
+            output.store("Sacrifice", CompoundTag.CODEC, tag);
+        }
+        if (energy > 0) output.putFloat("PotEnergy", energy);
     }
-    @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-        super.loadAdditional(tag, registries);
-        if (rending != null) rending.read(tag);
-        if (sacrifice != null) sacrifice.read(tag);
-        float value = tag.getFloat("PotEnergy");
+    @Override protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
+        if (rending != null) input.read("Rending", CompoundTag.CODEC).ifPresent(rending::read);
+        if (sacrifice != null) input.read("Sacrifice", CompoundTag.CODEC).ifPresent(sacrifice::read);
+        float value = input.getFloatOr("PotEnergy", 0F);
         energy = Float.isFinite(value) ? Math.max(0, Math.min(value, spec.capacity())) : 0;
     }
     boolean displayItem() { return sacrifice != null || spec.kind().equals("pedestal"); }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        var tag = new CompoundTag();
-        if (sacrifice != null) sacrifice.write(tag);
-        if (displayItem()) net.minecraft.world.ContainerHelper.saveAllItems(tag, items, true, registries);
-        return tag;
+        var out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, registries);
+        if (sacrifice != null) {
+            CompoundTag sac = new CompoundTag();
+            sacrifice.write(sac);
+            out.store("Sacrifice", CompoundTag.CODEC, sac);
+        }
+        if (displayItem()) ContainerHelper.saveAllItems(out, items, true);
+        return out.buildResult();
     }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
     void syncDisplay() {
@@ -131,7 +148,7 @@ final class EnergyNode extends MachineInventory {
             }
             case "relay" -> {
                 if (world.hasNeighborSignal(pos)) return;
-                if (node.clock < 0) node.clock = world.random.nextInt(100);
+                if (node.clock < 0) node.clock = world.getRandom().nextInt(100);
                 node.clock = (node.clock + 1) % 40;
                 if (node.clock % 20 == 0) node.transport(world, pos, state);
             }
@@ -163,7 +180,7 @@ final class EnergyNode extends MachineInventory {
 
     @Override public boolean triggerEvent(int id, int data) {
         if (id != 1 || data < 8 || data / 8 > spec.range() || (data & 7) >= 6) return super.triggerEvent(id, data);
-        if (level != null && level.isClientSide) {
+        if (level != null && level.isClientSide()) {
             EnergyMote.emit(level, worldPosition, Direction.from3DDataValue(data & 7), data / 8);
         }
         return true;

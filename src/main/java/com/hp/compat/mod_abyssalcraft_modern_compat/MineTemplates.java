@@ -151,14 +151,14 @@ final class MineTemplates {
         }
         var template = data.build();
         var nbt = template.data();
-        var palette = nbt.getList("palette", Tag.TAG_COMPOUND);
+        var palette = nbt.getListOrEmpty("palette");
         var cells = new ArrayList<Placement>();
         var min = template.min();
-        for (Tag entry : nbt.getList("blocks", Tag.TAG_COMPOUND)) {
-            var block = (CompoundTag)entry;
-            var p = block.getList("pos", Tag.TAG_INT);
-            cells.add(new Placement(p.getInt(0) + min.x(), p.getInt(1) + min.y(), p.getInt(2) + min.z(),
-                    palette.getCompound(block.getInt("state")).getString("Name")));
+        for (Tag entry : nbt.getListOrEmpty("blocks")) {
+            if (!(entry instanceof CompoundTag block)) continue;
+            var p = block.getListOrEmpty("pos");
+            cells.add(new Placement(p.getIntOr(0, 0) + min.x(), p.getIntOr(1, 0) + min.y(), p.getIntOr(2, 0) + min.z(),
+                    palette.getCompoundOrEmpty(block.getIntOr("state", 0)).getStringOr("Name", "")));
         }
         return new Pattern(nbt, List.copyOf(cells));
     }

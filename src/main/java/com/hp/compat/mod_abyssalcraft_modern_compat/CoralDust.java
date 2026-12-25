@@ -1,14 +1,18 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.particle.*;
+import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleProvider;
+import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.util.RandomSource;
 
-final class CoralDust extends TextureSheetParticle {
+final class CoralDust extends SingleQuadParticle {
     private final SpriteSet sprites;
 
     private CoralDust(ClientLevel level, double x, double y, double z, SpriteSet sprites) {
-        super(level, x, y, z, 0, 0, 0);
+        super(level, x, y, z, 0, 0, 0, sprites.get(0, 7));
         this.sprites = sprites;
         xd *= 0.1;
         yd *= 0.1;
@@ -16,7 +20,6 @@ final class CoralDust extends TextureSheetParticle {
         quadSize *= 0.75F;
         lifetime = (int)(8 / (random.nextDouble() * 0.8 + 0.2));
         setColor(0, 1, 1);
-        setSprite(sprites.get(0, 7));
     }
 
     @Override public void tick() {
@@ -36,10 +39,10 @@ final class CoralDust extends TextureSheetParticle {
     }
 
     @Override public float getQuadSize(float partial) { return quadSize * Math.min(1, (age + partial) * 32 / lifetime); }
-    @Override public ParticleRenderType getRenderType() { return ParticleRenderType.PARTICLE_SHEET_OPAQUE; }
+    @Override protected Layer getLayer() { return Layer.OPAQUE; }
 
     record Provider(SpriteSet sprites) implements ParticleProvider<SimpleParticleType> {
         @Override public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z,
-                double dx, double dy, double dz) { return new CoralDust(level, x, y, z, sprites); }
+                double dx, double dy, double dz, RandomSource random) { return new CoralDust(level, x, y, z, sprites); }
     }
 }

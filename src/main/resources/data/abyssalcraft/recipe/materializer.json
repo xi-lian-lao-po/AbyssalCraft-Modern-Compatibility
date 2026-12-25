@@ -7,18 +7,10 @@
     "&$&"
   ],
   "key": {
-    "#": {
-      "item": "abyssalcraft:ethbrick"
-    },
-    "%": {
-      "item": "minecraft:obsidian"
-    },
-    "&": {
-      "item": "abyssalcraft:ethaxiumblock"
-    },
-    "$": {
-      "item": "abyssalcraft:antiwater"
-    }
+    "#": "abyssalcraft:ethbrick",
+    "%": "minecraft:obsidian",
+    "&": "abyssalcraft:ethaxiumblock",
+    "$": "abyssalcraft:antiwater"
   },
   "result": {
     "id": "abyssalcraft:materializer"

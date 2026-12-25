@@ -175,16 +175,16 @@ final class StrongholdTemplates {
         }
         var template = data.build();
         var nbt = template.data();
-        var palette = nbt.getList("palette", Tag.TAG_COMPOUND);
+        var palette = nbt.getListOrEmpty("palette");
         var result = new ArrayList<Cell>();
-        for (var tag : nbt.getList("blocks", Tag.TAG_COMPOUND)) {
-            var block = (CompoundTag)tag;
-            var p = block.getList("pos", Tag.TAG_INT);
-            var state = palette.getCompound(block.getInt("state"));
-            String id = state.getString("Name");
-            var props = state.getCompound("Properties");
-            result.add(new Cell(p.getInt(0)+b[0],p.getInt(1)+b[1],p.getInt(2)+b[2],id,props.getString("facing"),
-                    props.contains("type") ? props.getString("type") : props.getString("half"), !id.equals("minecraft:air")));
+        for (var tag : nbt.getListOrEmpty("blocks")) {
+            if (!(tag instanceof CompoundTag block)) continue;
+            var p = block.getListOrEmpty("pos");
+            var state = palette.getCompoundOrEmpty(block.getIntOr("state", 0));
+            String id = state.getStringOr("Name", "");
+            var props = state.getCompoundOrEmpty("Properties");
+            result.add(new Cell(p.getIntOr(0, 0)+b[0],p.getIntOr(1, 0)+b[1],p.getIntOr(2, 0)+b[2],id,props.getStringOr("facing", ""),
+                    props.contains("type") ? props.getStringOr("type", "") : props.getStringOr("half", ""), !id.equals("minecraft:air")));
         }
         String option = switch (r.state) {
             case "abyssalcraft:abyslab1" -> "abyssal_stone_brick_slab";

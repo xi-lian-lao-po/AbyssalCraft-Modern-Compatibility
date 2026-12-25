@@ -35,7 +35,7 @@ final class MachineOutput extends Slot {
         int count = removed;
         removed = 0;
         if (count == 0 || !(owner.level() instanceof ServerLevel level)) return;
-        result.onCraftedBy(level, owner, count);
+        result.onCraftedBy(owner, count);
         float xp = count * (float)experience.applyAsDouble(result);
         int whole = (int)xp;
         if (level.getRandom().nextFloat() < xp - whole) whole++;

@@ -6,9 +6,7 @@
       "option": "smeltingRecipes"
     }
   ],
-  "ingredient": {
-    "item": "abyssalcraft:dreadiumhelmet"
-  },
+  "ingredient": "abyssalcraft:dreadiumhelmet",
   "result": {
     "id": "abyssalcraft:nugget_dreadium"
   },

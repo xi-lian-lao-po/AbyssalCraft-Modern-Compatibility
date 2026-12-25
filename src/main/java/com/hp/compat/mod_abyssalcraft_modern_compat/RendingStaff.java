@@ -1,12 +1,15 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
+import java.util.function.Consumer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.Tags;
@@ -15,7 +18,7 @@ import net.neoforged.neoforge.entity.PartEntity;
 class RendingStaff extends Item {
     private final int tier;
     RendingStaff(int tier) {
-        super(new Properties().stacksTo(1));
+        super(Materials.itemProps().stacksTo(1).enchantable(tier * 5));
         this.tier = tier;
     }
 
@@ -40,7 +43,7 @@ class RendingStaff extends Item {
         boolean matches(LivingEntity mob) {
             boolean shadow = EnchantmentsAC.isShadow(mob) || Afflictions.listed(mob, "shadow_entities");
             if (this == SHADOW) return shadow;
-            return (this != OMOTHOL || !shadow) && mob.level().dimension().location().toString().equals(dimension)
+            return (this != OMOTHOL || !shadow) && mob.level().dimension().identifier().toString().equals(dimension)
                     && Afflictions.listed(mob, kind);
         }
     }
@@ -48,30 +51,29 @@ class RendingStaff extends Item {
     int amount(ItemStack stack) {
         return tier + Math.min(3, Math.max(0, EnchantmentsAC.level(stack, EnchantmentsAC.SAPPING)));
     }
-    @Override public int getEnchantmentValue() { return tier * 5; }
-    @Override public boolean isEnchantable(ItemStack stack) { return true; }
-    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+    @SuppressWarnings("deprecation")
+    @Override public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> lines, TooltipFlag flag) {
         for (var channel : Channel.values())
-            lines.add(Component.translatable(channel.translation).append(": " + channel.energy(stack) + "/" + channel.capacity()));
+            lines.accept(Component.translatable(channel.translation).append(": " + channel.energy(stack) + "/" + channel.capacity()));
     }
 
-    private static boolean drain(Player player, Entity hit, ItemStack stack, int amount, Set<Integer> seen) {
+    private static boolean drain(ServerLevel server, Player player, Entity hit, ItemStack stack, int amount, Set<Integer> seen) {
         Entity owner = hit instanceof PartEntity<?> part ? part.getParent() : hit;
-        if (!(owner instanceof Mob mob) || !mob.isAlive() || mob.getType().is(Tags.EntityTypes.BOSSES)
+        if (!(owner instanceof Mob mob) || !mob.isAlive() || mob.getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES)
                 || !seen.add(mob.getId())) return false;
         boolean success = false;
         for (Channel channel : Channel.values()) {
             if (!channel.matches(mob)) continue;
-            if (!success && !hit.hurt(player.damageSources().playerAttack(player), amount)) return false;
+            if (!success && !hit.hurtServer(server, player.damageSources().playerAttack(player), amount)) return false;
             success = true;
             StackData.putInt(stack, channel.key, channel.energy(stack) + amount);
         }
         return success;
     }
 
-    @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+    @Override public InteractionResult use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (!level.isClientSide) {
+        if (level instanceof ServerLevel server) {
             for (Channel channel : Channel.values()) {
                 if (channel.energy(stack) < channel.capacity()) continue;
                 StackData.putInt(stack, channel.key, 0);
@@ -86,12 +88,12 @@ class RendingStaff extends Item {
                 Entity hit = trace.getEntity();
                 Set<Integer> seen = new HashSet<>();
                 int amount = amount(stack);
-                if (drain(player, hit, stack, amount, seen) && EnchantmentsAC.level(stack, EnchantmentsAC.MULTI) == 1) {
+                if (drain(server, player, hit, stack, amount, seen) && EnchantmentsAC.level(stack, EnchantmentsAC.MULTI) == 1) {
                     for (Entity other : level.getEntities(hit, hit.getBoundingBox().inflate(3)))
-                        drain(player, other, stack, amount, seen);
+                        drain(server, player, other, stack, amount, seen);
                 }
             }
         }
-        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        return level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.SUCCESS_SERVER;
     }
 }

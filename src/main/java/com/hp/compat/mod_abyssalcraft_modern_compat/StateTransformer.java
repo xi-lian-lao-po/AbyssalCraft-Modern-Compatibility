@@ -15,6 +15,8 @@ import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.shapes.*;
 
 final class StateTransformer extends WorkshopBlock {
@@ -22,7 +24,7 @@ final class StateTransformer extends WorkshopBlock {
     private static final VoxelShape SHAPE = box(1.6, 0, 1.6, 14.4, 12, 14.4);
 
     StateTransformer() {
-        super(Properties.of().mapColor(MapColor.STONE).strength(2, 4).requiresCorrectToolForDrops().noOcclusion());
+        super(Materials.blockProps().mapColor(MapColor.STONE).strength(2, 4).requiresCorrectToolForDrops().noOcclusion());
         registerDefaultState(defaultBlockState().setValue(TABLET, false));
     }
     @Override protected MapCodec<? extends BaseEntityBlock> codec() { return MapCodec.unit(this); }
@@ -30,7 +32,7 @@ final class StateTransformer extends WorkshopBlock {
     @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) { return SHAPE; }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new Machine(pos, state); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : createTickerHelper(type, Storage.TRANSFORMER.get(), Machine::process);
+        return level.isClientSide() ? null : createTickerHelper(type, Storage.TRANSFORMER.get(), Machine::process);
     }
 
     static final class Machine extends MachineInventory {
@@ -48,15 +50,15 @@ final class StateTransformer extends WorkshopBlock {
             changed = true;
             super.setChanged();
         }
-        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-            super.saveAdditional(tag, registries);
-            tag.putInt("ProcessingTime", data.get(0));
-            tag.putInt("Mode", data.get(1));
+        @Override protected void saveAdditional(ValueOutput output) {
+            super.saveAdditional(output);
+            output.putInt("ProcessingTime", data.get(0));
+            output.putInt("Mode", data.get(1));
         }
-        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
-            super.loadAdditional(tag, registries);
-            data.set(0, Math.max(0, Math.min(199, tag.getInt("ProcessingTime"))));
-            data.set(1, tag.getInt("Mode") == 1 ? 1 : 0);
+        @Override protected void loadAdditional(ValueInput input) {
+            super.loadAdditional(input);
+            data.set(0, Math.max(0, Math.min(199, input.getIntOr("ProcessingTime", 0))));
+            data.set(1, input.getIntOr("Mode", 0) == 1 ? 1 : 0);
             changed = true;
         }
         private boolean extracting() { return data.get(1) == 1; }
@@ -118,8 +120,8 @@ final class StateTransformer extends WorkshopBlock {
             // 整张石板核对成功后统一写入，避免坏槽位覆盖物品或部分取出。
             var restored = NonNullList.withSize(50, ItemStack.EMPTY);
             for (int i = 0; i < entries.size(); i++) {
-                CompoundTag entry = entries.getCompound(i);
-                int slot = entry.getInt("Slot");
+                CompoundTag entry = entries.getCompoundOrEmpty(i);
+                int slot = entry.getIntOr("Slot", -1);
                 if (slot < 1 || slot >= 50 || !restored.get(slot).isEmpty()) return false;
                 ItemStack stack = StackData.load(registries, entry.copy());
                 if (!StoneTablet.cargo(stack) || stack.getCount() > Math.min(64, stack.getMaxStackSize())) return false;

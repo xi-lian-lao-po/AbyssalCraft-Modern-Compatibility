@@ -7,7 +7,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.*;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.*;
 import net.minecraft.server.level.*;
@@ -26,8 +25,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import org.jspecify.annotations.Nullable;
 
 final class Chagaroth extends Monster {
     private static final List<EntityDataAccessor<Integer>> TARGETS = List.of(
@@ -37,7 +39,7 @@ final class Chagaroth extends Monster {
     private static final EntityDataAccessor<Integer> TIMER = SynchedEntityData.defineId(Chagaroth.class, EntityDataSerializers.INT);
     private static ModConfigSpec.DoubleValue health, attack;
     private static ModConfigSpec.IntValue interval, amount;
-    private final ServerBossEvent bar = new ServerBossEvent(getDisplayName(), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.PROGRESS);
+    private final ServerBossEvent bar = new ServerBossEvent(getUUID(), getDisplayName(), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.PROGRESS);
     private final int[] nextShot = new int[2];
     final float[] headYaw = new float[2], headPitch = new float[2];
     private boolean initialized;
@@ -53,7 +55,6 @@ final class Chagaroth extends Monster {
 
     Chagaroth(EntityType<? extends Chagaroth> type, Level level) {
         super(type, level);
-        noCulling = true;
         bar.setDarkenScreen(true);
     }
     static AttributeSupplier.Builder attributes() {
@@ -93,9 +94,9 @@ final class Chagaroth extends Monster {
         goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 16));
         targetSelector.addGoal(1, new HurtByTargetGoal(this));
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 0, true, false,
-                other -> !Afflictions.listed(other, "dread_carriers")));
+                (other, level) -> !Afflictions.listed(other, "dread_carriers")));
     }
-    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason,
+    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, EntitySpawnReason reason,
             SpawnGroupData group) {
         if (initialized) return group;
         var result = super.finalizeSpawn(level, difficulty, reason, group);
@@ -112,7 +113,7 @@ final class Chagaroth extends Monster {
     }
     @Override public boolean canBeAffected(MobEffectInstance effect) { return false; }
     @Override public void checkDespawn() {}
-    @Override public boolean canBeCollidedWith() { return isAlive(); }
+    @Override public boolean canBeCollidedWith(@Nullable Entity other) { return isAlive(); }
     @Override public PushReaction getPistonPushReaction() { return PushReaction.IGNORE; }
     @Override protected SoundEvent getAmbientSound() { return AbyssalMobs.GUARD_IDLE.get(); }
     @Override protected SoundEvent getHurtSound(DamageSource source) { return AbyssalMobs.GUARD_HIT.get(); }
@@ -129,20 +130,20 @@ final class Chagaroth extends Monster {
         push(dx * scale * .1, 0, dz * scale * .1);
     }
 
-    @Override public boolean doHurtTarget(Entity target) {
-        boolean hit = super.doHurtTarget(target);
+    @Override public boolean doHurtTarget(ServerLevel level, Entity target) {
+        boolean hit = super.doHurtTarget(level, target);
         if (hit && target instanceof LivingEntity victim && !Afflictions.DREAD.get().immune(victim))
             victim.addEffect(new MobEffectInstance(Afflictions.DREAD, 100));
         AbyssalMobs.pierce(this, target, (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * .15F);
         return hit;
     }
-    @Override public boolean hurt(DamageSource source, float amount) {
-        if (source.is(DamageTypes.FELL_OUT_OF_WORLD) && getY() <= 0 && !level().isClientSide) {
+    @Override public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (source.is(DamageTypes.FELL_OUT_OF_WORLD) && getY() <= 0) {
             discard();
             return false;
         }
-        if (amount > 30 && !source.is(DamageTypes.GENERIC_KILL)) amount = 10 + level().random.nextInt(10);
-        return super.hurt(source, amount);
+        if (amount > 30 && !source.is(DamageTypes.GENERIC_KILL)) amount = 10 + level.getRandom().nextInt(10);
+        return super.hurtServer(level, source, amount);
     }
     @Override public Component getName() { return super.getName().copy().withStyle(ChatFormatting.DARK_RED); }
     @Override public void startSeenByPlayer(ServerPlayer player) {
@@ -153,8 +154,8 @@ final class Chagaroth extends Monster {
         super.stopSeenByPlayer(player);
         bar.removePlayer(player);
     }
-    @Override protected void customServerAiStep() {
-        super.customServerAiStep();
+    @Override protected void customServerAiStep(ServerLevel level) {
+        super.customServerAiStep(level);
         float ratio = getHealth() / getMaxHealth();
         bar.setName(getDisplayName());
         bar.setProgress(ratio);
@@ -240,7 +241,7 @@ final class Chagaroth extends Monster {
         slug.shoot(delta.x, delta.y + rise, delta.z, passenger == null ? 1.75F : 1.3F, 1);
         if (passenger == null) slug.setDeltaMovement(slug.getDeltaMovement().add(delta.normalize().scale(.64)));
         if (!level().addFreshEntity(slug) || passenger == null || !(level() instanceof ServerLevel world)) return;
-        Mob rider = passenger.create(world, null, slug.blockPosition(), MobSpawnType.MOB_SUMMONED, false, false);
+        Mob rider = passenger.create(world, null, slug.blockPosition(), EntitySpawnReason.MOB_SUMMONED, false, false);
         if (rider == null) return;
         rider.copyPosition(slug);
         if (world.addFreshEntity(rider)) rider.startRiding(slug);
@@ -287,26 +288,26 @@ final class Chagaroth extends Monster {
             }
             var target = BreathAttack.target(this, 8, 20, 8);
             if (target != null) {
-                var type = world.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(Afflictions.DREAD_DAMAGE);
+                var type = world.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(Afflictions.DREAD_DAMAGE);
                 var source = new DamageSource(type);
                 for (var nearby : world.getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(2), Entity::isAlive))
-                    if (random.nextInt(3) == 0) infect(nearby, source);
-                infect(target, source);
+                    if (random.nextInt(3) == 0) infect(world, nearby, source);
+                infect(world, target, source);
             }
         }
         if (timer > -200) entityData.set(TIMER, timer - 1);
     }
-    private void infect(LivingEntity victim, DamageSource source) {
+    private void infect(ServerLevel world, LivingEntity victim, DamageSource source) {
         float damage = (float)(getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * Math.max(0, 7.5 - distanceTo(victim)) / 7.5);
-        if (damage > 0 && victim.hurt(source, damage))
+        if (damage > 0 && victim.hurtServer(world, source, damage))
             victim.addEffect(new MobEffectInstance(Afflictions.DREAD, 200, 1));
     }
     @Override public void handleEntityEvent(byte id) {
         if (id != 23) { super.handleEntityEvent(id); return; }
         var look = getLookAngle();
         var origin = position().add(look.x * 1.5, getBbHeight() * .75, look.z * 1.5);
-        var shard = new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Materials.items.get("dreadshard").get()));
-        var fragment = new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Materials.items.get("dreadfragment").get()));
+        var shard = new ItemParticleOption(ParticleTypes.ITEM, Materials.items.get("dreadshard").get());
+        var fragment = new ItemParticleOption(ParticleTypes.ITEM, Materials.items.get("dreadfragment").get());
         for (int i = 0; i < 75; i++) {
             double spread = .0075 * (15 + random.nextDouble() * 5);
             double velocity = .5 + random.nextDouble();
@@ -361,23 +362,23 @@ final class Chagaroth extends Monster {
         if (Sacthoth.dialogs.get() && deathTime >= 20 && deathTime <= 200 && (deathTime - 20) % 60 == 0) {
             int line = 1 + (deathTime - 20) / 60;
             var text = Component.literal("Cha'garoth: ").append(Component.translatable("message.chagaroth.death." + line));
-            for (var player : world.players()) player.displayClientMessage(text, false);
+            for (var player : world.players()) player.sendSystemMessage(text);
         }
         if (deathTime >= 200) {
             world.addFreshEntity(new ItemEntity(world, getX(), getY(), getZ(), new ItemStack(Materials.items.get("dreadkey").get())));
             remove(RemovalReason.KILLED);
         }
     }
-    @Override public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putBoolean("AbyssalSpawnApplied", initialized);
-        tag.putInt("BarfTimer", entityData.get(TIMER));
-        tag.putInt("DeathTicks", deathTime);
+    @Override protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.putBoolean("AbyssalSpawnApplied", initialized);
+        output.putInt("BarfTimer", entityData.get(TIMER));
+        output.putInt("DeathTicks", deathTime);
     }
-    @Override public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        initialized = tag.getBoolean("AbyssalSpawnApplied");
-        entityData.set(TIMER, tag.getInt("BarfTimer"));
-        if (tag.contains("DeathTicks")) deathTime = tag.getInt("DeathTicks");
+    @Override protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        initialized = input.getBooleanOr("AbyssalSpawnApplied", false);
+        entityData.set(TIMER, input.getIntOr("BarfTimer", 0));
+        deathTime = input.getIntOr("DeathTicks", 0);
     }
 }

@@ -4,7 +4,7 @@ import java.util.BitSet;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.neoforged.bus.api.IEventBus;
@@ -15,7 +15,7 @@ enum ToolAction {
     STAFF, CAPTURE, TABLET, FILTER, CLEAR;
 
     record Names(BitSet open) implements CustomPacketPayload {
-        static final Type<Names> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Compat.MOD_ID, "knowledge_names"));
+        static final Type<Names> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Compat.MOD_ID, "knowledge_names"));
         static final StreamCodec<FriendlyByteBuf, Names> STREAM_CODEC = StreamCodec.of(
                 (buf, msg) -> buf.writeBitSet(msg.open()),
                 buf -> new Names(buf.readBitSet()));
@@ -27,7 +27,7 @@ enum ToolAction {
     }
 
     record Display(long[] path) implements CustomPacketPayload {
-        static final Type<Display> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Compat.MOD_ID, "spirit_display"));
+        static final Type<Display> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Compat.MOD_ID, "spirit_display"));
         static final StreamCodec<FriendlyByteBuf, Display> STREAM_CODEC = StreamCodec.of(
                 (buf, msg) -> buf.writeLongArray(msg.path()),
                 buf -> new Display(buf.readLongArray()));
@@ -39,7 +39,7 @@ enum ToolAction {
     }
 
     record Action(ToolAction action) implements CustomPacketPayload {
-        static final Type<Action> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Compat.MOD_ID, "tool_action"));
+        static final Type<Action> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Compat.MOD_ID, "tool_action"));
         static final StreamCodec<FriendlyByteBuf, Action> STREAM_CODEC = StreamCodec.of(
                 (buf, msg) -> buf.writeEnum(msg.action()),
                 buf -> new Action(buf.readEnum(ToolAction.class)));
@@ -61,7 +61,14 @@ enum ToolAction {
     }
 
     void send() {
-        PacketDistributor.sendToServer(new Action(this));
+        ClientSend.send(new Action(this));
+    }
+
+    // 仅在客户端调用路径加载 ClientPacketDistributor，避免专用服务端引用客户端类。
+    private static final class ClientSend {
+        static void send(CustomPacketPayload payload) {
+            net.neoforged.neoforge.client.network.ClientPacketDistributor.sendToServer(payload);
+        }
     }
 
     private void apply(ServerPlayer player) {

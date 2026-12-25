@@ -4,7 +4,7 @@ import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.*;
 import net.minecraft.world.effect.*;
@@ -48,15 +48,15 @@ final class AbyssalFluids {
                     .density(density).temperature(temperature).viscosity(viscosity).lightLevel(light)
                     .canSwim(true).canDrown(true).canConvertToSource(false)));
             source = FLUIDS.register(id, () -> new BaseFlowingFluid.Source(properties()) {
-                @Override protected void spread(Level level, BlockPos pos, FluidState state) {
+                @Override protected void spread(ServerLevel level, BlockPos pos, BlockState state, FluidState fluidState) {
                     react(level, pos, Family.this);
-                    super.spread(level, pos, state);
+                    super.spread(level, pos, state, fluidState);
                 }
             });
             moving = FLUIDS.register("flowing_" + id, () -> new BaseFlowingFluid.Flowing(properties()) {
-                @Override protected void spread(Level level, BlockPos pos, FluidState state) {
+                @Override protected void spread(ServerLevel level, BlockPos pos, BlockState state, FluidState fluidState) {
                     react(level, pos, Family.this);
-                    super.spread(level, pos, state);
+                    super.spread(level, pos, state, fluidState);
                 }
             });
         }
@@ -68,29 +68,29 @@ final class AbyssalFluids {
         }
 
         BucketItem bucket() {
-            return new BucketItem(source.get(), new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)) {
-                @Override public String getDescriptionId() { return "block." + Catalog.NS + "." + block; }
-            };
+            return new BucketItem(source.get(), Materials.itemProps().craftRemainder(Items.BUCKET).stacksTo(1)
+                    .overrideDescription("block." + Catalog.NS + "." + block));
         }
     }
 
     static final class Pool extends LiquidBlock {
         private final Family family;
         Pool(Family family) {
-            super(family.source.get(), Properties.of().mapColor(family == CORAL ? MapColor.COLOR_LIGHT_BLUE : MapColor.COLOR_BLACK)
-                    .replaceable().noCollission().strength(100, 500).lightLevel(state -> family.light)
+            super(family.source.get(), Materials.blockProps().mapColor(family == CORAL ? MapColor.COLOR_LIGHT_BLUE : MapColor.COLOR_BLACK)
+                    .replaceable().noCollision().strength(100, 500).lightLevel(state -> family.light)
                     .pushReaction(PushReaction.DESTROY).noLootTable().liquid().sound(SoundType.EMPTY));
             this.family = family;
         }
-        @Override public void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
+        @Override protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
             if (level instanceof ServerLevel && family == CORAL && protectedOcean(level, pos)) {
                 level.setBlockAndUpdate(pos, Blocks.COBBLESTONE.defaultBlockState());
                 return;
             }
             super.onPlace(state, level, pos, old, moving);
         }
-        @Override public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
-            if (level.isClientSide) return;
+        @Override protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity,
+                                              InsideBlockEffectApplier effectApplier, boolean isPrecise) {
+            if (level.isClientSide()) return;
             if (family == ANTI && entity instanceof ItemEntity && SurfaceOres.DISSOLVE_ITEMS.get()) {
                 entity.discard();
                 return;
@@ -107,13 +107,13 @@ final class AbyssalFluids {
         }
     }
 
-    private static final List<Holder<MobEffect>> DEBUFFS = List.of(MobEffects.MOVEMENT_SLOWDOWN, MobEffects.BLINDNESS,
+    private static final List<Holder<MobEffect>> DEBUFFS = List.of(MobEffects.SLOWNESS, MobEffects.BLINDNESS,
             MobEffects.WEAKNESS, MobEffects.HUNGER, MobEffects.NIGHT_VISION);
     private static final Direction[] CONTACT = {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
     private static final Map<TagKey<Block>, String> REACTIONS = new LinkedHashMap<>();
     static {
         for (String id : Catalog.lines("transmutation"))
-            REACTIONS.put(TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(Catalog.NS, "transmutation/" + id)), id);
+            REACTIONS.put(TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath(Catalog.NS, "transmutation/" + id)), id);
     }
 
     private static boolean protectedOcean(Level level, BlockPos pos) {
@@ -124,7 +124,7 @@ final class AbyssalFluids {
     private static void react(Level level, BlockPos origin, Family fluid) {
         if (!(level instanceof ServerLevel world)) return;
         if (fluid == CORAL && !SurfaceOres.TRANSMUTE.get()
-                && !level.dimension().location().toString().equals(GatewayRoute.WORLDS.get(1))) return;
+                && !level.dimension().identifier().toString().equals(GatewayRoute.WORLDS.get(1))) return;
         for (Direction direction : CONTACT) {
             BlockPos pos = origin.relative(direction);
             if (!world.hasChunkAt(pos)) continue;

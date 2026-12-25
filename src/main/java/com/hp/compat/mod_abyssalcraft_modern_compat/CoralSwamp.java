@@ -1,7 +1,7 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.Blocks;
@@ -10,14 +10,14 @@ import net.minecraft.world.level.levelgen.feature.*;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 
 final class CoralSwamp extends Feature<NoneFeatureConfiguration> {
-    private static final ResourceLocation SWAMP = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "coralium_infested_swamp");
+    private static final Identifier SWAMP = Identifier.fromNamespaceAndPath(Catalog.NS, "coralium_infested_swamp");
     CoralSwamp() { super(NoneFeatureConfiguration.CODEC); }
 
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
         var level = context.level();
         var origin = context.origin();
         var center = level.getHeightmapPos(Heightmap.Types.WORLD_SURFACE_WG, origin.offset(8, 0, 8));
-        if (!level.getBiome(center).unwrapKey().map(key -> key.location().equals(SWAMP)).orElse(false)) return false;
+        if (!level.getBiome(center).unwrapKey().map(key -> key.identifier().equals(SWAMP)).orElse(false)) return false;
         var random = context.random();
         boolean placed = false;
         int attempts = 3 + random.nextInt(6);

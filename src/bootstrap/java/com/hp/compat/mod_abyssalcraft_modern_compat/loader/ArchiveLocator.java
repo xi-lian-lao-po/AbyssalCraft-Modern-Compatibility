@@ -1,14 +1,15 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat.loader;
 
 import com.mojang.logging.LogUtils;
-import cpw.mods.jarhandling.JarContents;
 import java.io.IOException;
-import java.net.URI;
-import java.net.URISyntaxException;
-import java.nio.file.FileSystems;
+import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import net.neoforged.fml.ModLoadingIssue;
+import net.neoforged.fml.jarcontents.JarContents;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforgespi.ILaunchContext;
 import net.neoforged.neoforgespi.locating.IDiscoveryPipeline;
@@ -33,7 +34,7 @@ public final class ArchiveLocator implements IModFileCandidateLocator {
             if (!context.addLocated(legacy)) {
                 throw new IOException("Original archive already claimed by another locator: " + legacy);
             }
-            var game = pipeline.readModFile(JarContents.of(openGameModule()), ModFileDiscoveryAttributes.DEFAULT);
+            var game = pipeline.readModFile(JarContents.ofPath(openGameModule()), ModFileDiscoveryAttributes.DEFAULT);
             if (game == null || game.getModInfos().stream().noneMatch(info -> OWNER.equals(info.getModId()))) {
                 throw new IOException("Missing embedded " + OWNER + " compatibility module");
             }
@@ -41,7 +42,7 @@ public final class ArchiveLocator implements IModFileCandidateLocator {
                 throw new IOException("Rejected embedded " + OWNER + " compatibility module");
             }
             LogUtils.getLogger().info("abyssalcraft_modern_compat_LOCATOR verified and excluded {} from NeoForge mod discovery", OriginalArchive.NAME);
-        } catch (IOException | URISyntaxException | RuntimeException failure) {
+        } catch (IOException | RuntimeException failure) {
             String message = "abyssalcraft_modern_compat compatibility startup failed. Check mods/" + OriginalArchive.NAME
                     + " (CurseForge 7253998) and the NeoForge loader version. 请核对原包和加载器版本: " + failure.getMessage();
             LogUtils.getLogger().error(message, failure);
@@ -49,12 +50,35 @@ public final class ArchiveLocator implements IModFileCandidateLocator {
         }
     }
 
-    // 使用 NeoForge 自带的嵌套文件系统打开内层游戏模块，生命周期与游戏运行一致。
-    private static Path openGameModule() throws IOException, URISyntaxException {
-        var url = ArchiveLocator.class.getResource("/META-INF/abyssalcraft_modern_compat/game.jar");
-        if (url == null) throw new IOException("Missing embedded abyssalcraft_modern_compat compatibility module");
-        var file = Path.of(url.toURI());
-        URI id = new URI("jij:" + file.toAbsolutePath().toUri().getRawSchemeSpecificPart()).normalize();
-        return FileSystems.newFileSystem(id, Map.of("packagePath", file)).getPath("/");
+    // 仅将本附属自有内层游戏模块按哈希缓存到 .cache 目录，供 FML 12 的 JarContents.ofPath 标准加载，绝不解压原包。
+    private static Path openGameModule() throws IOException {
+        byte[] bytes;
+        try (var in = ArchiveLocator.class.getResourceAsStream("/META-INF/abyssalcraft_modern_compat/game.jar")) {
+            if (in == null) throw new IOException("Missing embedded abyssalcraft_modern_compat compatibility module");
+            bytes = in.readAllBytes();
+        }
+        String hash;
+        try {
+            hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)).substring(0, 16);
+        } catch (NoSuchAlgorithmException e) {
+            throw new AssertionError(e);
+        }
+        Path cacheDir = FMLPaths.GAMEDIR.get().resolve(".cache").resolve(OWNER);
+        Files.createDirectories(cacheDir);
+        Path target = cacheDir.resolve("game-" + hash + ".jar");
+        if (!Files.isRegularFile(target) || Files.size(target) != bytes.length) {
+            Path tmp = Files.createTempFile(cacheDir, "game-" + hash + "-", ".tmp");
+            try {
+                Files.write(tmp, bytes);
+                try {
+                    Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                } catch (IOException ignored) {
+                    Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } finally {
+                Files.deleteIfExists(tmp);
+            }
+        }
+        return target;
     }
 }

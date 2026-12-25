@@ -5,10 +5,9 @@ import java.util.*;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.*;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.*;
 import net.minecraft.sounds.*;
 import net.minecraft.tags.DamageTypeTags;
@@ -19,12 +18,15 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.*;
+import net.minecraft.world.entity.animal.FlyingAnimal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.*;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.WitherSkull;
+import net.minecraft.world.entity.projectile.hurtingprojectile.WitherSkull;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.Tags;
@@ -32,7 +34,7 @@ import net.neoforged.neoforge.entity.PartEntity;
 
 final class Jzahar extends Monster implements RangedAttackMob {
     private static final String[] KEYS = {"EarthquakeTime", "BlackHoleTime", "ImplosionTime", "ShoutTime", "CooldownTime"};
-    private static final AttributeModifier HOLIDAY = new AttributeModifier(ResourceLocation.fromNamespaceAndPath(Catalog.NS, "halloween_attack_boost"),
+    private static final AttributeModifier HOLIDAY = new AttributeModifier(Identifier.fromNamespaceAndPath(Catalog.NS, "halloween_attack_boost"),
             10, AttributeModifier.Operation.ADD_VALUE);
     private static final Set<UUID> AUTHORS = Set.of(UUID.fromString("a5d8abca-0979-4bb0-825a-f1ccda0b350b"),
             UUID.fromString("08f3211c-d425-47fd-afd8-f0e7f94152c4"));
@@ -40,7 +42,7 @@ final class Jzahar extends Monster implements RangedAttackMob {
     private static ModConfigSpec.DoubleValue health, attack;
     private static ModConfigSpec.IntValue pace, healing;
     private static ModConfigSpec.BooleanValue noHoles, fourthWall;
-    private final ServerBossEvent bar = new ServerBossEvent(getDisplayName(), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.PROGRESS);
+    private final ServerBossEvent bar = new ServerBossEvent(getUUID(), getDisplayName(), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.PROGRESS);
     private final int[] timers = new int[KEYS.length];
     private final Goal melee = new MeleeAttackGoal(this, .35, true);
     private final Goal ranged = new RangedAttackGoal(this, .4, 40, 20);
@@ -60,7 +62,6 @@ final class Jzahar extends Monster implements RangedAttackMob {
     }
     Jzahar(EntityType<? extends Jzahar> type, Level level) {
         super(type, level);
-        noCulling = true;
         bar.setDarkenScreen(true);
     }
     static AttributeSupplier.Builder attributes() {
@@ -80,7 +81,7 @@ final class Jzahar extends Monster implements RangedAttackMob {
         targetSelector.addGoal(1, new HurtByTargetGoal(this));
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
-    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason,
+    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, EntitySpawnReason reason,
             SpawnGroupData group) {
         if (initialized) return group;
         var result = super.finalizeSpawn(level, difficulty, reason, group);
@@ -102,7 +103,7 @@ final class Jzahar extends Monster implements RangedAttackMob {
         return dimensions.withEyeHeight(dimensions.height() * .9F);
     }
     @Override public boolean canBeAffected(MobEffectInstance effect) { return false; }
-    @Override public boolean causeFallDamage(float distance, float multiplier, DamageSource source) { return false; }
+    @Override public boolean causeFallDamage(double distance, float multiplier, DamageSource source) { return false; }
     @Override protected float getSoundVolume() { return 5; }
     @Override protected SoundEvent getAmbientSound() { return SoundEvents.BLAZE_AMBIENT; }
     @Override protected SoundEvent getHurtSound(DamageSource source) { return SoundEvents.ENDER_DRAGON_HURT; }
@@ -115,12 +116,12 @@ final class Jzahar extends Monster implements RangedAttackMob {
         super.stopSeenByPlayer(player);
         bar.removePlayer(player);
     }
-    @Override protected void customServerAiStep() {
-        super.customServerAiStep();
+    @Override protected void customServerAiStep(ServerLevel level) {
+        super.customServerAiStep(level);
         var enemy = getTarget();
         if (enemy != null && enemy.isAlive() && (tickCount + getId()) % 20 == 0
                 && distanceToSqr(enemy) < getBbWidth() * getBbWidth() + enemy.getBbWidth() * enemy.getBbWidth() + 36)
-            doHurtTarget(enemy);
+            doHurtTarget(level, enemy);
         float ratio = getHealth() / getMaxHealth();
         bar.setName(getDisplayName());
         bar.setProgress(ratio);
@@ -138,40 +139,40 @@ final class Jzahar extends Monster implements RangedAttackMob {
         skull.setPos(start);
         level().addFreshEntity(skull);
     }
-    @Override public boolean doHurtTarget(Entity victim) {
+    @Override public boolean doHurtTarget(ServerLevel level, Entity victim) {
         swing(InteractionHand.MAIN_HAND);
-        boolean success = super.doHurtTarget(victim);
+        boolean success = super.doHurtTarget(level, victim);
         AbyssalMobs.pierce(this, victim, (float)getAttributeValue(Attributes.ATTACK_DAMAGE) * .075F);
         return success;
     }
     private void speak(Component message) {
         if (level() instanceof ServerLevel world) for (var p : world.players())
-            p.displayClientMessage(Component.literal("J'zahar: ").append(message), false);
+            p.sendSystemMessage(Component.literal("J'zahar: ").append(message));
     }
-    @Override public boolean hurt(DamageSource source, float damage) {
-        if (source.is(DamageTypes.GENERIC_KILL)) return super.hurt(source, damage);
+    @Override public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        if (source.is(DamageTypes.GENERIC_KILL)) return super.hurtServer(level, source, damage);
         if (damage >= 20) damage = 5 + random.nextInt(5);
         if (source.is(DamageTypeTags.IS_FIRE) || source.is(DamageTypeTags.IS_EXPLOSION)
                 || source.is(DamageTypes.MAGIC) || source.is(DamageTypes.INDIRECT_MAGIC) || Afflictions.radiation(source)) return false;
-        if (source.is(DamageTypes.FELL_OUT_OF_WORLD) && getY() <= 0 && !level().isClientSide) {
+        if (source.is(DamageTypes.FELL_OUT_OF_WORLD) && getY() <= 0) {
             discard();
             return false;
         }
         // 旧版先取整再乘一百，满血和受伤后分别为百分之一与十分之一。
         if (source.getEntity() instanceof ServerPlayer p && p.isCreative() && fourthWall.get()
                 && random.nextInt(getHealth() >= getMaxHealth() ? 100 : 10) == 0 && p.setGameMode(GameType.SURVIVAL)) {
-            var holder = level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(AbyssalMobs.PIERCING);
+            var holder = level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(AbyssalMobs.PIERCING);
             var retaliation = new DamageSource(holder, this);
-            p.hurt(retaliation, Integer.MAX_VALUE);
+            p.hurtServer(level, retaliation, Integer.MAX_VALUE);
             if (p.isAlive()) {
                 p.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
-                p.hurt(retaliation, Integer.MAX_VALUE);
+                p.hurtServer(level, retaliation, Integer.MAX_VALUE);
             }
             if (Sacthoth.dialogs.get()) speak(Component.literal("Whoops, I slipped!"));
         }
         if (invulnerability > 10) return false;
         if (damage > 0) invulnerability = 30;
-        return super.hurt(source, damage);
+        return super.hurtServer(level, source, damage);
     }
     private void banish(ServerLevel world) {
         for (Entity other : world.getEntities(this, getBoundingBox().inflate(64), e -> e instanceof LivingEntity && e.isAlive())) {
@@ -179,16 +180,16 @@ final class Jzahar extends Monster implements RangedAttackMob {
                 if (!p.isCreative() || speechDelay > 0 || distanceToSqr(p) > 25) continue;
                 speechDelay = 1200;
                 if (!Sacthoth.dialogs.get()) continue;
-                if (AUTHORS.contains(p.getUUID())) p.displayClientMessage(Component.literal("J'zahar: <insert generic text here>"), false);
+                if (AUTHORS.contains(p.getUUID())) p.sendSystemMessage(Component.literal("J'zahar: <insert generic text here>"));
                 else if (fourthWall.get()) for (int i = 1; i <= 2; i++)
-                    p.displayClientMessage(Component.literal("J'zahar: ").append(Component.translatable("message.jzahar.creative." + i, p.getName())), false);
+                    p.sendSystemMessage(Component.literal("J'zahar: ").append(Component.translatable("message.jzahar.creative." + i, p.getName())));
                 continue;
             }
             String type;
             if (other instanceof Jzahar) type = "jzh";
             else if (other.getType() == EntityType.ENDER_DRAGON || other.getType() == EntityType.WITHER) type = "vanilla";
             else if (other instanceof AbyssDragon.Asorah || other instanceof Sacthoth || other instanceof Chagaroth) type = "ac";
-            else if (!(other instanceof Player) && other.getType().is(Tags.EntityTypes.BOSSES)) type = "other";
+            else if (!(other instanceof Player) && other.getType().builtInRegistryHolder().is(Tags.EntityTypes.BOSSES)) type = "other";
             else continue;
             if (SurfaceOres.ENTITY_PARTICLES.get()) world.sendParticles(ParticleTypes.EXPLOSION_EMITTER,
                     other.getX(), other.getY() + 2, other.getZ(), 1, 4, 2, 4, 0);
@@ -199,10 +200,10 @@ final class Jzahar extends Monster implements RangedAttackMob {
                         getX(), getY() + 2, getZ(), 1, 4, 2, 4, 0);
                 discard();
                 if (random.nextBoolean()) {
-                    var next = AbyssalMobs.JZAHAR.get().create(world);
+                    var next = AbyssalMobs.JZAHAR.get().create(world, EntitySpawnReason.TRIGGERED);
                     if (next != null) {
-                        next.moveTo(getX(), getY(), getZ(), getYRot(), getXRot());
-                        next.finalizeSpawn(world, world.getCurrentDifficultyAt(blockPosition()), MobSpawnType.TRIGGERED, null);
+                        next.snapTo(getX(), getY(), getZ(), getYRot(), getXRot());
+                        next.finalizeSpawn(world, world.getCurrentDifficultyAt(blockPosition()), EntitySpawnReason.TRIGGERED, null);
                         world.addFreshEntity(next);
                     }
                 }
@@ -217,7 +218,8 @@ final class Jzahar extends Monster implements RangedAttackMob {
             if (invulnerability > 0) invulnerability--;
             var enemy = getTarget();
             if (enemy != null) {
-                Goal chosen = distanceToSqr(enemy) > 28 || enemy instanceof FlyingMob || enemy.getY() > getY() + 4 ? ranged : melee;
+                boolean flying = enemy instanceof FlyingAnimal || enemy instanceof Ghast || enemy instanceof Phantom;
+                Goal chosen = distanceToSqr(enemy) > 28 || flying || enemy.getY() > getY() + 4 ? ranged : melee;
                 if (active != chosen) {
                     if (active != null) goalSelector.removeGoal(active);
                     goalSelector.addGoal(2, chosen);
@@ -255,13 +257,13 @@ final class Jzahar extends Monster implements RangedAttackMob {
         for (var e : world.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(64),
                 e -> e.onGround() && GatekeeperForce.affected(e))) {
             double x = random.nextDouble() * .1 - .05, y = random.nextDouble() * .1 - .05, z = random.nextDouble() * .1 - .05;
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 20, 3));
-            if (random.nextInt(5) == 0) e.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 20, 3));
+            e.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 20, 3));
+            if (random.nextInt(5) == 0) e.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 20, 3));
             e.setXRot(e.getXRot() + random.nextFloat() * 4 - 2);
             e.setYRot(e.getYRot() + random.nextFloat() * 4 - 2);
             if (random.nextInt(5) == 0) {
                 y = .5 - e.getDeltaMovement().y;
-                e.hurt(damageSources().hotFloor(), skill(1));
+                e.hurtServer(world, damageSources().hotFloor(), skill(1));
             }
             GatekeeperForce.impulse(e, new Vec3(x, y, z));
         }
@@ -272,7 +274,8 @@ final class Jzahar extends Monster implements RangedAttackMob {
         timers[hole ? 1 : 2] = hole ? 1600 : 1200;
         playSound((hole ? AbyssalMobs.JZ_BLACK_HOLE : AbyssalMobs.JZ_IMPLOSION).get(), 5, 1);
         speak(Component.literal(hole ? "Ph'nilgh'ri n'ghft!" : "Nilgh'ri mtli!"));
-        GatekeeperForce force = hole ? AbyssalMobs.BLACK_HOLE.get().create(world) : AbyssalMobs.IMPLOSION.get().create(world);
+        GatekeeperForce force = hole ? AbyssalMobs.BLACK_HOLE.get().create(world, EntitySpawnReason.MOB_SUMMONED)
+                : AbyssalMobs.IMPLOSION.get().create(world, EntitySpawnReason.MOB_SUMMONED);
         int min = hole ? 5 : 0;
         var point = enemy.blockPosition().offset(offset(min), 2, offset(min));
         world.levelEvent(3000, point, 0);
@@ -290,7 +293,7 @@ final class Jzahar extends Monster implements RangedAttackMob {
             double velocity = 2 + random.nextDouble() * 8;
             // 旧版冲击的竖向分量取自视线的南北分量。
             GatekeeperForce.impulse(e, new Vec3(look.x + spread(), (look.z + spread()) * .25, look.z + spread()).scale(velocity));
-            e.hurt(damageSources().flyIntoWall(), skill((float)velocity * 2));
+            e.hurtServer(world, damageSources().flyIntoWall(), skill((float)velocity * 2));
         }
     }
     @Override public void handleEntityEvent(byte id) {
@@ -312,14 +315,14 @@ final class Jzahar extends Monster implements RangedAttackMob {
         for (var e : world.getEntities(this, getBoundingBox().inflate(3, 1, 3))) {
             if (e instanceof ServerPlayer p && p.isAlive()) {
                 p.setHealth(1);
-                for (var effect : List.of(MobEffects.BLINDNESS, MobEffects.NIGHT_VISION, MobEffects.CONFUSION, MobEffects.MOVEMENT_SLOWDOWN,
-                        MobEffects.DIG_SLOWDOWN, MobEffects.WEAKNESS, MobEffects.HUNGER, MobEffects.POISON))
+                for (var effect : List.of(MobEffects.BLINDNESS, MobEffects.NIGHT_VISION, MobEffects.NAUSEA, MobEffects.SLOWNESS,
+                        MobEffects.MINING_FATIGUE, MobEffects.WEAKNESS, MobEffects.HUNGER, MobEffects.POISON))
                     p.addEffect(new MobEffectInstance(effect, 2400, 5));
                 GatekeeperForce.transfer(p, world, false);
             } else if (!(e instanceof Player) && (e instanceof LivingEntity || e instanceof ItemEntity)) e.discard();
         }
         if (world.getNearestPlayer(this, 48) != null) {
-            var drop = AbyssalMobs.ESSENCE.get().create(world);
+            var drop = AbyssalMobs.ESSENCE.get().create(world, EntitySpawnReason.MOB_SUMMONED);
             if (drop != null) {
                 drop.setItem(new ItemStack(Materials.items.get("gatekeeperessence").get()));
                 drop.setPos(position());
@@ -369,23 +372,23 @@ final class Jzahar extends Monster implements RangedAttackMob {
         }
         if (deathTime >= 800) remove(RemovalReason.KILLED);
     }
-    @Override public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        for (int i = 0; i < KEYS.length; i++) tag.putInt(KEYS[i], timers[i]);
-        tag.putInt("DeathTicks", deathTime);
-        tag.putInt("Windup", windup);
-        tag.putInt("SpeechDelay", speechDelay);
-        tag.putInt("Protection", invulnerability);
-        tag.putBoolean("Configured", initialized);
+    @Override protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        for (int i = 0; i < KEYS.length; i++) output.putInt(KEYS[i], timers[i]);
+        output.putInt("DeathTicks", deathTime);
+        output.putInt("Windup", windup);
+        output.putInt("SpeechDelay", speechDelay);
+        output.putInt("Protection", invulnerability);
+        output.putBoolean("Configured", initialized);
     }
-    @Override public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        for (int i = 0; i < KEYS.length; i++) timers[i] = tag.getInt(KEYS[i]);
-        if (tag.contains("DeathTicks")) deathTime = tag.getInt("DeathTicks");
+    @Override protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        for (int i = 0; i < KEYS.length; i++) timers[i] = input.getIntOr(KEYS[i], 0);
+        deathTime = input.getIntOr("DeathTicks", 0);
         entityData.set(DEATH, deathTime);
-        windup = tag.getInt("Windup");
-        speechDelay = tag.getInt("SpeechDelay");
-        invulnerability = tag.getInt("Protection");
-        initialized = tag.getBoolean("Configured");
+        windup = input.getIntOr("Windup", 0);
+        speechDelay = input.getIntOr("SpeechDelay", 0);
+        invulnerability = input.getIntOr("Protection", 0);
+        initialized = input.getBooleanOr("Configured", false);
     }
 }

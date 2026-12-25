@@ -3,12 +3,9 @@
   "downfall": 0.5,
   "has_precipitation": false,
   "effects": {
-    "grass_color": 9502720,
-    "foliage_color": 9502720,
-    "water_color": 4159204,
-    "water_fog_color": 329011,
-    "fog_color": 3344392,
-    "sky_color": 0
+    "grass_color": "#910000",
+    "foliage_color": "#910000",
+    "water_color": "#3f76e4"
   },
   "spawners": {
     "monster": [
@@ -113,13 +110,11 @@
     ]
   },
   "spawn_costs": {},
-  "carvers": {
-    "air": [
-      "abyssalcraft:realm_cave",
-      "abyssalcraft:realm_canyon",
-      "abyssalcraft:realm_nether_cave"
-    ]
-  },
+  "carvers": [
+    "abyssalcraft:realm_cave",
+    "abyssalcraft:realm_canyon",
+    "abyssalcraft:realm_nether_cave"
+  ],
   "features": [
     [],
     [],
@@ -137,5 +132,10 @@
     [
       "abyssalcraft:realm_surface"
     ]
-  ]
+  ],
+  "attributes": {
+    "minecraft:visual/water_fog_color": "#050533",
+    "minecraft:visual/fog_color": "#330808",
+    "minecraft:visual/sky_color": "#000000"
+  }
 }

@@ -47,7 +47,7 @@ final class RealmFeatures extends Feature<NoneFeatureConfiguration> {
 
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> ctx) {
         var world = ctx.level();
-        var key = world.getBiome(ctx.origin().offset(8, 63, 8)).unwrapKey().orElseThrow().location();
+        var key = world.getBiome(ctx.origin().offset(8, 63, 8)).unwrapKey().orElseThrow().identifier();
         if (!key.getNamespace().equals(Catalog.NS)) return false;
         String id = key.getPath();
         boolean waste = id.equals("abyssal_wastelands"), purified = id.equals("purified_dreadlands");
@@ -73,7 +73,7 @@ final class RealmFeatures extends Feature<NoneFeatureConfiguration> {
                     ctx.origin().offset(random.nextInt(16), 0, random.nextInt(16))).below();
             var stone = world.getBlockState(root);
             if (!stone.is(Vegetation.block("dreadstone")) && !stone.is(Vegetation.block("abydreadstone"))) return false;
-            boolean blue = world.getBiome(root).unwrapKey().orElseThrow().location().getPath().equals("purified_dreadlands");
+            boolean blue = world.getBiome(root).unwrapKey().orElseThrow().identifier().getPath().equals("purified_dreadlands");
             var state = Vegetation.block(blue ? "abydreadstone" : "dreadstone").defaultBlockState();
             for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
                 int height = 7 - 2 * (Math.abs(x) + Math.abs(z)) + random.nextInt(5);

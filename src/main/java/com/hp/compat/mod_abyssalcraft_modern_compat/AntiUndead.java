@@ -1,8 +1,8 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
 import net.minecraft.world.*;
 import net.minecraft.world.damagesource.DamageSource;
@@ -11,11 +11,13 @@ import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.ai.goal.target.*;
 import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
-import net.minecraft.world.entity.monster.Zombie;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
 abstract class AntiUndead extends JuvenileUndead {
     AntiUndead(EntityType<? extends AntiUndead> type, Level world) { super(type, world); }
@@ -58,7 +60,7 @@ abstract class AntiUndead extends JuvenileUndead {
     }
     @Override protected void playStepSound(BlockPos pos, BlockState state) { playSound(SoundEvents.ZOMBIE_STEP, .15F, 1); }
 
-    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
+    @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, EntitySpawnReason reason,
             SpawnGroupData group) {
         if (initialized) return group;
         initialized = true;
@@ -107,12 +109,12 @@ abstract class AntiUndead extends JuvenileUndead {
             reinforcements.setBaseValue(random.nextDouble() * 0.1F);
             doors(random.nextFloat() < factor * .1F);
             getAttribute(Attributes.KNOCKBACK_RESISTANCE).addPermanentModifier(new AttributeModifier(
-                    ResourceLocation.fromNamespaceAndPath(Catalog.NS, "random_spawn_bonus"), random.nextDouble() * .05F, AttributeModifier.Operation.ADD_VALUE));
+                    Identifier.fromNamespaceAndPath(Catalog.NS, "random_spawn_bonus"), random.nextDouble() * .05F, AttributeModifier.Operation.ADD_VALUE));
             double range = random.nextDouble() * 1.5 * factor;
             if (range > 1) getAttribute(Attributes.FOLLOW_RANGE).addPermanentModifier(new AttributeModifier(
-                    ResourceLocation.fromNamespaceAndPath(Catalog.NS, "random_zombie_spawn_bonus"), range, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+                    Identifier.fromNamespaceAndPath(Catalog.NS, "random_zombie_spawn_bonus"), range, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
             if (random.nextFloat() < factor * .05F) {
-                var leaderBonus = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "leader_zombie_bonus");
+                var leaderBonus = Identifier.fromNamespaceAndPath(Catalog.NS, "leader_zombie_bonus");
                 reinforcements.addPermanentModifier(new AttributeModifier(leaderBonus,
                         random.nextDouble() * .25 + .5, AttributeModifier.Operation.ADD_VALUE));
                 getAttribute(Attributes.MAX_HEALTH).addPermanentModifier(new AttributeModifier(leaderBonus,
@@ -120,19 +122,19 @@ abstract class AntiUndead extends JuvenileUndead {
                 doors(true);
             }
         }
-        @Override public void addAdditionalSaveData(CompoundTag tag) { super.addAdditionalSaveData(tag); tag.putBoolean("CanBreakDoors", doors); }
-        @Override public void readAdditionalSaveData(CompoundTag tag) { super.readAdditionalSaveData(tag); doors(tag.getBoolean("CanBreakDoors")); }
-        @Override protected int getBaseExperienceReward() {
-            return super.getBaseExperienceReward() + (isBaby() ? (int)(xpReward * 2.5F) - xpReward : 0);
+        @Override protected void addAdditionalSaveData(ValueOutput output) { super.addAdditionalSaveData(output); output.putBoolean("CanBreakDoors", doors); }
+        @Override protected void readAdditionalSaveData(ValueInput input) { super.readAdditionalSaveData(input); doors(input.getBooleanOr("CanBreakDoors", false)); }
+        @Override protected int getBaseExperienceReward(ServerLevel level) {
+            return super.getBaseExperienceReward(level) + (isBaby() ? (int)(xpReward * 2.5F) - xpReward : 0);
         }
         @Override public void handleEntityEvent(byte id) {
             if (id == 16) level().playLocalSound(getX() + .5, getY() + .5, getZ() + .5, SoundEvents.ZOMBIE_VILLAGER_CURE,
                     getSoundSource(), 1 + random.nextFloat(), random.nextFloat() * .7F + .3F, false);
             else super.handleEntityEvent(id);
         }
-        @Override public boolean doHurtTarget(Entity target) {
-            boolean hit = super.doHurtTarget(target);
-            int difficulty = level().getDifficulty().getId();
+        @Override public boolean doHurtTarget(ServerLevel level, Entity target) {
+            boolean hit = super.doHurtTarget(level, target);
+            int difficulty = level.getDifficulty().getId();
             if (hit && getMainHandItem().isEmpty() && isOnFire() && random.nextFloat() < difficulty * .3F)
                 target.igniteForSeconds(2 * difficulty);
             AbyssalMobs.pierce(this, target, (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * .25F);
@@ -145,9 +147,9 @@ abstract class AntiUndead extends JuvenileUndead {
 
     static final class Abyssal extends AntiUndead {
         Abyssal(EntityType<? extends Abyssal> type, Level world) { super(type, world); }
-        @Override public boolean doHurtTarget(Entity target) {
+        @Override public boolean doHurtTarget(ServerLevel level, Entity target) {
             AbyssalMobs.pierce(this, target, (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * .125F);
-            return super.doHurtTarget(target);
+            return super.doHurtTarget(level, target);
         }
         @Override protected SoundEvent getAmbientSound() { return AbyssalMobs.IDLE.get(); }
         @Override protected SoundEvent getHurtSound(DamageSource source) { return AbyssalMobs.HIT.get(); }
@@ -160,10 +162,10 @@ abstract class AntiUndead extends JuvenileUndead {
             return createMonsterAttributes().add(Attributes.MAX_HEALTH, 60).add(Attributes.FOLLOW_RANGE, 42)
                     .add(Attributes.MOVEMENT_SPEED, .23F).add(Attributes.KNOCKBACK_RESISTANCE, .3).add(Attributes.ATTACK_DAMAGE, 5);
         }
-        @Override public boolean doHurtTarget(Entity target) {
+        @Override public boolean doHurtTarget(ServerLevel level, Entity target) {
             swing(InteractionHand.MAIN_HAND);
             swing(InteractionHand.OFF_HAND);
-            boolean hit = super.doHurtTarget(target);
+            boolean hit = super.doHurtTarget(level, target);
             AbyssalMobs.pierce(this, target, (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * .15F);
             return hit;
         }

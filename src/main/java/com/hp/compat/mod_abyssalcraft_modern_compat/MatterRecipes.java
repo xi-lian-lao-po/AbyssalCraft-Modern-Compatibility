@@ -4,7 +4,7 @@ import java.util.*;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.*;
 import net.minecraft.nbt.*;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.*;
 import net.neoforged.neoforge.common.NeoForge;
@@ -33,7 +33,7 @@ final class MatterRecipes {
     }
 
     private static Item item(String key) {
-        var result = BuiltInRegistries.ITEM.get(ResourceLocation.parse(key));
+        var result = BuiltInRegistries.ITEM.getValue(Identifier.parse(key));
         if (result == Items.AIR) throw new IllegalArgumentException("Invalid materialization item " + key);
         return result;
     }
@@ -46,7 +46,7 @@ final class MatterRecipes {
             for (int i = 1; i < v.length; i += 2) parts.merge(item(v[i]), Integer.parseInt(v[i + 1]), Integer::sum);
             var costs = Collections.unmodifiableMap(parts);
             if (v[0].startsWith("#")) {
-                var key = TagKey.create(Registries.ITEM, ResourceLocation.parse(v[0].substring(1)));
+                var key = TagKey.create(Registries.ITEM, Identifier.parse(v[0].substring(1)));
                 for (var holder : BuiltInRegistries.ITEM.getTagOrEmpty(key)) {
                     if (holder.value() != Items.AIR) list.add(new Recipe(holder.value(), costs));
                 }
@@ -63,8 +63,8 @@ final class MatterRecipes {
         if (entries.isEmpty() || entries.size() > type.capacity) return null;
         var slots = new ItemStack[type.capacity];
         for (int i = 0; i < entries.size(); i++) {
-            var entry = entries.getCompound(i);
-            int slot = entry.getInt("Slot");
+            var entry = entries.getCompoundOrEmpty(i);
+            int slot = entry.getIntOr("Slot", -1);
             if (slot < 0 || slot >= slots.length || slots[slot] != null) return null;
             ItemStack crystal = StackData.load(registries, entry);
             if (crystal.isEmpty() || (!crystal.is(CrystalBag.ACCEPTED) && !CompatMessages.crystals.contains(crystal.getItem())) || crystal.getItem() instanceof CrystalBag) return null;

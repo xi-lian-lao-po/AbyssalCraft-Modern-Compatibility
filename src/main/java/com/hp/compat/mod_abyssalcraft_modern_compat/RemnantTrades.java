@@ -4,7 +4,7 @@ import java.util.*;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.enchantment.*;
@@ -48,7 +48,7 @@ final class RemnantTrades {
     }
 
     private static ItemStack stack(String id, int count) {
-        Item item = id.startsWith("minecraft:") ? BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)) : Materials.items.get(id).get();
+        Item item = id.startsWith("minecraft:") ? BuiltInRegistries.ITEM.getValue(Identifier.parse(id)) : Materials.items.get(id).get();
         if (item == Items.AIR || count < 1) throw new IllegalArgumentException("Invalid trade " + id);
         return new ItemStack(item, count);
     }
@@ -73,11 +73,11 @@ final class RemnantTrades {
                 add(stack(SCROLLS.get(i), 1), stack(COIN, price), stack(SCROLLS.get(i+1), 1));
             }
             if (roll(0.07F)) {
-                var magic = registries.registryOrThrow(Registries.ENCHANTMENT).getRandom(random).orElseThrow();
+                var magic = registries.lookupOrThrow(Registries.ENCHANTMENT).getRandom(random).orElseThrow();
                 int level = Mth.nextInt(random, magic.value().getMinLevel(), magic.value().getMaxLevel());
                 int cost = 2 + random.nextInt(5 + level * 10) + 3 * level;
                 add(new ItemStack(Items.BOOK), stack(COIN, cost),
-                        EnchantedBookItem.createForEnchantment(new EnchantmentInstance(magic, level)));
+                        EnchantmentHelper.createBook(new EnchantmentInstance(magic, level)));
             }
         }
         if (job == 2) {

@@ -2,9 +2,9 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.*;
 import net.minecraft.server.level.*;
@@ -16,21 +16,23 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.material.PushReaction;
-import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.world.level.portal.TeleportTransition;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.entity.PartEntity;
 import net.neoforged.neoforge.event.EventHooks;
 
 abstract class GatekeeperForce extends Entity {
-    private static final ResourceKey<Level> DARK = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(GatewayRoute.WORLDS.get(4)));
+    private static final ResourceKey<Level> DARK = ResourceKey.create(Registries.DIMENSION, Identifier.parse(GatewayRoute.WORLDS.get(4)));
     private static ModConfigSpec.ConfigValue<List<? extends String>> blacklist;
     UUID source;
     float attackScale = 1;
 
     static void configure(ModConfigSpec.Builder cfg) {
         blacklist = cfg.defineListAllowEmpty("blackHoleBlacklist", List.<String>of(),
-                value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
+                value -> value instanceof String id && Identifier.tryParse(id) != null);
     }
     GatekeeperForce(EntityType<?> type, Level world) {
         super(type, world);
@@ -43,15 +45,15 @@ abstract class GatekeeperForce extends Entity {
         level().addFreshEntity(this);
     }
     @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {}
-    @Override protected void addAdditionalSaveData(CompoundTag tag) {
-        tag.putInt("Elapsed", tickCount);
-        tag.putFloat("AttackScale", attackScale);
-        if (source != null) tag.putUUID("Source", source);
+    @Override protected void addAdditionalSaveData(ValueOutput output) {
+        output.putInt("Elapsed", tickCount);
+        output.putFloat("AttackScale", attackScale);
+        if (source != null) output.store("Source", UUIDUtil.CODEC, source);
     }
-    @Override protected void readAdditionalSaveData(CompoundTag tag) {
-        tickCount = Math.max(0, tag.getInt("Elapsed"));
-        if (tag.contains("AttackScale")) attackScale = tag.getFloat("AttackScale");
-        if (tag.hasUUID("Source")) source = tag.getUUID("Source");
+    @Override protected void readAdditionalSaveData(ValueInput input) {
+        tickCount = Math.max(0, input.getIntOr("Elapsed", 0));
+        attackScale = input.getFloatOr("AttackScale", 1);
+        source = input.read("Source", UUIDUtil.CODEC).orElse(null);
     }
     @Override public PushReaction getPistonPushReaction() { return PushReaction.IGNORE; }
     @Override public boolean shouldRenderAtSqrDistance(double d) { return true; }
@@ -88,13 +90,13 @@ abstract class GatekeeperForce extends Entity {
             server.getAllLevels().forEach(levels::add);
             for (int attempt = 1; attempt <= 20 && !levels.isEmpty(); attempt++) {
                 var candidate = levels.get(rng.nextInt(levels.size()));
-                if (attempt < 20 && candidate != world && !blacklist.get().contains(candidate.dimension().location().toString())) {
+                if (attempt < 20 && candidate != world && !blacklist.get().contains(candidate.dimension().identifier().toString())) {
                     target = candidate;
                     break;
                 }
             }
         }
-        if (target == null || !living.canChangeDimensions(world, target)) return;
+        if (target == null || !living.canTeleport(world, target)) return;
         int delay = living instanceof Player ? SurfaceOres.PORTAL_COOLDOWN.get() : living.getDimensionChangingDelay();
         Vec3 point = new Vec3(scatter ? rng.nextInt(100) : living.getBlockX(), 80, scatter ? rng.nextInt(100) : living.getBlockZ());
         Entity result;
@@ -102,14 +104,14 @@ abstract class GatekeeperForce extends Entity {
             living.teleportTo(point.x, point.y, point.z);
             result = living;
         } else {
-            result = living.changeDimension(new DimensionTransition(target, point, Vec3.ZERO,
-                    living.getYRot(), living.getXRot(), DimensionTransition.DO_NOTHING));
+            result = living.teleport(new TeleportTransition(target, point, Vec3.ZERO,
+                    living.getYRot(), living.getXRot(), TeleportTransition.DO_NOTHING));
         }
         if (result instanceof LivingEntity moved) {
             moved.setPortalCooldown(delay);
             moved.setDeltaMovement(Vec3.ZERO);
             moved.fallDistance = 0;
-            moved.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 80, 255));
+            moved.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, 80, 255));
         }
     }
     static void disturb(ServerLevel world, Entity center, LivingEntity owner, int radius, boolean randomize) {
@@ -132,6 +134,8 @@ abstract class GatekeeperForce extends Entity {
                 else FallingBlockEntity.fall(world, pos, state);
             }
     }
+
+    @Override public boolean hurtServer(ServerLevel level, net.minecraft.world.damagesource.DamageSource source, float amount) { return false; }
 
     static final class Hole extends GatekeeperForce {
         Hole(EntityType<? extends Hole> type, Level level) { super(type, level); }
@@ -171,7 +175,7 @@ abstract class GatekeeperForce extends Entity {
                 Vec3 dir = e.position().subtract(position()).normalize();
                 if (tickCount > 360) impulse(e, new Vec3(dir.x * 2.5 * scale, 1.5 + random.nextDouble(), dir.z * 2.5 * scale));
                 impulse(e, dir.scale(-tickCount * .0005 * scale));
-                if (distanceToSqr(e) <= 4) e.hurt(damageSources().lightningBolt(), 4 * attackScale);
+                if (distanceToSqr(e) <= 4) e.hurtServer(world, damageSources().lightningBolt(), 4 * attackScale);
             }
             if (tickCount > 360) discard();
         }
@@ -191,19 +195,19 @@ abstract class GatekeeperForce extends Entity {
             baseTick();
             setDeltaMovement(Vec3.ZERO);
             if (elapsed != -32768) elapsed++;
-            if (!level().isClientSide && elapsed >= lifespan) {
+            if (!level().isClientSide() && elapsed >= lifespan) {
                 int extra = EventHooks.onItemExpire(this);
                 if (extra < 0) discard();
                 else lifespan += extra;
             }
         }
-        @Override public void addAdditionalSaveData(CompoundTag tag) {
-            super.addAdditionalSaveData(tag);
-            tag.putShort("Age", (short)elapsed);
+        @Override protected void addAdditionalSaveData(ValueOutput output) {
+            super.addAdditionalSaveData(output);
+            output.putShort("Age", (short)elapsed);
         }
-        @Override public void readAdditionalSaveData(CompoundTag tag) {
-            super.readAdditionalSaveData(tag);
-            elapsed = tag.getShort("Age");
+        @Override protected void readAdditionalSaveData(ValueInput input) {
+            super.readAdditionalSaveData(input);
+            elapsed = input.getShortOr("Age", (short)0);
         }
         @Override public int getAge() { return elapsed; }
     }

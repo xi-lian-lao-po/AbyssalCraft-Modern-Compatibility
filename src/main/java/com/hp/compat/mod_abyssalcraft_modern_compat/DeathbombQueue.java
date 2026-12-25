@@ -2,47 +2,51 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.*;
 import net.minecraft.sounds.*;
 import net.minecraft.world.Clearable;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 final class DeathbombQueue extends SavedData {
-    private static final TicketType<ChunkPos> LOAD = TicketType.create("abyssalcraft_odb", Comparator.comparingLong(ChunkPos::toLong), 40);
+    // 复用原版 40 tick 超时的非持久化加载票据，避免额外注册自定义 TicketType 且防止崩溃遗留强制区块。
+    private static final TicketType LOAD = TicketType.ENDER_PEARL;
     private static final int REMOVE = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
+    private static final SavedDataType<DeathbombQueue> TYPE = StackData.savedData(
+            "abyssalcraft_odb", DeathbombQueue::new, DeathbombQueue::load, DeathbombQueue::save);
     private final Deque<Job> jobs = new ArrayDeque<>();
 
     private static DeathbombQueue get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(DeathbombQueue::new, DeathbombQueue::load), "abyssalcraft_odb");
+        return level.getDataStorage().computeIfAbsent(TYPE);
     }
-    private static DeathbombQueue load(CompoundTag data, HolderLookup.Provider registries) {
+    private static DeathbombQueue load(CompoundTag data) {
         var queue = new DeathbombQueue();
-        for (var tag : data.getList("Blasts", Tag.TAG_COMPOUND)) {
-            var row = (CompoundTag)tag;
-            int size = row.getInt("Radius");
-            boolean anti = row.getBoolean("Antimatter");
+        for (var tag : data.getListOrEmpty("Blasts")) {
+            if (!(tag instanceof CompoundTag row)) continue;
+            int size = row.getIntOr("Radius", 0);
+            boolean anti = row.getBooleanOr("Antimatter", false);
             if (anti ? size < 40 || size > 200 : size < 80 || size > 800) throw new IllegalArgumentException("Invalid ODB radius " + size);
-            var job = new Job(new Vec3(row.getDouble("X"), row.getDouble("Y"), row.getDouble("Z")), size, anti);
-            job.chunk = row.getInt("Chunk");
-            job.section = row.getInt("Section");
-            job.delay = row.getInt("Delay");
+            var job = new Job(new Vec3(row.getDoubleOr("X", 0), row.getDoubleOr("Y", 0), row.getDoubleOr("Z", 0)), size, anti);
+            job.chunk = row.getIntOr("Chunk", 0);
+            job.section = row.getIntOr("Section", 0);
+            job.delay = row.getIntOr("Delay", 10);
             queue.jobs.add(job);
         }
         return queue;
     }
-    @Override public CompoundTag save(CompoundTag data, HolderLookup.Provider registries) {
+    private CompoundTag save() {
+        var data = new CompoundTag();
         var entries = new ListTag();
         for (Job job : jobs) {
             var row = new CompoundTag();
@@ -68,13 +72,13 @@ final class DeathbombQueue extends SavedData {
     }
     private static void start(ServerLevel world, Entity source, int size, boolean anti, boolean terrain) {
         Vec3 center = source.position();
-        var blast = new Explosion(world, source, center.x, center.y, center.z, size, false,
+        var blast = new ServerExplosion(world, source, null, null, center, size, false,
                 terrain ? Explosion.BlockInteraction.DESTROY : Explosion.BlockInteraction.KEEP);
         if (EventHooks.onExplosionStart(world, blast)) return;
         world.gameEvent(source, GameEvent.EXPLODE, center);
-        CoreExplosion.damage(world, source, blast, size);
+        CoreExplosion.damage(world, source, blast, size, new ArrayList<>());
         world.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 4,
-                .7F * (1 + (world.random.nextFloat() - world.random.nextFloat()) * .2F));
+                .7F * (1 + (world.getRandom().nextFloat() - world.getRandom().nextFloat()) * .2F));
         world.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x, center.y, center.z, 1, 0, 0, 0, 0);
         if (!terrain) return;
         var queue = get(world);
@@ -103,7 +107,7 @@ final class DeathbombQueue extends SavedData {
         final BlockPos origin;
         final BlastShape shape;
         private List<ChunkPos> order;
-        private Explosion blast;
+        private ServerExplosion blast;
         private int chunk, section, delay = 10;
 
         Job(Vec3 center, int size, boolean anti) {
@@ -120,14 +124,14 @@ final class DeathbombQueue extends SavedData {
         }
         private static LevelChunk request(ServerLevel world, ChunkPos pos) {
             var source = world.getChunkSource();
-            source.addRegionTicket(LOAD, pos, 0, pos);
-            return source.getChunkNow(pos.x, pos.z);
+            source.addTicketWithRadius(LOAD, pos, 0);
+            return source.getChunkNow(pos.x(), pos.z());
         }
         boolean advance(ServerLevel world) {
-            if (order == null) order = ChunkPos.rangeClosed(new ChunkPos(origin), (size + 15) / 16)
+            if (order == null) order = ChunkPos.rangeClosed(ChunkPos.containing(origin), (size + 15) / 16)
                     .filter(pos -> distance(pos) <= (size + .5) * (size + .5))
                     .sorted(Comparator.comparingLong(this::distance)).toList();
-            if (blast == null) blast = new Explosion(world, null, center.x, center.y, center.z, size, false, Explosion.BlockInteraction.DESTROY);
+            if (blast == null) blast = new ServerExplosion(world, null, null, null, center, size, false, Explosion.BlockInteraction.DESTROY);
             if (chunk >= order.size()) {
                 if (anti) return true;
                 if (delay > 0) { delay--; return false; }
@@ -145,7 +149,7 @@ final class DeathbombQueue extends SavedData {
                 section = Math.max(low, section);
                 if (section <= high) clear(world, current, pos, section++);
                 if (section > high) {
-                    world.getChunkSource().removeRegionTicket(LOAD, pos, 0, pos);
+                    world.getChunkSource().removeTicketWithRadius(LOAD, pos, 0);
                     chunk++;
                     section = 0;
                 }
@@ -158,8 +162,7 @@ final class DeathbombQueue extends SavedData {
             if (layer.hasOnlyAir()) return;
             int bottom = world.getSectionYFromSectionIndex(sy) << 4;
             var cursor = new BlockPos.MutableBlockPos();
-            var list = blast.getToBlow();
-            list.clear();
+            var list = new ArrayList<BlockPos>();
             for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = 0; y < 16; y++) {
                 var state = layer.getBlockState(x, y, z);
                 if (state.isAir()) continue;
@@ -169,42 +172,40 @@ final class DeathbombQueue extends SavedData {
                 if (state.getExplosionResistance(world, cursor, blast) < 600000) list.add(cursor.immutable());
             }
             if (list.isEmpty()) return;
-            EventHooks.onExplosionDetonate(world, blast, new ArrayList<>(), size * 2);
+            EventHooks.onExplosionDetonate(world, blast, new ArrayList<>(), list);
             for (var point : List.copyOf(list)) {
-                if (point.getX() >> 4 != pos.x || point.getZ() >> 4 != pos.z || point.getY() >> 4 != bottom >> 4) continue;
+                if (point.getX() >> 4 != pos.x() || point.getZ() >> 4 != pos.z() || point.getY() >> 4 != bottom >> 4) continue;
                 var state = current.getBlockState(point);
                 if (state.isAir() || state.getExplosionResistance(world, point, blast) >= 600000) continue;
-                if (state.hasBlockEntity()) Clearable.tryClear(world.getBlockEntity(point));
+                if (state.hasBlockEntity() && world.getBlockEntity(point) instanceof Clearable clearable) clearable.clearContent();
                 if (world.setBlock(point, Blocks.AIR.defaultBlockState(), REMOVE) && anti
                         && shape.classify(point.getX() - origin.getX(), point.getY() - origin.getY(), point.getZ() - origin.getZ()) == 2
                         && world.getBlockState(point.below()).isCollisionShapeFullBlock(world, point.below())
-                        && world.random.nextInt(3) == 0)
+                        && world.getRandom().nextInt(3) == 0)
                     world.setBlockAndUpdate(point, Vegetation.block("antiwater").defaultBlockState());
             }
-            list.clear();
         }
 
         private boolean finish(ServerLevel world) {
-            var mid = new ChunkPos(origin);
+            var mid = ChunkPos.containing(origin);
             for (int x = -8; x <= 8; x += 8) for (int z = -8; z <= 8; z += 8)
-                if (request(world, new ChunkPos(origin.offset(x, 0, z))) == null) return false;
-            var floor = blast.getToBlow();
-            floor.clear();
+                if (request(world, ChunkPos.containing(origin.offset(x, 0, z))) == null) return false;
+            var floor = new ArrayList<BlockPos>();
             for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) {
                 var pos = origin.offset(x, 0, z);
                 if (world.getBlockState(pos).getExplosionResistance(world, pos, blast) < 600000) floor.add(pos);
             }
-            EventHooks.onExplosionDetonate(world, blast, new ArrayList<>(), size * 2);
+            EventHooks.onExplosionDetonate(world, blast, new ArrayList<>(), floor);
             for (var pos : floor) if (pos.getY() == origin.getY() && Math.abs(pos.getX() - origin.getX()) <= 8
                     && Math.abs(pos.getZ() - origin.getZ()) <= 8 && world.getBlockState(pos).getExplosionResistance(world, pos, blast) < 600000)
                 world.setBlock(pos, Blocks.OBSIDIAN.defaultBlockState(), Block.UPDATE_ALL);
-            var boss = AbyssalMobs.SACTHOTH.get().create(world);
+            var boss = AbyssalMobs.SACTHOTH.get().create(world, EntitySpawnReason.TRIGGERED);
             if (boss != null) {
-                boss.moveTo(center.x, center.y + 1, center.z);
-                boss.finalizeSpawn(world, world.getCurrentDifficultyAt(origin.above()), MobSpawnType.TRIGGERED, null);
+                boss.snapTo(center.x, center.y + 1, center.z);
+                boss.finalizeSpawn(world, world.getCurrentDifficultyAt(origin.above()), EntitySpawnReason.TRIGGERED, null);
                 if (world.addFreshEntity(boss)) Sacthoth.announce(world);
             }
-            world.getChunkSource().removeRegionTicket(LOAD, mid, 0, mid);
+            world.getChunkSource().removeTicketWithRadius(LOAD, mid, 0);
             return true;
         }
     }

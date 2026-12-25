@@ -1,12 +1,18 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
+import com.mojang.serialization.Codec;
+import java.util.Arrays;
+import java.util.List;
 import net.minecraft.core.*;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.neoforged.neoforge.transfer.transaction.Transaction;
 
 final class SpiritItem extends ItemEntity {
     private long[] route = new long[0];
@@ -29,17 +35,18 @@ final class SpiritItem extends ItemEntity {
 
     @Override public void move(MoverType type, Vec3 delta) { setPos(position().add(delta)); }
     @Override protected void moveTowardsClosestSpace(double x, double y, double z) {}
-    @Override protected void checkInsideBlocks() {}
+    @Override protected void applyEffectsFromBlocks() {}
 
     private void drop() {
-        if (getItem().isEmpty() || spawnAtLocation(getItem().copy(), 1) != null) discard();
+        if (getItem().isEmpty()) { discard(); return; }
+        if (level() instanceof ServerLevel server && spawnAtLocation(server, getItem().copy(), 1) != null) discard();
     }
     private static double step(double from, double to, double speed) {
         return Math.copySign(Math.min(Math.abs(to - from), speed), to - from);
     }
     @Override public void tick() {
         super.tick();
-        if (level().isClientSide || isRemoved()) return;
+        if (level().isClientSide() || isRemoved()) return;
         if (route.length == 0) { drop(); return; }
         var end = SpiritRoute.at(level(), BlockPos.of(route[route.length - 1]), facing);
         if (end == null) { drop(); return; }
@@ -47,11 +54,15 @@ final class SpiritItem extends ItemEntity {
         var feet = blockPosition();
         if (index == route.length - 1 && feet.equals(pos)) {
             var stack = getItem().copy();
-            var remaining = stack.isDamaged() ? ItemHandlerHelper.insertItem(end, stack, false)
-                    : ItemHandlerHelper.insertItemStacked(end, stack, false);
-            if (remaining.isEmpty()) discard();
+            int inserted;
+            try (var tx = Transaction.openRoot()) {
+                inserted = end.insert(ItemResource.of(stack), stack.getCount(), tx);
+                tx.commit();
+            }
+            if (inserted >= stack.getCount()) discard();
             else {
-                setItem(remaining);
+                stack.shrink(inserted);
+                setItem(stack);
                 drop();
             }
             return;
@@ -67,16 +78,17 @@ final class SpiritItem extends ItemEntity {
                 feet.getZ() == pos.getZ() ? z : getZ());
         setDeltaMovement(step(getX(), x, .1), step(getY(), y, .05), step(getZ(), z, .1));
     }
-    @Override public void addAdditionalSaveData(CompoundTag tag) {
-        super.addAdditionalSaveData(tag);
-        tag.putLongArray("route", route);
-        tag.putInt("pathIndex", index);
-        tag.putInt("Facing", facing.get3DDataValue());
+    @Override protected void addAdditionalSaveData(ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        output.store("route", Codec.LONG.listOf(), Arrays.stream(route).boxed().toList());
+        output.putInt("pathIndex", index);
+        output.putInt("Facing", facing.get3DDataValue());
     }
-    @Override public void readAdditionalSaveData(CompoundTag tag) {
-        super.readAdditionalSaveData(tag);
-        route = tag.getLongArray("route");
-        index = Math.max(0, Math.min(route.length - 1, tag.getInt("pathIndex")));
-        facing = Direction.from3DDataValue(tag.getInt("Facing"));
+    @Override protected void readAdditionalSaveData(ValueInput input) {
+        super.readAdditionalSaveData(input);
+        List<Long> saved = input.read("route", Codec.LONG.listOf()).orElse(List.of());
+        route = saved.stream().mapToLong(Long::longValue).toArray();
+        index = route.length == 0 ? 0 : Math.max(0, Math.min(route.length - 1, input.getIntOr("pathIndex", 0)));
+        facing = Direction.from3DDataValue(input.getIntOr("Facing", Direction.DOWN.get3DDataValue()));
     }
 }
