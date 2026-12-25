@@ -25,7 +25,7 @@ final class LegacyParts {
         // 每次只展开一个部件，缓存压缩后的现代结构，等结构管理器按需读取。
         for (String path : FILES) {
             try {
-                CompoundTag root = NbtIo.readCompressed(new ByteArrayInputStream(input.get(path)));
+                CompoundTag root = NbtIo.readCompressed(new ByteArrayInputStream(input.get(path)), NbtAccounter.unlimitedHeap());
                 convert(root);
                 // 现代模板加载器会重排方块，提前保留原 NBT 顺序，避免裂纹随机数落到不同位置。
                 if (path.startsWith("structures/chagarothlair/")) {
@@ -41,7 +41,9 @@ final class LegacyParts {
                 }
                 var buffer = new ByteArrayOutputStream();
                 NbtIo.writeCompressed(root, buffer);
-                output.put(path, buffer.toByteArray());
+                // 1.21.1 服务端结构模板目录改为单数 structure/。
+                String outPath = path.startsWith("structures/") ? "structure/" + path.substring("structures/".length()) : path;
+                output.put(outPath, buffer.toByteArray());
             } catch (RuntimeException | IOException error) {
                 throw new IOException("Cannot convert original structure " + path, error);
             }

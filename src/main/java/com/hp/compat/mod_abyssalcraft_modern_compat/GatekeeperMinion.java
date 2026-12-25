@@ -1,9 +1,9 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.time.LocalDate;
-import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.*;
 import net.minecraft.world.*;
 import net.minecraft.world.damagesource.DamageSource;
@@ -18,17 +18,17 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 final class GatekeeperMinion extends Monster {
-    private static final AttributeModifier HOLIDAY = new AttributeModifier(UUID.fromString("648d7064-6a60-4f59-8abe-c2c23a6dd7a9"),
-            "Halloween attack boost", 5, AttributeModifier.Operation.ADDITION);
-    private static ForgeConfigSpec.DoubleValue health, damage;
+    private static final AttributeModifier HOLIDAY = new AttributeModifier(ResourceLocation.fromNamespaceAndPath(Catalog.NS, "halloween_attack_boost"),
+            5, AttributeModifier.Operation.ADD_VALUE);
+    private static ModConfigSpec.DoubleValue health, damage;
     private boolean initialized;
 
     GatekeeperMinion(EntityType<? extends GatekeeperMinion> type, Level world) { super(type, world); }
 
-    static void configure(ForgeConfigSpec.Builder config) {
+    static void configure(ModConfigSpec.Builder config) {
         config.push("gatekeeperMinion");
         health = config.defineInRange("health", 250.0, 1.0, 512.0);
         damage = config.defineInRange("attackDamage", 18.0, 0.0, 1024.0);
@@ -52,9 +52,9 @@ final class GatekeeperMinion extends Monster {
     }
 
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType type,
-            SpawnGroupData group, CompoundTag tag) {
+            SpawnGroupData group) {
         if (initialized) return group;
-        var result = super.finalizeSpawn(world, difficulty, type, group, tag);
+        var result = super.finalizeSpawn(world, difficulty, type, group);
         initialized = true;
         double factor = AbyssalMobs.hardcore.get() ? 2 : 1;
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(health.get()*factor);
@@ -67,7 +67,7 @@ final class GatekeeperMinion extends Monster {
                 setItemSlot(EquipmentSlot.HEAD, new ItemStack(random.nextFloat() < 0.1F ? Blocks.JACK_O_LANTERN : Blocks.CARVED_PUMPKIN));
                 setDropChance(EquipmentSlot.HEAD, 0);
             }
-            if (!attack.hasModifier(HOLIDAY)) attack.addPermanentModifier(HOLIDAY);
+            if (!attack.hasModifier(HOLIDAY.id())) attack.addPermanentModifier(HOLIDAY);
         }
         return result;
     }
@@ -100,12 +100,14 @@ final class GatekeeperMinion extends Monster {
         return super.hurt(source, amount);
     }
 
-    @Override public boolean canBreatheUnderwater() { return true; }
     @Override public boolean removeWhenFarAway(double distance) { return false; }
     @Override public boolean canBeAffected(MobEffectInstance effect) {
         return effect.getEffect() != MobEffects.POISON && super.canBeAffected(effect);
     }
     @Override protected SoundEvent getDeathSound() { return AbyssalMobs.SHADOW_DEATH.get(); }
     @Override protected void playStepSound(BlockPos pos, BlockState state) { playSound(SoundEvents.SPIDER_STEP, 0.15F, 1); }
-    @Override protected float getStandingEyeHeight(Pose pose, EntityDimensions size) { return size.height * 0.925F; }
+    @Override protected EntityDimensions getDefaultDimensions(Pose pose) {
+        EntityDimensions size = super.getDefaultDimensions(pose);
+        return size.withEyeHeight(size.height() * 0.925F);
+    }
 }

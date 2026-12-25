@@ -1,9 +1,0 @@
-{
-  "type": "minecraft:smelting",
-  "ingredient": {
-    "item": "abyssalcraft:dreadbrick"
-  },
-  "result": "abyssalcraft:cracked_dreadbrick",
-  "experience": 0.1,
-  "cookingtime": 200
-}

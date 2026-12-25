@@ -1,6 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import java.util.UUID;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.*;
 import net.minecraft.core.registries.Registries;
@@ -19,17 +19,17 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 final class Dreadguard extends ArmedUndead {
     private static final EntityDataAccessor<Integer> TIMER = SynchedEntityData.defineId(Dreadguard.class, EntityDataSerializers.INT);
-    private static final AttributeModifier HOLIDAY = new AttributeModifier(UUID.fromString("648d7064-6a60-4f59-8abe-c2c23a6dd7a9"),
-            "Halloween attack boost", 5, AttributeModifier.Operation.ADDITION);
-    private static ForgeConfigSpec.DoubleValue health, attack;
+    private static final AttributeModifier HOLIDAY = new AttributeModifier(ResourceLocation.fromNamespaceAndPath(Catalog.NS, "halloween_attack_boost"),
+            5, AttributeModifier.Operation.ADD_VALUE);
+    private static ModConfigSpec.DoubleValue health, attack;
     private boolean initialized;
 
     Dreadguard(EntityType<? extends Dreadguard> type, Level world) { super(type, world); }
-    static void configure(ForgeConfigSpec.Builder config) {
+    static void configure(ModConfigSpec.Builder config) {
         config.push("dreadguard");
         health = config.defineInRange("health", 120.0, 1.0, 512.0);
         attack = config.defineInRange("attackDamage", 10.0, 0.0, 1024.0);
@@ -48,15 +48,15 @@ final class Dreadguard extends ArmedUndead {
         targetSelector.addGoal(1, new HurtByTargetGoal(this));
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
-    @Override protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(TIMER, 0);
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(TIMER, 0);
     }
     @Override public int getArmorValue() { return Math.min(20, super.getArmorValue() + 2); }
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
-            SpawnGroupData group, CompoundTag data) {
+            SpawnGroupData group) {
         if (initialized) return group;
-        var result = super.finalizeSpawn(world, difficulty, reason, group, data);
+        var result = super.finalizeSpawn(world, difficulty, reason, group);
         initialized = true;
         double factor = AbyssalMobs.hardcore.get() ? 2 : 1;
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(health.get() * factor);
@@ -76,7 +76,7 @@ final class Dreadguard extends ArmedUndead {
     @Override protected void playStepSound(BlockPos pos, BlockState state) { playSound(SoundEvents.ZOMBIE_STEP, .15F, 1); }
 
     private static void infect(LivingEntity target) {
-        if (!Afflictions.DREAD.get().immune(target)) target.addEffect(new MobEffectInstance(Afflictions.DREAD.get(), 100));
+        if (!Afflictions.DREAD.get().immune(target)) target.addEffect(new MobEffectInstance(Afflictions.DREAD, 100));
     }
     @Override public boolean doHurtTarget(Entity target) {
         boolean hit = super.doHurtTarget(target);

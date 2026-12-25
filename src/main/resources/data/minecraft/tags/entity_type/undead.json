@@ -1,0 +1,18 @@
+{
+  "replace": false,
+  "values": [
+    "abyssalcraft:abyssalzombie",
+    "abyssalcraft:depthsghoul",
+    "abyssalcraft:omotholghoul",
+    "abyssalcraft:dreadguard",
+    "abyssalcraft:gskeleton",
+    "abyssalcraft:abygolem",
+    "abyssalcraft:dreadgolem",
+    "abyssalcraft:dreadling",
+    "abyssalcraft:dragonminion",
+    "abyssalcraft:dragonboss",
+    "abyssalcraft:antizombie",
+    "abyssalcraft:antiabyssalzombie",
+    "abyssalcraft:antighoul"
+  ]
+}

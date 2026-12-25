@@ -11,18 +11,18 @@ minecraft:blaze_rod abyssalcraft:crystal_blaze 2
 abyssalcraft:abyingot abyssalcraft:crystal_abyssalnite 1
 abyssalcraft:cingot abyssalcraft:crystal_coralium 1
 abyssalcraft:dreadiumingot abyssalcraft:crystal_dreadium 1
-#forge:ingots/tin abyssalcraft:crystal_tin 1
-#forge:ingots/copper abyssalcraft:crystal_copper 1
+#c:ingots/tin abyssalcraft:crystal_tin 1
+#c:ingots/copper abyssalcraft:crystal_copper 1
 abyssalcraft:methane abyssalcraft:crystal_methane 1
 abyssalcraft:nitre abyssalcraft:crystal_potassium 1 abyssalcraft:crystal_nitrate 1
 abyssalcraft:sulfur abyssalcraft:crystal_sulfur 1
 minecraft:redstone abyssalcraft:crystal_redstone 1
 abyssalcraft:dreadfragment abyssalcraft:crystal_phosphorus 2 abyssalcraft:crystal_dreadium 1
 minecraft:stone abyssalcraft:crystal_silica 1 abyssalcraft:crystal_magnesia 1
-#forge:ores/gold abyssalcraft:crystal_silica 1 abyssalcraft:crystal_magnesia 1 abyssalcraft:crystal_gold 1
-#forge:ores/iron abyssalcraft:crystal_silica 1 abyssalcraft:crystal_magnesia 1 abyssalcraft:crystal_iron 1
-#forge:ores/coal abyssalcraft:crystal_silica 1 abyssalcraft:crystal_magnesia 1 abyssalcraft:crystal_carbon 1
-#forge:ores/redstone abyssalcraft:crystal_silica 1 abyssalcraft:crystal_magnesia 1 abyssalcraft:crystal_redstone 1
+#c:ores/gold abyssalcraft:crystal_silica 1 abyssalcraft:crystal_magnesia 1 abyssalcraft:crystal_gold 1
+#c:ores/iron abyssalcraft:crystal_silica 1 abyssalcraft:crystal_magnesia 1 abyssalcraft:crystal_iron 1
+#c:ores/coal abyssalcraft:crystal_silica 1 abyssalcraft:crystal_magnesia 1 abyssalcraft:crystal_carbon 1
+#c:ores/redstone abyssalcraft:crystal_silica 1 abyssalcraft:crystal_magnesia 1 abyssalcraft:crystal_redstone 1
 abyssalcraft:coraliumore abyssalcraft:crystal_silica 1 abyssalcraft:crystal_magnesia 1 abyssalcraft:crystal_coralium 1
 abyssalcraft:abyore abyssalcraft:crystal_silica 1 abyssalcraft:crystal_magnesia 1 abyssalcraft:crystal_abyssalnite 1
 abyssalcraft:coraliumstone abyssalcraft:crystal_silica 1 abyssalcraft:crystal_magnesia 1 abyssalcraft:crystal_coralium 2
@@ -40,7 +40,7 @@ abyssalcraft:charcoal abyssalcraft:crystal_carbon 1 abyssalcraft:crystal_dreadiu
 minecraft:coal_block abyssalcraft:crystal_carbon 9
 minecraft:redstone_block abyssalcraft:crystal_redstone 9
 minecraft:diamond abyssalcraft:crystal_carbon 64
-#forge:ores/diamond abyssalcraft:crystal_silica 1 abyssalcraft:crystal_magnesia 1 abyssalcraft:crystal_carbon 64
+#c:ores/diamond abyssalcraft:crystal_silica 1 abyssalcraft:crystal_magnesia 1 abyssalcraft:crystal_carbon 64
 minecraft:granite abyssalcraft:crystal_silica 1 abyssalcraft:crystal_magnesia 1
 minecraft:polished_granite abyssalcraft:crystal_silica 1 abyssalcraft:crystal_magnesia 1
 minecraft:diorite abyssalcraft:crystal_silica 1 abyssalcraft:crystal_magnesia 1
@@ -57,5 +57,5 @@ minecraft:rabbit_foot abyssalcraft:crystal_phosphorus 1 abyssalcraft:crystal_cal
 minecraft:vine abyssalcraft:crystal_carbon 6 abyssalcraft:crystal_hydrogen 10 abyssalcraft:crystal_oxygen 5
 minecraft:dead_bush abyssalcraft:crystal_carbon 6 abyssalcraft:crystal_hydrogen 10 abyssalcraft:crystal_oxygen 5
 minecraft:lapis_lazuli abyssalcraft:crystal_silica 6 abyssalcraft:crystal_sulfur 4
-#forge:ores/lapis abyssalcraft:crystal_silica 7 abyssalcraft:crystal_sulfur 4 abyssalcraft:crystal_magnesia 1
+#c:ores/lapis abyssalcraft:crystal_silica 7 abyssalcraft:crystal_sulfur 4 abyssalcraft:crystal_magnesia 1
 minecraft:lapis_block abyssalcraft:crystal_silica 54 abyssalcraft:crystal_sulfur 36

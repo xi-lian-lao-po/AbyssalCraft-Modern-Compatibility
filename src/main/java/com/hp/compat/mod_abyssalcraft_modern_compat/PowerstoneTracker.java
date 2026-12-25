@@ -2,6 +2,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
@@ -13,17 +14,19 @@ import net.minecraft.world.entity.projectile.EyeOfEnder;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.*;
 import net.minecraft.world.phys.*;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.registries.*;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 final class PowerstoneTracker extends Item {
-    private static final DeferredRegister<EntityType<?>> TYPES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, Catalog.NS);
-    static final RegistryObject<EntityType<Orb>> TYPE = TYPES.register("powerstonetracker",
+    private static final DeferredRegister<EntityType<?>> TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, Catalog.NS);
+    static final DeferredHolder<EntityType<?>, EntityType<Orb>> TYPE = TYPES.register("powerstonetracker",
             () -> EntityType.Builder.<Orb>of(Orb::new, MobCategory.MISC).sized(0.25F, 0.25F)
                     .clientTrackingRange(4).updateInterval(10).build(Catalog.PREFIX + "powerstonetracker"));
     static void register(IEventBus bus) { TYPES.register(bus); }
     PowerstoneTracker() { super(new Properties()); }
     @Override public boolean isFoil(ItemStack stack) { return true; }
+
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         var hit = getPlayerPOVHitResult(level, player, ClipContext.Fluid.NONE);
@@ -50,6 +53,7 @@ final class PowerstoneTracker extends Item {
         private int age;
         private boolean recover;
         Orb(EntityType<? extends Orb> type, Level level) { super(type, level); }
+
         @Override public void signalTo(BlockPos goal) {
             double dx = goal.getX() - getX(), dz = goal.getZ() - getZ();
             double distance = Math.hypot(dx, dz);
@@ -58,6 +62,7 @@ final class PowerstoneTracker extends Item {
             recover = random.nextInt(5) > 0;
             age = 0;
         }
+
         @Override public void tick() {
             baseTick();
             Vec3 motion = getDeltaMovement();
@@ -89,6 +94,7 @@ final class PowerstoneTracker extends Item {
                 else level().levelEvent(2003, blockPosition(), 0);
             }
         }
+
         @Override public void addAdditionalSaveData(CompoundTag tag) {
             super.addAdditionalSaveData(tag);
             if (destination == null) return;
@@ -98,6 +104,7 @@ final class PowerstoneTracker extends Item {
             tag.putInt("Flight", age);
             tag.putBoolean("Recover", recover);
         }
+
         @Override public void readAdditionalSaveData(CompoundTag tag) {
             super.readAdditionalSaveData(tag);
             if (!tag.contains("GoalX")) return;

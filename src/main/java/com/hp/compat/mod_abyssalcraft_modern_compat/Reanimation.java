@@ -1,6 +1,7 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.*;
@@ -11,15 +12,15 @@ final class Reanimation extends SavedData {
     private final List<CompoundTag> history = new ArrayList<>();
 
     static Reanimation get(ServerLevel level) {
-        return level.getServer().overworld().getDataStorage().computeIfAbsent(Reanimation::load,
-                Reanimation::new, "abyssalcraft_necromancy_data");
+        return level.getServer().overworld().getDataStorage().computeIfAbsent(
+                new SavedData.Factory<>(Reanimation::new, Reanimation::load), "abyssalcraft_necromancy_data");
     }
-    private static Reanimation load(CompoundTag tag) {
+    private static Reanimation load(CompoundTag tag, HolderLookup.Provider registries) {
         Reanimation memory = new Reanimation();
         for (var row : tag.getList("History", Tag.TAG_COMPOUND)) memory.history.add((CompoundTag)row);
         return memory;
     }
-    @Override public CompoundTag save(CompoundTag tag) {
+    @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag list = new ListTag();
         history.forEach(entry -> list.add(entry.copy()));
         tag.put("History", list);

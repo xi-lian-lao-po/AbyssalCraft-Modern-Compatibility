@@ -1,7 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.time.LocalDate;
-import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -9,6 +8,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.*;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.*;
 import net.minecraft.sounds.*;
 import net.minecraft.tags.DamageTypeTags;
@@ -25,21 +25,21 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
-import net.minecraftforge.common.ForgeConfigSpec;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.event.EventHooks;
 
 final class Sacthoth extends Monster {
     private static final EntityDataAccessor<Boolean> CLIMB = SynchedEntityData.defineId(Sacthoth.class, EntityDataSerializers.BOOLEAN);
-    static final AttributeModifier HOLIDAY = new AttributeModifier(UUID.fromString("648d7064-6a60-4f59-8abe-c2c23a6dd7a9"),
-            "Halloween attack boost", 8, AttributeModifier.Operation.ADDITION);
-    private static ForgeConfigSpec.DoubleValue health, attack;
-    private static ForgeConfigSpec.IntValue interval, amount;
-    static ForgeConfigSpec.BooleanValue dialogs;
+    static final AttributeModifier HOLIDAY = new AttributeModifier(ResourceLocation.fromNamespaceAndPath(Catalog.NS, "halloween_attack_boost"),
+            8, AttributeModifier.Operation.ADD_VALUE);
+    private static ModConfigSpec.DoubleValue health, attack;
+    private static ModConfigSpec.IntValue interval, amount;
+    static ModConfigSpec.BooleanValue dialogs;
     private final ServerBossEvent bar = new ServerBossEvent(getDisplayName(), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.PROGRESS);
     private int breath;
     private boolean initialized;
 
-    static void configure(ForgeConfigSpec.Builder config) {
+    static void configure(ModConfigSpec.Builder config) {
         dialogs = config.define("showBossDialogs", true);
         config.push("sacthoth");
         health = config.defineInRange("health", 300.0, 1.0, 512.0);
@@ -69,9 +69,9 @@ final class Sacthoth extends Monster {
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason,
-            SpawnGroupData group, CompoundTag tag) {
+            SpawnGroupData group) {
         if (initialized) return group;
-        var result = super.finalizeSpawn(level, difficulty, reason, group, tag);
+        var result = super.finalizeSpawn(level, difficulty, reason, group);
         initialized = true;
         double factor = AbyssalMobs.hardcore.get() ? 2 : 1;
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(health.get() * factor);
@@ -79,7 +79,7 @@ final class Sacthoth extends Monster {
         var strength = getAttribute(Attributes.ATTACK_DAMAGE);
         strength.setBaseValue(attack.get() * factor);
         var now = LocalDate.now();
-        if (now.getMonthValue() == 10 && now.getDayOfMonth() == 31 && !strength.hasModifier(HOLIDAY))
+        if (now.getMonthValue() == 10 && now.getDayOfMonth() == 31 && !strength.hasModifier(HOLIDAY.id()))
             strength.addPermanentModifier(HOLIDAY);
         if (level instanceof ServerLevel world && world.isDay()) world.setDayTime(14000);
         return result;
@@ -109,9 +109,9 @@ final class Sacthoth extends Monster {
         else if (ratio < .5F && ratio > .25F) bar.setColor(BossEvent.BossBarColor.YELLOW);
         else if (ratio < .25F && ratio > 0) bar.setColor(BossEvent.BossBarColor.RED);
     }
-    @Override protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(CLIMB, false);
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(CLIMB, false);
     }
     @Override public void tick() {
         super.tick();
@@ -120,10 +120,8 @@ final class Sacthoth extends Monster {
     @Override protected PathNavigation createNavigation(Level level) { return new WallClimberNavigation(this, level); }
     @Override public boolean onClimbable() { return entityData.get(CLIMB); }
     @Override public void checkDespawn() {}
-    @Override public boolean canBreatheUnderwater() { return true; }
     @Override public boolean canBeAffected(MobEffectInstance effect) { return false; }
     @Override public boolean causeFallDamage(float distance, float multiplier, DamageSource source) { return false; }
-    @Override public MobType getMobType() { return EnchantmentsAC.SHADOW; }
     @Override public float getVoicePitch() { return random.nextFloat() - random.nextFloat() * .2F + .6F; }
     @Override protected float getSoundVolume() { return 5; }
     @Override protected SoundEvent getAmbientSound() { return SoundEvents.BLAZE_AMBIENT; }
@@ -157,7 +155,7 @@ final class Sacthoth extends Monster {
     }
     private void shift(double x, double y, double z) {
         if (!(level() instanceof ServerLevel world)) return;
-        var event = ForgeEventFactory.onEnderTeleport(this, x, y, z);
+        var event = EventHooks.onEnderTeleport(this, x, y, z);
         var start = position();
         if (event.isCanceled() || !randomTeleport(event.getTargetX(), event.getTargetY(), event.getTargetZ(), false)) return;
         if (SurfaceOres.ENTITY_PARTICLES.get()) for (int i = 0; i < 128; i++) {

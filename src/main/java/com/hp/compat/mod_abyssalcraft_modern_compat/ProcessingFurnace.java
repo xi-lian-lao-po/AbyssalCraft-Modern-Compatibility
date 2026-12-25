@@ -1,5 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.*;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -25,6 +26,7 @@ final class ProcessingFurnace extends WorkshopBlock {
         this.transmute = transmute;
         registerDefaultState(defaultBlockState().setValue(LIT, false));
     }
+    @Override protected MapCodec<? extends BaseEntityBlock> codec() { return MapCodec.unit(this); }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(FACING, LIT); }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new Machine(pos, state); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
@@ -60,14 +62,14 @@ final class ProcessingFurnace extends WorkshopBlock {
         @Override protected AbstractContainerMenu createMenu(int id, Inventory player) {
             return new ProcessingMenu(id, player, this, data);
         }
-        @Override protected void saveAdditional(CompoundTag tag) {
-            super.saveAdditional(tag);
+        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.saveAdditional(tag, registries);
             tag.putInt(transmute ? "BurnTime" : "ShapeTime", data.get(0));
             tag.putInt(transmute ? "ProcessTime" : "FormTime", data.get(1));
             tag.putInt("FuelLength", data.get(2));
         }
-        @Override public void load(CompoundTag tag) {
-            super.load(tag);
+        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.loadAdditional(tag, registries);
             data.set(0, Math.max(0, tag.getInt(transmute ? "BurnTime" : "ShapeTime")));
             data.set(1, Math.max(0, Math.min(199, tag.getInt(transmute ? "ProcessTime" : "FormTime"))));
             data.set(2, Math.max(data.get(0), tag.getInt("FuelLength")));
@@ -85,7 +87,7 @@ final class ProcessingFurnace extends WorkshopBlock {
 
         private boolean fits(int slot, ItemStack output) {
             var stack = items.get(slot);
-            return output.isEmpty() || (stack.isEmpty() || ItemStack.isSameItemSameTags(stack, output))
+            return output.isEmpty() || (stack.isEmpty() || ItemStack.isSameItemSameComponents(stack, output))
                     && stack.getCount() + output.getCount() <= Math.min(getMaxStackSize(), output.getMaxStackSize());
         }
         private void deposit(int slot, ItemStack output) {

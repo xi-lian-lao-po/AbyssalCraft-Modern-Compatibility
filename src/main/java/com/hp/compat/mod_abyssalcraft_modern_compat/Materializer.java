@@ -1,5 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
+import com.mojang.serialization.MapCodec;
 import java.util.List;
 import net.minecraft.core.*;
 import net.minecraft.nbt.CompoundTag;
@@ -12,15 +13,14 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.level.material.MapColor;
-import net.minecraftforge.common.capabilities.*;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandler;
 
 final class Materializer extends WorkshopBlock {
     Materializer() {
         super(Properties.of().mapColor(MapColor.STONE).strength(100, Float.MAX_VALUE).requiresCorrectToolForDrops());
     }
 
+    @Override protected MapCodec<? extends BaseEntityBlock> codec() { return MapCodec.unit(this); }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING);
     }
@@ -38,7 +38,6 @@ final class Materializer extends WorkshopBlock {
 
     static final class Machine extends MachineInventory implements IItemHandler {
         private static final int[] NONE = {};
-        private LazyOptional<IItemHandler> bottom = LazyOptional.of(() -> this);
         private List<MatterRecipes.Recipe> revision, available = List.of();
         private int quote;
 
@@ -52,13 +51,13 @@ final class Materializer extends WorkshopBlock {
             super.setItem(slot, stack);
         }
         int quote() { return items.get(1).isEmpty() ? 0 : quote; }
-        @Override public void load(CompoundTag tag) {
-            super.load(tag);
+        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.loadAdditional(tag, registries);
             quote = Math.max(0, Math.min(7, tag.getInt("Quote")));
             revision = null;
         }
-        @Override protected void saveAdditional(CompoundTag tag) {
-            super.saveAdditional(tag);
+        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.saveAdditional(tag, registries);
             tag.putInt("Quote", quote());
         }
         @Override public void setChanged() {
@@ -66,9 +65,10 @@ final class Materializer extends WorkshopBlock {
             super.setChanged();
         }
         List<MatterRecipes.Recipe> available() {
+            if (level == null) return List.of();
             var current = MatterRecipes.recipes;
             if (revision != current) {
-                available = MatterRecipes.available(items.get(0), current);
+                available = MatterRecipes.available(level.registryAccess(), items.get(0), current);
                 revision = current;
             }
             return available;
@@ -78,7 +78,7 @@ final class Materializer extends WorkshopBlock {
         ItemStack craft(int index, MatterRecipes.Recipe expected, int amount, boolean simulate) {
             if (isRemoved() || level == null || level.isClientSide || index < 0 || index >= available().size()
                     || available.get(index) != expected) return ItemStack.EMPTY;
-            var result = MatterRecipes.make(items.get(0), expected, amount, simulate);
+            var result = MatterRecipes.make(level.registryAccess(), items.get(0), expected, amount, simulate);
             if (!simulate && !result.isEmpty()) setChanged();
             return result;
         }
@@ -87,19 +87,6 @@ final class Materializer extends WorkshopBlock {
         @Override public boolean canPlaceItem(int slot, ItemStack stack) { return false; }
         @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction face) { return false; }
         @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction face) { return false; }
-        @Override public <T> LazyOptional<T> getCapability(Capability<T> type, Direction side) {
-            if (type == ForgeCapabilities.ITEM_HANDLER)
-                return side == Direction.DOWN && !isRemoved() ? bottom.cast() : LazyOptional.empty();
-            return super.getCapability(type, side);
-        }
-        @Override public void invalidateCaps() {
-            bottom.invalidate();
-            super.invalidateCaps();
-        }
-        @Override public void reviveCaps() {
-            super.reviveCaps();
-            bottom = LazyOptional.of(() -> this);
-        }
 
         @Override public int getSlots() { return 548; }
         @Override public ItemStack getStackInSlot(int slot) {

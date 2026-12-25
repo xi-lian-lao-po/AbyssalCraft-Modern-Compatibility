@@ -1,0 +1,29 @@
+{
+  "type": "abyssalcraft:fluid_crafting",
+  "category": "misc",
+  "pattern": [
+    "#%%",
+    "&$%",
+    "~%%"
+  ],
+  "key": {
+    "#": {
+      "item": "abyssalcraft:cwater"
+    },
+    "~": {
+      "item": "abyssalcraft:antiwater"
+    },
+    "%": {
+      "item": "minecraft:obsidian"
+    },
+    "&": {
+      "item": "abyssalcraft:oc"
+    },
+    "$": {
+      "item": "abyssalcraft:odbcore"
+    }
+  },
+  "result": {
+    "id": "abyssalcraft:odb"
+  }
+}

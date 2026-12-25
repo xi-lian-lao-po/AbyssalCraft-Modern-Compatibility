@@ -3,14 +3,19 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 import java.util.*;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.lwjgl.glfw.GLFW;
 
 final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
@@ -50,17 +55,19 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
         String[] parts = spec.split("[*]");
         String id = Catalog.ITEMS.contains(parts[0]) ? parts[0] : Catalog.LEGACY.getOrDefault(parts[0] + "/0", parts[0]);
         var key = ResourceLocation.parse(id.contains(":") ? id : Catalog.PREFIX + id);
-        var item = ForgeRegistries.ITEMS.getValue(key);
+        var item = BuiltInRegistries.ITEM.getOptional(key).orElse(null);
         if (item == null || item == Items.AIR) return ItemStack.EMPTY;
         return new ItemStack(item, parts.length > 1 ? Integer.parseInt(parts[1]) : 1);
     }
 
     private Diagram resolve(String spec) {
         var grid = new ItemStack[9][];
-        if (spec.startsWith("ench:")) {
-            var enchant = ForgeRegistries.ENCHANTMENTS.getValue(ResourceLocation.fromNamespaceAndPath(Catalog.NS, spec.substring(5)));
+        if (spec.startsWith("ench:") && minecraft.level != null) {
+            var enchants = minecraft.level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+            var key = ResourceKey.create(Registries.ENCHANTMENT, ResourceLocation.fromNamespaceAndPath(Catalog.NS, spec.substring(5)));
+            var enchant = enchants.get(key).orElse(null);
             var result = enchant == null ? ItemStack.EMPTY : EnchantedBookItem.createForEnchantment(
-                    new EnchantmentInstance(enchant, spec.equals("ench:sapping") ? enchant.getMaxLevel() : 1));
+                    new EnchantmentInstance(enchant, spec.equals("ench:sapping") ? enchant.value().getMaxLevel() : 1));
             return new Diagram(result, grid);
         }
         String[] items = spec.substring(spec.indexOf(':') + 1).split(",");
@@ -69,7 +76,8 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
             for (int i = 0; i < 9; i++) grid[i] = new ItemStack[]{stack(items[i + 1])};
         } else if (spec.startsWith("recipe:") && !result.isEmpty() && minecraft.level != null) {
             var level = minecraft.level;
-            for (var recipe : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+            for (var holder : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+                var recipe = holder.value();
                 var output = recipe.getResultItem(level.registryAccess());
                 if (!ItemStack.isSameItem(output, result) || recipe.getIngredients().isEmpty()) continue;
                 int width = recipe instanceof ShapedRecipe shaped ? shaped.getWidth() : 3;
@@ -158,11 +166,10 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
         } else {
             boolean crystal = name.equals("crystallizer");
             var inputs = new ArrayList<>(crystal ? CrystalRecipes.inputs() : Transmutation.inputs());
-            inputs.sort(Comparator.comparing(item -> Objects.requireNonNull(ForgeRegistries.ITEMS.getKey(item))));
+            inputs.sort(Comparator.comparing(item -> Objects.requireNonNull(BuiltInRegistries.ITEM.getKey(item))));
             for (var input : inputs) {
                 var stack = new ItemStack(input);
-                if (crystal && stack.is(Items.POTION)) net.minecraft.world.item.alchemy.PotionUtils.setPotion(stack,
-                        net.minecraft.world.item.alchemy.Potions.WATER);
+                if (crystal && stack.is(Items.POTION)) stack.set(DataComponents.POTION_CONTENTS, new PotionContents(Potions.WATER));
                 var out = crystal ? CrystalRecipes.get(stack) : Transmutation.get(stack);
                 if (out == null) continue;
                 rows.add(new MachineLine(List.of(stack), out.first().copy(),
@@ -233,7 +240,7 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
     private SiteDiagram loadSite(String key) {
         var data = SitePreview.get(key).data();
         var size = data.getList("size", net.minecraft.nbt.Tag.TAG_INT);
-        var lookup = minecraft.level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BLOCK).asLookup();
+        var lookup = minecraft.level.registryAccess().lookupOrThrow(Registries.BLOCK);
         var cells = new ArrayList<SiteCell>();
         var palette = data.getList("palette", net.minecraft.nbt.Tag.TAG_COMPOUND);
         for (var raw : data.getList("blocks", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
@@ -298,7 +305,7 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
                         ResourceLocation.parse(token.substring(1)))).getItems();
             return Arrays.stream(token.split("\\|")).map(k -> {
                 var stack = stack(k.startsWith("*") ? k.substring(1) : k);
-                if (stack.is(Items.POTION)) net.minecraft.world.item.alchemy.PotionUtils.setPotion(stack, net.minecraft.world.item.alchemy.Potions.WATER);
+                if (stack.is(Items.POTION)) stack.set(DataComponents.POTION_CONTENTS, new PotionContents(Potions.WATER));
                 return stack;
             }).toArray(ItemStack[]::new);
         });
@@ -409,7 +416,7 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
                 group == null ? null : () -> { group = chapter = null; scroll = spread = 0; }, mx, my);
     }
     @Override public void render(GuiGraphics g, int mx, int my, float tick) {
-        renderBackground(g);
+        renderBackground(g, mx, my, tick);
         super.render(g, mx, my, tick);
         if (!tooltip.isEmpty()) g.renderTooltip(font, tooltip, mx, my);
         else if (hint != null) g.renderTooltip(font, font.split(hint, 170), mx, my);
@@ -419,11 +426,11 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
         if (button == 0) for (Link link : links) if (link.hit(x, y)) { link.click.run(); return true; }
         return true;
     }
-    @Override public boolean mouseScrolled(double x, double y, double delta) {
-        if (chapter == null || delta == 0) return false;
-        if (delta < 0 && scroll < overflow) scroll = Math.min(overflow, scroll + 3);
-        else if (delta > 0 && scroll > 0) scroll = Math.max(0, scroll - 3);
-        else turn(delta < 0 ? 2 : -2);
+    @Override public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+        if (chapter == null || scrollY == 0) return false;
+        if (scrollY < 0 && scroll < overflow) scroll = Math.min(overflow, scroll + 3);
+        else if (scrollY > 0 && scroll > 0) scroll = Math.max(0, scroll - 3);
+        else turn(scrollY < 0 ? 2 : -2);
         return true;
     }
     @Override public boolean keyPressed(int key, int scan, int mods) {

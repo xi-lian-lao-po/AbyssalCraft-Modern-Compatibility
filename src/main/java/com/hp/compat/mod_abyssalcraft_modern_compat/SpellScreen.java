@@ -13,7 +13,7 @@ final class SpellScreen extends AbstractContainerScreen<SpellMenu> {
         imageHeight = 238;
     }
     @Override public void render(GuiGraphics g, int mx, int my, float partial) {
-        renderBackground(g);
+        renderBackground(g, mx, my, partial);
         super.render(g, mx, my, partial);
         renderTooltip(g, mx, my);
     }

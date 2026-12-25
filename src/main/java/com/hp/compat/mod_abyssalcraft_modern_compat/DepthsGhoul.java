@@ -1,8 +1,10 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.*;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
@@ -15,6 +17,7 @@ import net.minecraft.world.entity.ai.goal.target.*;
 import net.minecraft.world.entity.monster.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.*;
+import net.minecraft.world.level.storage.loot.LootTable;
 
 final class DepthsGhoul extends CoralUndead {
     private static final EntityDataAccessor<Integer> VARIANT = SynchedEntityData.defineId(DepthsGhoul.class, EntityDataSerializers.INT);
@@ -43,9 +46,9 @@ final class DepthsGhoul extends CoralUndead {
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
 
-    @Override protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(VARIANT, 0);
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(VARIANT, 0);
     }
 
     int variant() { return entityData.get(VARIANT); }
@@ -77,8 +80,9 @@ final class DepthsGhoul extends CoralUndead {
         swing(InteractionHand.OFF_HAND);
         return super.doHurtTarget(target);
     }
-    @Override protected ResourceLocation getDefaultLootTable() {
-        return ResourceLocation.fromNamespaceAndPath(Catalog.NS, "entities/" + Catalog.GHOUL_VARIANTS.get(variant()));
+    @Override protected ResourceKey<LootTable> getDefaultLootTable() {
+        return ResourceKey.create(Registries.LOOT_TABLE,
+                ResourceLocation.fromNamespaceAndPath(Catalog.NS, "entities/" + Catalog.GHOUL_VARIANTS.get(variant())));
     }
     @Override protected SoundEvent getAmbientSound() {
         return switch (variant()) {

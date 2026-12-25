@@ -49,7 +49,7 @@ final class Disruptions {
                     }
                 }
             }
-            case "fire" -> players.forEach(player -> player.setSecondsOnFire(20));
+            case "fire" -> players.forEach(player -> player.igniteForSeconds(20));
             case "freeze" -> players.forEach(player -> player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 100, 14)));
             case "fireRain" -> {
                 for (int i = 0; i < RAIN_X.length; i++) {
@@ -58,20 +58,21 @@ final class Disruptions {
                     var fireball = EntityType.FIREBALL.create(world);
                     if (fireball == null) continue;
                     fireball.moveTo(pos.getX() + 2.5 * x, pos.getY() + 10, pos.getZ() + 2.5 * z);
-                    fireball.yPower = -0.1;
+                    fireball.setDeltaMovement(0, -0.1, 0);
+                    fireball.accelerationPower = 0.1;
                     world.addFreshEntity(fireball);
                 }
             }
             case "poisonPotion", "slownessPotion", "weaknessPotion", "witherPotion", "coraliumPotion" -> {
-                MobEffect effect = switch (name) {
+                Holder<MobEffect> effect = switch (name) {
                     case "poisonPotion" -> MobEffects.POISON;
                     case "slownessPotion" -> MobEffects.MOVEMENT_SLOWDOWN;
                     case "weaknessPotion" -> MobEffects.WEAKNESS;
                     case "witherPotion" -> MobEffects.WITHER;
-                    default -> Afflictions.CORAL.get();
+                    default -> Afflictions.CORAL;
                 };
                 for (LivingEntity entity : world.getEntitiesOfClass(LivingEntity.class, area)) {
-                    if (effect instanceof Afflictions plague && plague.immune(entity)) continue;
+                    if (effect.value() instanceof Afflictions plague && plague.immune(entity)) continue;
                     entity.addEffect(new MobEffectInstance(effect, 600));
                 }
             }
@@ -162,7 +163,7 @@ final class Disruptions {
                 // 旧逻辑在地表检测落脚条件，但实际生成坐标取本轮的随机高度。
                 if (world.canSeeSkyFromBelowWater(probe))
                     probe = world.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, probe);
-                if (NaturalSpawner.isSpawnPositionOk(SpawnPlacements.Type.ON_GROUND, world, probe, type))
+                if (SpawnPlacementTypes.ON_GROUND.isSpawnPositionOk(world, probe, type))
                     spawned = place(world, mob, x + .5, y + .5, z + .5);
             }
             x += rng.nextInt(5) - rng.nextInt(5);
@@ -181,24 +182,24 @@ final class Disruptions {
         var pos = BlockPos.containing(x, y, z);
         if (!world.hasChunkAt(pos)) return false;
         mob.moveTo(x, y, z, world.random.nextFloat() * 360, 0);
-        mob.finalizeSpawn(world, world.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null, null);
+        mob.finalizeSpawn(world, world.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null);
         world.addFreshEntityWithPassengers(mob);
         return true;
     }
 
     private static void corrupt(ServerLevel world, BlockPos pos, List<Player> players) {
         for (Animal animal : world.getEntitiesOfClass(Animal.class, new AABB(pos).inflate(64))) {
-            if (animal instanceof AbstractHorse && animal.getMobType() != MobType.UNDEAD) {
+            if (animal instanceof AbstractHorse && !EnchantmentsAC.isUndead(animal)) {
                 if (world.random.nextBoolean()) animal.convertTo(EntityType.ZOMBIE_HORSE, false);
                 else animal.convertTo(EntityType.SKELETON_HORSE, false);
             } else if (animal instanceof Wolf wolf && wolf.isTame() && !players.isEmpty()) {
-                wolf.setTame(false);
+                wolf.setTame(false, false);
                 wolf.setOwnerUUID(null);
                 wolf.setOrderedToSit(false);
                 wolf.startPersistentAngerTimer();
                 wolf.setTarget(players.get(world.random.nextInt(players.size())));
             } else if (animal instanceof Cat cat && cat.isTame()) {
-                cat.setTame(false);
+                cat.setTame(false, false);
                 cat.setOwnerUUID(null);
                 cat.setOrderedToSit(false);
             } else if (animal instanceof Rabbit rabbit && rabbit.getVariant() != Rabbit.Variant.EVIL) {

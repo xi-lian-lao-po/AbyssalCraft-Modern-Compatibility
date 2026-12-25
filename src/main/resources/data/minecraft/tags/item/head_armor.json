@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "abyssalcraft:ahelmet",
+    "abyssalcraft:dhelmet",
+    "abyssalcraft:corhelmet",
+    "abyssalcraft:corhelmetp",
+    "abyssalcraft:dreadiumhelmet",
+    "abyssalcraft:dreadiumsamuraihelmet",
+    "abyssalcraft:ethaxiumhelmet",
+    "abyssalcraft:depthshelmet"
+  ]
+}

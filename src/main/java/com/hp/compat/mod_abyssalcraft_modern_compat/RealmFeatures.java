@@ -9,14 +9,14 @@ import net.minecraft.world.level.levelgen.feature.*;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import net.minecraft.world.level.levelgen.feature.configurations.OreConfiguration;
 import net.minecraft.world.level.levelgen.structure.templatesystem.BlockMatchTest;
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 final class RealmFeatures extends Feature<NoneFeatureConfiguration> {
-    private static final Map<String, ForgeConfigSpec.BooleanValue> enabled = new HashMap<>();
+    private static final Map<String, ModConfigSpec.BooleanValue> enabled = new HashMap<>();
     private final BranchingTree trees = new BranchingTree(true);
     private final boolean surface;
 
-    static void configure(ForgeConfigSpec.Builder spec) {
+    static void configure(ModConfigSpec.Builder spec) {
         for (String option : new String[]{"CoraliumLake", "AbyssalWastelandPillars", "AbyssalWastelandRuins", "LiquifiedCoraliumOre", "AbyssalCoraliumOre", "AbyssalNitreOre",
                 "AbyssalIronOre", "AbyssalCopperOre", "AbyssalGoldOre", "AbyssalDiamondOre", "PearlescentCoraliumOre",
                 "AbyssalTinOre", "DreadedAbyssalniteOre", "DreadlandsAbyssalniteOre", "DreadlandsStalagmite"})

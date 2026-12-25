@@ -1,0 +1,22 @@
+{
+  "description": {
+    "translate": "enchantment.abyssalcraft.dread"
+  },
+  "supported_items": "#minecraft:enchantable/weapon",
+  "primary_items": "#minecraft:enchantable/sword",
+  "exclusive_set": "#abyssalcraft:exclusive_set/plague_infusion",
+  "weight": 2,
+  "max_level": 1,
+  "min_cost": {
+    "base": 32767,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 32797,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 4,
+  "slots": [
+    "mainhand"
+  ]
+}

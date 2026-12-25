@@ -52,15 +52,15 @@ abstract class Golem extends Monster {
         boolean hit = super.doHurtTarget(target);
         if (dreadling) {
             if (hit && target instanceof LivingEntity victim && !Afflictions.DREAD.get().immune(victim))
-                victim.addEffect(new MobEffectInstance(Afflictions.DREAD.get(), 100));
+                victim.addEffect(new MobEffectInstance(Afflictions.DREAD, 100));
             AbyssalMobs.pierce(this, target, power * .125F);
         }
         return hit;
     }
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason,
-            SpawnGroupData group, CompoundTag tag) {
+            SpawnGroupData group) {
         if (initialized) return group;
-        var result = super.finalizeSpawn(level, difficulty, reason, group, tag);
+        var result = super.finalizeSpawn(level, difficulty, reason, group);
         initialized = true;
         boolean dreadling = this instanceof Dreadling;
         if (AbyssalMobs.hardcore.get()) {
@@ -74,7 +74,7 @@ abstract class Golem extends Monster {
                 setItemSlot(EquipmentSlot.HEAD, new ItemStack(random.nextFloat() < .1F ? Items.JACK_O_LANTERN : Items.CARVED_PUMPKIN));
                 setDropChance(EquipmentSlot.HEAD, 0);
             }
-            if (dreadling && !getAttribute(Attributes.ATTACK_DAMAGE).hasModifier(Dreadling.HOLIDAY))
+            if (dreadling && !getAttribute(Attributes.ATTACK_DAMAGE).hasModifier(Dreadling.HOLIDAY.id()))
                 getAttribute(Attributes.ATTACK_DAMAGE).addPermanentModifier(Dreadling.HOLIDAY);
         }
         return result;
@@ -99,12 +99,11 @@ abstract class Golem extends Monster {
         Dreaded(EntityType<? extends Dreaded> type, Level level) { super(type, level); }
     }
     static final class Dreadling extends Golem {
-        private static final AttributeModifier HOLIDAY = new AttributeModifier(Sacthoth.HOLIDAY.getId(),
-                "Halloween attack boost", 3, AttributeModifier.Operation.ADDITION);
+        private static final AttributeModifier HOLIDAY = new AttributeModifier(Sacthoth.HOLIDAY.id(),
+                3, AttributeModifier.Operation.ADD_VALUE);
         Dreadling(EntityType<? extends Dreadling> type, Level level) { super(type, level); }
         @Override protected SoundEvent getAmbientSound() { return SoundEvents.ZOMBIE_AMBIENT; }
         @Override protected SoundEvent getHurtSound(DamageSource source) { return SoundEvents.ZOMBIE_HURT; }
         @Override protected SoundEvent getDeathSound() { return SoundEvents.ZOMBIE_DEATH; }
-        @Override public MobType getMobType() { return MobType.UNDEAD; }
     }
 }

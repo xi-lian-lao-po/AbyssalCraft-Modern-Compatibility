@@ -33,7 +33,10 @@ final class AntiSpider extends AntiBeast {
                 }
                 return super.canContinueToUse();
             }
-            @Override protected double getAttackReachSqr(LivingEntity target) { return 4 + target.getBbWidth(); }
+            @Override protected boolean canPerformAttack(LivingEntity target) {
+                return isTimeToAttack() && mob.distanceToSqr(target) <= 4 + target.getBbWidth()
+                        && mob.getSensing().hasLineOfSight(target);
+            }
         });
         goalSelector.addGoal(5, new RandomStrollGoal(this, .8));
         goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 8));
@@ -55,7 +58,7 @@ final class AntiSpider extends AntiBeast {
             var rider = AbyssalMobs.ANTI_SKELETON.get().create(level());
             if (rider != null) {
                 rider.moveTo(getX(), getY(), getZ(), getYRot(), 0);
-                rider.finalizeSpawn(world, difficulty, reason, null, null);
+                rider.finalizeSpawn(world, difficulty, reason, null);
                 rider.startRiding(this);
             }
         }
@@ -69,13 +72,19 @@ final class AntiSpider extends AntiBeast {
             addEffect(new MobEffectInstance(buffs.effect, Integer.MAX_VALUE));
         return group;
     }
-    @Override protected void defineSynchedData() { super.defineSynchedData(); entityData.define(CLIMB, false); }
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(CLIMB, false);
+    }
     @Override public void tick() { super.tick(); if (!level().isClientSide) entityData.set(CLIMB, horizontalCollision); }
     @Override public boolean onClimbable() { return entityData.get(CLIMB); }
     @Override protected PathNavigation createNavigation(Level world) { return new WallClimberNavigation(this, world); }
-    @Override public double getPassengersRidingOffset() { return getBbHeight() * .5; }
-    @Override protected float getStandingEyeHeight(Pose pose, EntityDimensions dimensions) { return .65F; }
-    @Override public MobType getMobType() { return MobType.ARTHROPOD; }
+    @Override protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
+        return new Vec3(0, dimensions.height() * .5, 0);
+    }
+    @Override protected EntityDimensions getDefaultDimensions(Pose pose) {
+        return super.getDefaultDimensions(pose).withEyeHeight(.65F);
+    }
     @Override public boolean canBeAffected(MobEffectInstance effect) {
         return effect.getEffect() != MobEffects.POISON && super.canBeAffected(effect);
     }

@@ -56,7 +56,7 @@ final class CoralSquid extends Squid implements RangedAttackMob {
 
     private static void infect(LivingEntity target, Entity source) {
         var plague = Afflictions.CORAL.get();
-        if (!plague.immune(target)) target.addEffect(new MobEffectInstance(plague, 100), source);
+        if (!plague.immune(target)) target.addEffect(new MobEffectInstance(Afflictions.CORAL, 100), source);
     }
 
     @Override public void aiStep() {
@@ -89,13 +89,13 @@ final class CoralSquid extends Squid implements RangedAttackMob {
                 for (int i = 0; i < 4; i++) {
                     emit(ParticleTypes.BUBBLE, pos, motion);
                     emit(ParticleTypes.SPLASH, pos, motion);
-                    emit(ParticleTypes.ENTITY_EFFECT, pos, Vec3.ZERO);
+                    emit(net.minecraft.core.particles.ColorParticleOption.create(ParticleTypes.ENTITY_EFFECT, 0, 0, 0), pos, Vec3.ZERO);
                 }
             }
             super.tick();
         }
 
-        private void emit(SimpleParticleType particle, Vec3 pos, Vec3 velocity) {
+        private void emit(net.minecraft.core.particles.ParticleOptions particle, Vec3 pos, Vec3 velocity) {
             level().addParticle(particle, pos.x + random.nextDouble() * 0.6 - 0.3, pos.y - 0.5,
                     pos.z + random.nextDouble() * 0.6 - 0.3, velocity.x, velocity.y, velocity.z);
         }

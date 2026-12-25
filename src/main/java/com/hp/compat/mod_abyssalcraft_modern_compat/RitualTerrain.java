@@ -2,6 +2,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
 import net.minecraft.core.*;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.*;
 import net.minecraft.resources.*;
@@ -15,8 +16,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.*;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.common.IPlantable;
-import net.minecraftforge.event.TickEvent;
+import net.neoforged.neoforge.common.SpecialPlantable;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 final class RitualTerrain extends SavedData {
     private static final Set<String> DREAD = Set.of("abyssalcraft:dreadlands", "abyssalcraft:dreadlands_forest",
@@ -72,9 +73,10 @@ final class RitualTerrain extends SavedData {
 
     private final Deque<Job> jobs = new ArrayDeque<>();
     private static RitualTerrain get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(RitualTerrain::load, RitualTerrain::new, "abyssalcraft_ritual_terrain");
+        return level.getDataStorage().computeIfAbsent(
+                new SavedData.Factory<>(RitualTerrain::new, RitualTerrain::load), "abyssalcraft_ritual_terrain");
     }
-    private static RitualTerrain load(CompoundTag data) {
+    private static RitualTerrain load(CompoundTag data, HolderLookup.Provider registries) {
         RitualTerrain state = new RitualTerrain();
         for (var tag : data.getList("Jobs", Tag.TAG_COMPOUND)) {
             var row = (CompoundTag)tag;
@@ -85,7 +87,7 @@ final class RitualTerrain extends SavedData {
         }
         return state;
     }
-    @Override public CompoundTag save(CompoundTag data) {
+    @Override public CompoundTag save(CompoundTag data, HolderLookup.Provider registries) {
         ListTag entries = new ListTag();
         for (Job job : jobs) {
             var row = new CompoundTag();
@@ -135,8 +137,8 @@ final class RitualTerrain extends SavedData {
         queue.setDirty();
     }
 
-    static void tick(TickEvent.LevelTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel world)) return;
+    static void tick(LevelTickEvent.Post event) {
+        if (!(event.getLevel() instanceof ServerLevel world)) return;
         var queue = get(world);
         queue.flushPlague(world);
         if ((world.getGameTime() & 1) != 0 || queue.jobs.isEmpty()) return;
@@ -234,7 +236,11 @@ final class RitualTerrain extends SavedData {
                 BlockState out;
                 if (purge) {
                     if (state.hasBlockEntity() || state.getDestroySpeed(world, pos) < 0) continue;
-                    out = (state.getBlock() instanceof IPlantable || !state.isCollisionShapeFullBlock(world, pos)
+                    var block = state.getBlock();
+                    boolean plant = block instanceof BushBlock || block instanceof SpecialPlantable
+                            || block instanceof SugarCaneBlock || block instanceof CactusBlock
+                            || block instanceof BambooStalkBlock || block instanceof NetherWartBlock;
+                    out = (plant || !state.isCollisionShapeFullBlock(world, pos)
                             ? Blocks.AIR : Vegetation.block("calcifiedstone")).defaultBlockState();
                 } else out = convert(world, state, mode.equals("corruption"));
                 if (out != null && out != state) world.setBlock(pos, out, Block.UPDATE_CLIENTS);
@@ -258,7 +264,7 @@ final class RitualTerrain extends SavedData {
                     || state.is(Blocks.JUNGLE_WOOD) || state.is(Blocks.SPRUCE_WOOD))) output = output.setValue(Construction.BARK, true);
             return output;
         }
-        var key = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getKey(state.getBlock());
+        var key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         if (key == null || !key.getNamespace().equals(Catalog.NS)) return null;
         Block target = NORMAL.get(key.getPath());
         if (target == null) return null;

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "item": "abyssalcraft:darkethaxiumbrick"
+  },
+  "result": {
+    "id": "abyssalcraft:cracked_darkethaxiumbrick"
+  },
+  "experience": 0.1,
+  "cookingtime": 200
+}

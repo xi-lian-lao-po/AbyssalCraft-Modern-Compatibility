@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 @Mixin(value = MinecraftServer.class, remap = false)
 abstract class InitialSpawnMixin {
-    @ModifyVariable(method = {"setInitialSpawn", "m_177896_"}, at = @At("STORE"), ordinal = 0, require = 1, remap = false)
+    @ModifyVariable(method = "setInitialSpawn", at = @At("STORE"), ordinal = 0, require = 1, remap = false)
     private static ChunkPos abyssalcraftCompat$initialSpawn(ChunkPos start, ServerLevel world, ServerLevelData data,
                                                           boolean bonus, boolean debug) {
         return DarklandsPlacement.spawn(start, world);

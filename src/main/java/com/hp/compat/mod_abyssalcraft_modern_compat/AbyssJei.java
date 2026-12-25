@@ -15,6 +15,7 @@ import mezz.jei.api.registration.*;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -70,7 +71,7 @@ public final class AbyssJei implements IModPlugin {
                 options.addAll(Arrays.asList(Ingredient.of(TagKey.create(Registries.ITEM, ResourceLocation.parse(key.substring(1)))).getItems()));
             } else {
                 var item = stack(key.startsWith("*") ? key.substring(1) : key);
-                if (item.is(Items.POTION)) PotionUtils.setPotion(item, Potions.WATER);
+                if (item.is(Items.POTION)) item.set(DataComponents.POTION_CONTENTS, new PotionContents(Potions.WATER));
                 if (!item.isEmpty()) options.add(item);
             }
         }
@@ -135,7 +136,7 @@ public final class AbyssJei implements IModPlugin {
         @SuppressWarnings("removal")
         private IRecipeTransferError move(MatterMenu menu, Row row, IRecipeSlotsView view, Player player, boolean apply,
                                           IRecipeTransferContext<Row, MatterMenu> context) {
-            if (!MatterRecipes.make(menu.getSlot(0).getItem(), row.material, 1, true).isEmpty()) {
+            if (!MatterRecipes.make(player.registryAccess(), menu.getSlot(0).getItem(), row.material, 1, true).isEmpty()) {
                 if (apply && context != null) context.completeRecipeTransfer(RecipeTransferResult.SUCCESS);
                 return null;
             }
@@ -144,7 +145,7 @@ public final class AbyssJei implements IModPlugin {
             var valid = new ArrayList<ItemStack>();
             for (int i = 20; i < 56; i++) {
                 var bag = menu.getSlot(i).getItem();
-                if (bag.getItem() instanceof CrystalBag && !MatterRecipes.make(bag, row.material, 1, true).isEmpty())
+                if (bag.getItem() instanceof CrystalBag && !MatterRecipes.make(player.registryAccess(), bag, row.material, 1, true).isEmpty())
                     valid.add(bag.copy());
             }
             if (valid.isEmpty()) return helper.createUserErrorWithTooltip(Component.translatable("gui.acjei.bag"));
@@ -174,7 +175,7 @@ public final class AbyssJei implements IModPlugin {
             inputs.sort(Comparator.comparing(BuiltInRegistries.ITEM::getKey));
             for (var item : inputs) {
                 var input = new ItemStack(item);
-                if (crystal && input.is(Items.POTION)) PotionUtils.setPotion(input, Potions.WATER);
+                if (crystal && input.is(Items.POTION)) input.set(DataComponents.POTION_CONTENTS, new PotionContents(Potions.WATER));
                 var output = crystal ? CrystalRecipes.get(input) : Transmutation.get(input);
                 if (output == null) continue;
                 var row = new Row();

@@ -20,8 +20,8 @@ final class DreadedChargeRenderer extends EntityRenderer<DreadedCharge> {
         var vertices = buffers.getBuffer(RenderType.entityCutoutNoCull(SKIN));
         for (int i = 0; i < 4; i++) {
             float u = i == 1 || i == 2 ? 1 : 0, v = i < 2 ? 1 : 0;
-            vertices.vertex(pose.pose(), u - .5F, .75F - v, 0).color(255, 255, 255, 255).uv(u, v)
-                    .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(pose.normal(), 0, 1, 0).endVertex();
+            vertices.addVertex(pose.pose(), u - .5F, .75F - v, 0).setColor(255, 255, 255, 255).setUv(u, v)
+                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 1, 0);
         }
         stack.popPose();
         super.render(charge, yaw, tick, stack, buffers, light);

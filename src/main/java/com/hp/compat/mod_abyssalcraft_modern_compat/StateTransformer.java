@@ -1,5 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
+import com.mojang.serialization.MapCodec;
 import java.util.stream.IntStream;
 import net.minecraft.core.*;
 import net.minecraft.nbt.*;
@@ -8,6 +9,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.*;
@@ -23,6 +25,7 @@ final class StateTransformer extends WorkshopBlock {
         super(Properties.of().mapColor(MapColor.STONE).strength(2, 4).requiresCorrectToolForDrops().noOcclusion());
         registerDefaultState(defaultBlockState().setValue(TABLET, false));
     }
+    @Override protected MapCodec<? extends BaseEntityBlock> codec() { return MapCodec.unit(this); }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(FACING, TABLET); }
     @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) { return SHAPE; }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new Machine(pos, state); }
@@ -45,13 +48,13 @@ final class StateTransformer extends WorkshopBlock {
             changed = true;
             super.setChanged();
         }
-        @Override protected void saveAdditional(CompoundTag tag) {
-            super.saveAdditional(tag);
+        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.saveAdditional(tag, registries);
             tag.putInt("ProcessingTime", data.get(0));
             tag.putInt("Mode", data.get(1));
         }
-        @Override public void load(CompoundTag tag) {
-            super.load(tag);
+        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.loadAdditional(tag, registries);
             data.set(0, Math.max(0, Math.min(199, tag.getInt("ProcessingTime"))));
             data.set(1, tag.getInt("Mode") == 1 ? 1 : 0);
             changed = true;
@@ -67,7 +70,7 @@ final class StateTransformer extends WorkshopBlock {
         @Override public boolean canPlaceItemThroughFace(int slot, ItemStack stack, Direction face) {
             if (data.get(0) != 0 || !canPlaceItem(slot, stack)) return false;
             if (extracting()) return slot == 0 && face == Direction.UP && StoneTablet.filled(stack);
-            return slot == 0 ? face.getAxis().isHorizontal() && !stack.hasTag() : face == Direction.UP;
+            return slot == 0 ? face.getAxis().isHorizontal() && StackData.read(stack).isEmpty() : face == Direction.UP;
         }
         @Override public boolean canTakeItemThroughFace(int slot, ItemStack stack, Direction face) {
             if (data.get(0) != 0 || face != Direction.DOWN) return false;
@@ -84,44 +87,49 @@ final class StateTransformer extends WorkshopBlock {
                 if (extracting() || !StoneTablet.cargo(items.get(i))) return false;
                 cargo = true;
             }
-            return extracting() ? StoneTablet.filled(tablet) : cargo && !tablet.hasTag();
+            return extracting() ? StoneTablet.filled(tablet) : cargo && StackData.read(tablet).isEmpty();
         }
 
-        private boolean pack(ItemStack tablet) {
+        private boolean pack(HolderLookup.Provider registries, ItemStack tablet) {
             ListTag entries = new ListTag();
             float energy = 0;
             for (int i = 1; i < items.size(); i++) {
                 ItemStack stack = items.get(i);
                 if (stack.isEmpty()) continue;
-                CompoundTag entry = stack.save(new CompoundTag());
+                CompoundTag entry = StackData.save(registries, stack);
                 entry.putInt("Slot", i);
                 entries.add(entry);
                 energy += stack.getCount() * (64 / stack.getMaxStackSize());
             }
             // 防止封存后单件物品超过网络同步的标签大小上限。
             if (entries.sizeInBytes() > 2_000_000) return false;
-            tablet.getOrCreateTag().put("ItemInventory", entries);
-            tablet.getOrCreateTag().putFloat("PotEnergy", energy);
+            float stored = energy;
+            StackData.update(tablet, tag -> {
+                tag.put("ItemInventory", entries);
+                tag.putFloat("PotEnergy", stored);
+            });
             for (int i = 1; i < items.size(); i++) items.set(i, ItemStack.EMPTY);
             return true;
         }
 
-        private boolean unpack(ItemStack tablet) {
-            ListTag entries = (ListTag)tablet.getTag().get("ItemInventory");
-            if (entries.size() > 49 || !entries.isEmpty() && entries.getElementType() != Tag.TAG_COMPOUND) return false;
+        private boolean unpack(HolderLookup.Provider registries, ItemStack tablet) {
+            ListTag entries = StackData.getList(tablet, "ItemInventory", Tag.TAG_COMPOUND);
+            if (entries.size() > 49) return false;
             // 整张石板核对成功后统一写入，避免坏槽位覆盖物品或部分取出。
             var restored = NonNullList.withSize(50, ItemStack.EMPTY);
             for (int i = 0; i < entries.size(); i++) {
                 CompoundTag entry = entries.getCompound(i);
                 int slot = entry.getInt("Slot");
                 if (slot < 1 || slot >= 50 || !restored.get(slot).isEmpty()) return false;
-                ItemStack stack = ItemStack.of(entry.copy());
+                ItemStack stack = StackData.load(registries, entry.copy());
                 if (!StoneTablet.cargo(stack) || stack.getCount() > Math.min(64, stack.getMaxStackSize())) return false;
                 restored.set(slot, stack);
             }
             for (int i = 1; i < items.size(); i++) items.set(i, restored.get(i));
-            tablet.removeTagKey("ItemInventory");
-            tablet.removeTagKey("PotEnergy");
+            StackData.update(tablet, tag -> {
+                tag.remove("ItemInventory");
+                tag.remove("PotEnergy");
+            });
             return true;
         }
 
@@ -140,7 +148,8 @@ final class StateTransformer extends WorkshopBlock {
                 progress = 0;
                 ItemStack tablet = machine.items.get(0);
                 machine.ready = false;
-                if (machine.canRun() && (machine.extracting() ? machine.unpack(tablet) : machine.pack(tablet)))
+                var registries = level.registryAccess();
+                if (machine.canRun() && (machine.extracting() ? machine.unpack(registries, tablet) : machine.pack(registries, tablet)))
                     machine.setChanged();
             }
             machine.data.set(0, progress);

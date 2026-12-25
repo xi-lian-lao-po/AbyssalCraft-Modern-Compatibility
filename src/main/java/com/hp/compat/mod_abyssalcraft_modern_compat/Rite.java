@@ -2,6 +2,9 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -16,7 +19,6 @@ import net.minecraft.world.item.enchantment.*;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.registries.ForgeRegistries;
 
 record Rite(String id, String kind, int tier, String dimension, int cost, boolean living, boolean sensitive,
             String particle, String center, String result, List<String> keys, List<String> layout) {
@@ -41,7 +43,7 @@ record Rite(String id, String kind, int tier, String dimension, int cost, boolea
             }
             boolean any = key.startsWith("*");
             if (any) key = key.substring(1);
-            if (stack.is(ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(key))) && (any || stack.getDamageValue() == 0)) return true;
+            if (stack.is(BuiltInRegistries.ITEM.get(ResourceLocation.parse(key))) && (any || stack.getDamageValue() == 0)) return true;
         }
         return false;
     }
@@ -63,19 +65,24 @@ record Rite(String id, String kind, int tier, String dimension, int cost, boolea
         }
         return null;
     }
-    private Enchantment infusion() {
-        return id.equals("corEnchantment") ? EnchantmentsAC.CORAL.get() : EnchantmentsAC.DREAD.get();
+    private Holder<Enchantment> infusion(ServerLevel world) {
+        return EnchantmentsAC.holder(world.registryAccess(), id.equals("corEnchantment") ? EnchantmentsAC.CORAL : EnchantmentsAC.DREAD);
     }
     boolean allowed(ServerLevel world, RitualNode node, ServerPlayer player, List<ItemStack> stacks) {
         BlockPos pos = node.getBlockPos();
         var area = new AABB(pos).inflate(16, 3, 16);
         return switch (kind) {
             case "House" -> Afflictions.coralPlayer(player);
-            case "Enchantment" -> infusion().canEnchant(node.item)
-                    && EnchantmentHelper.getEnchantments(node.item).keySet().stream().allMatch(e -> e.isCompatibleWith(infusion()));
+            case "Enchantment" -> {
+                var ench = infusion(world);
+                yield ench.value().canEnchant(node.item)
+                        && EnchantmentHelper.getEnchantmentsForCrafting(node.item).keySet().stream()
+                        .allMatch(e -> Enchantment.areCompatible(e, ench));
+            }
             case "MassEnchant" -> {
                 if (!node.item.isEnchantable() || node.item.is(Items.BOOK) && !SurfaceOres.ENCHANT_BOOKS.get()) yield false;
-                if (!SurfaceOres.MERGED_BOOKS.get() && stacks.stream().anyMatch(s -> s.hasTag() && s.getTag().contains("RepairCost"))) {
+                if (!SurfaceOres.MERGED_BOOKS.get() && stacks.stream().anyMatch(
+                        s -> s.getOrDefault(DataComponents.REPAIR_COST, 0) > 0 || StackData.has(s, "RepairCost"))) {
                     player.displayClientMessage(Component.translatable("message.ritual.massenchanttamper"), true);
                     yield false;
                 }
@@ -98,10 +105,17 @@ record Rite(String id, String kind, int tier, String dimension, int cost, boolea
         world.addFreshEntity(bolt);
     }
     private ItemStack output(ItemStack original) {
-        var item = new ItemStack(ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(result)));
-        if (original.hasTag()) for (String key : keys) {
-            String name = key.equals("ench") ? "Enchantments" : key;
-            if (original.getTag().contains(name)) item.getOrCreateTag().put(name, original.getTag().get(name).copy());
+        var item = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(result)));
+        for (String key : keys) {
+            if (key.equals("ench") || key.equals("Enchantments")) {
+                var ench = original.get(DataComponents.ENCHANTMENTS);
+                if (ench != null && !ench.isEmpty()) item.set(DataComponents.ENCHANTMENTS, ench);
+                var stored = original.get(DataComponents.STORED_ENCHANTMENTS);
+                if (stored != null && !stored.isEmpty()) item.set(DataComponents.STORED_ENCHANTMENTS, stored);
+            } else {
+                var data = StackData.read(original);
+                if (data.contains(key)) StackData.putTag(item, key, data.get(key).copy());
+            }
         }
         return item;
     }
@@ -127,7 +141,7 @@ record Rite(String id, String kind, int tier, String dimension, int cost, boolea
                 Mob mob = id.equals("summonAsorah") ? AbyssalMobs.ASORAH.get().create(world) : AbyssalMobs.SACTHOTH.get().create(world);
                 if (mob == null) return;
                 mob.moveTo(pos.getX(), pos.getY() + 1, pos.getZ());
-                mob.finalizeSpawn(world, world.getCurrentDifficultyAt(pos.above()), MobSpawnType.MOB_SUMMONED, null, null);
+                mob.finalizeSpawn(world, world.getCurrentDifficultyAt(pos.above()), MobSpawnType.MOB_SUMMONED, null);
                 if (world.addFreshEntity(mob)) {
                     mob.setPortalCooldown();
                     for (var nearby : world.getEntitiesOfClass(ServerPlayer.class, mob.getBoundingBox().inflate(5)))
@@ -139,22 +153,29 @@ record Rite(String id, String kind, int tier, String dimension, int cost, boolea
             }
             case "PotionAoE" -> {
                 var effect = switch (id) {
-                    case "corPotionAoE" -> Afflictions.CORAL.get();
-                    case "drePotionAoE" -> Afflictions.DREAD.get();
-                    default -> Afflictions.ANTI.get();
+                    case "corPotionAoE" -> Afflictions.CORAL;
+                    case "drePotionAoE" -> Afflictions.DREAD;
+                    default -> Afflictions.ANTI;
                 };
                 for (var entity : world.getEntitiesOfClass(LivingEntity.class, area))
-                    if (entity != player && entity.isAlive() && !effect.immune(entity)) entity.addEffect(new MobEffectInstance(effect, 400));
+                    if (entity != player && entity.isAlive() && !effect.get().immune(entity)) entity.addEffect(new MobEffectInstance(effect, 400));
             }
-            case "Enchantment" -> node.item.enchant(infusion(), 1);
+            case "Enchantment" -> node.item.enchant(infusion(world), 1);
             case "MassEnchant" -> {
                 int max = SurfaceOres.MAX_RITUAL_ENCHANT.get();
-                Map<Enchantment, Integer> combined = new LinkedHashMap<>();
-                for (var stack : stacks) EnchantmentHelper.getEnchantments(stack).forEach((enchantment, value) ->
-                        combined.merge(enchantment, Math.min(value, max), (a, b) -> Math.min(max, a + b)));
-                if (!combined.isEmpty()) {
+                var combined = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+                for (var stack : stacks) {
+                    for (var entry : EnchantmentHelper.getEnchantmentsForCrafting(stack).entrySet()) {
+                        var enchantment = entry.getKey();
+                        int value = Math.min(entry.getIntValue(), max);
+                        int current = combined.getLevel(enchantment);
+                        combined.set(enchantment, current == 0 ? value : Math.min(max, current + value));
+                    }
+                }
+                var built = combined.toImmutable();
+                if (!built.isEmpty()) {
                     if (node.item.is(Items.BOOK)) node.item = new ItemStack(Items.ENCHANTED_BOOK);
-                    EnchantmentHelper.setEnchantments(combined, node.item);
+                    EnchantmentHelper.setEnchantments(node.item, built);
                 }
             }
             case "Breeding" -> breed(world, area);

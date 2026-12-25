@@ -13,8 +13,8 @@ import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.*;
-import net.minecraftforge.common.ForgeHooks;
-import net.minecraftforge.common.ToolActions;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.common.ItemAbilities;
 
 final class AcidSpit extends ThrowableItemProjectile {
     private float damage;
@@ -50,17 +50,17 @@ final class AcidSpit extends ThrowableItemProjectile {
         var acid = new DamageSource(registry.getHolderOrThrow(Afflictions.ACID));
         if (Shoggoth.shields.get() && target.isDamageSourceBlocked(attack)) {
             var shield = target.getUseItem();
-            if (shield.canPerformAction(ToolActions.SHIELD_BLOCK)) {
+            if (shield.canPerformAction(ItemAbilities.SHIELD_BLOCK)) {
                 var hand = target.getUsedItemHand();
-                shield.hurtAndBreak(shieldDamage, target, e -> e.broadcastBreakEvent(hand));
+                shield.hurtAndBreak(shieldDamage, target, LivingEntity.getSlotForHand(hand));
                 target.hurt(acid, 1);
             }
             return false;
         }
         if (damage <= 0 || !target.hurt(acid, damage)) return false;
-        for (var slot : EquipmentSlot.values()) if (slot.getType() == EquipmentSlot.Type.ARMOR
+        for (var slot : EquipmentSlot.values()) if (slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR
                 && Outfit.wearing(target, slot) != Outfit.ETHAXIUM) {
-            target.getItemBySlot(slot).hurtAndBreak(armorDamage, target, e -> e.broadcastBreakEvent(slot));
+            target.getItemBySlot(slot).hurtAndBreak(armorDamage, target, slot);
         }
         return true;
     }
@@ -70,7 +70,7 @@ final class AcidSpit extends ThrowableItemProjectile {
         if (state.isAir() || state.hasBlockEntity() || state.is(Vegetation.block("monolithstone"))
                 || state.is(Vegetation.block("shoggothbiomass")) || projectile && state.getBlock() instanceof ShoggothOoze) return;
         float hardness = state.getDestroySpeed(world, pos);
-        if (hardness >= 0 && hardness < Shoggoth.hardness.get() && ForgeHooks.canEntityDestroy(world, pos, source))
+        if (hardness >= 0 && hardness < Shoggoth.hardness.get() && CommonHooks.canEntityDestroy(world, pos, source))
             world.destroyBlock(pos, false);
     }
     static void spray(Shoggoth source, boolean above) {

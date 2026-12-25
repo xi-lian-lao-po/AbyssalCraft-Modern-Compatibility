@@ -29,20 +29,20 @@ abstract class CoralUndead extends JuvenileUndead {
         if (hit) {
             if (target instanceof LivingEntity living && (wasteland() || AbyssalMobs.infect.get())
                     && !Afflictions.CORAL.get().immune(living))
-                living.addEffect(new MobEffectInstance(Afflictions.CORAL.get(), 100), this);
+                living.addEffect(new MobEffectInstance(Afflictions.CORAL, 100), this);
             int difficulty = level().getDifficulty().getId();
             if (getMainHandItem().isEmpty() && isOnFire() && random.nextFloat() < difficulty * 0.3F)
-                target.setSecondsOnFire(2 * difficulty);
+                target.igniteForSeconds(2 * difficulty);
         }
         AbyssalMobs.pierce(this, target, 1.5F);
         return hit;
     }
 
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType type,
-            SpawnGroupData group, CompoundTag tag) {
+            SpawnGroupData group) {
         if (initialized) return group;
         initialized = true;
-        var data = super.finalizeSpawn(world, difficulty, type, group, tag);
+        var data = super.finalizeSpawn(world, difficulty, type, group);
         chooseVariant(world);
         if (data == null) data = new Group(Zombie.getSpawnAsBabyOdds(world.getRandom()));
         if (data instanceof Group g) setBaby(g.baby());
@@ -52,7 +52,7 @@ abstract class CoralUndead extends JuvenileUndead {
             getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * 2);
             setHealth(getMaxHealth());
         }
-        outfit(difficulty, HOLIDAY);
+        outfit(world, difficulty, HOLIDAY);
         return data;
     }
 

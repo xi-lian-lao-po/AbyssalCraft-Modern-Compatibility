@@ -1,13 +1,14 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.*;
 import net.minecraft.nbt.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.*;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
 
 final class MatterRecipes {
     record Recipe(ItemStack output, Map<Item, Integer> costs) {
@@ -26,7 +27,7 @@ final class MatterRecipes {
     private static final List<String> RULES = Catalog.lines("materialization");
 
     static void prepare() {
-        MinecraftForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> {
+        NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> {
             if (event.shouldUpdateStaticData()) reload();
         });
     }
@@ -56,24 +57,24 @@ final class MatterRecipes {
     }
 
     // 仅把袋中真实的水晶槽计入库存。槽号冲突或含非水晶物品时不允许改写。
-    private static ItemStack[] read(ItemStack bag) {
-        if (!(bag.getItem() instanceof CrystalBag type) || bag.getCount() != 1 || !bag.hasTag()) return null;
-        var entries = bag.getTag().getList("ItemInventory", 10);
+    private static ItemStack[] read(HolderLookup.Provider registries, ItemStack bag) {
+        if (!(bag.getItem() instanceof CrystalBag type) || bag.getCount() != 1) return null;
+        var entries = StackData.getList(bag, "ItemInventory", 10);
         if (entries.isEmpty() || entries.size() > type.capacity) return null;
         var slots = new ItemStack[type.capacity];
         for (int i = 0; i < entries.size(); i++) {
             var entry = entries.getCompound(i);
             int slot = entry.getInt("Slot");
             if (slot < 0 || slot >= slots.length || slots[slot] != null) return null;
-            ItemStack crystal = ItemStack.of(entry);
+            ItemStack crystal = StackData.load(registries, entry);
             if (crystal.isEmpty() || (!crystal.is(CrystalBag.ACCEPTED) && !CompatMessages.crystals.contains(crystal.getItem())) || crystal.getItem() instanceof CrystalBag) return null;
             slots[slot] = crystal;
         }
         return slots;
     }
 
-    static List<Recipe> available(ItemStack bag, List<Recipe> registry) {
-        var slots = read(bag);
+    static List<Recipe> available(HolderLookup.Provider registries, ItemStack bag, List<Recipe> registry) {
+        var slots = read(registries, bag);
         if (slots == null) return List.of();
         var counts = new IdentityHashMap<Item, Integer>();
         for (var crystal : slots) if (crystal != null) counts.merge(crystal.getItem(), crystal.getCount(), Integer::sum);
@@ -85,9 +86,9 @@ final class MatterRecipes {
         return List.copyOf(results);
     }
 
-    static ItemStack make(ItemStack bag, Recipe recipe, int limit, boolean simulate) {
+    static ItemStack make(HolderLookup.Provider registries, ItemStack bag, Recipe recipe, int limit, boolean simulate) {
         if (limit <= 0) return ItemStack.EMPTY;
-        var slots = read(bag);
+        var slots = read(registries, bag);
         if (slots == null) return ItemStack.EMPTY;
         var counts = new IdentityHashMap<Item, Integer>();
         for (var crystal : slots) if (crystal != null) counts.merge(crystal.getItem(), crystal.getCount(), Integer::sum);
@@ -109,13 +110,13 @@ final class MatterRecipes {
                     else needs.put(type, missing - used);
                 }
                 if (!stack.isEmpty()) {
-                    var entry = stack.save(new CompoundTag());
+                    var entry = StackData.save(registries, stack);
                     entry.putInt("Slot", i);
                     remaining.add(entry);
                 }
             }
             if (!needs.isEmpty()) return ItemStack.EMPTY;
-            bag.getOrCreateTag().put("ItemInventory", remaining);
+            StackData.putTag(bag, "ItemInventory", remaining);
         }
         return recipe.output.copyWithCount(amount * recipe.output.getCount());
     }

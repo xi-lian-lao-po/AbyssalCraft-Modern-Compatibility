@@ -11,9 +11,9 @@ abstract class AntiBeast extends Monster {
     private boolean initialized;
     AntiBeast(EntityType<? extends AntiBeast> type, Level level) { super(type, level); }
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
-            SpawnGroupData group, CompoundTag tag) {
+            SpawnGroupData group) {
         if (initialized) return group;
-        var result = super.finalizeSpawn(world, difficulty, reason, group, tag);
+        var result = super.finalizeSpawn(world, difficulty, reason, group);
         initialized = true;
         if (AbyssalMobs.hardcore.get()) {
             var health = getAttribute(Attributes.MAX_HEALTH);

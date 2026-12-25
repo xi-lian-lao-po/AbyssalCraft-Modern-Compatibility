@@ -3,6 +3,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 import com.mojang.logging.LogUtils;
 import java.util.*;
 import java.util.function.BiConsumer;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -10,8 +11,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.*;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.event.lifecycle.*;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.InterModComms;
+import net.neoforged.fml.event.lifecycle.*;
 import org.slf4j.Logger;
 
 final class CompatMessages {
@@ -25,7 +27,7 @@ final class CompatMessages {
     static void register(IEventBus bus) {
         List<CompatPlugin> plugins = new ArrayList<>();
         bus.addListener((InterModProcessEvent event) -> {
-            var messages = event.getIMCStream().toList();
+            var messages = InterModComms.getMessages(Compat.MOD_ID).toList();
             event.enqueueWork(() -> {
                 for (var message : messages) {
                     String key = message.method();
@@ -54,8 +56,10 @@ final class CompatMessages {
         return entities.getOrDefault(group, Set.of()).contains(type);
     }
 
+    private static final RegistryAccess BUILTIN_ACCESS = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+
     private static ItemStack stack(CompoundTag tag, String key) {
-        var stack = ItemStack.of(tag.getCompound(key));
+        var stack = StackData.load(BUILTIN_ACCESS, tag.getCompound(key));
         if (stack.isEmpty() || stack.getCount() > stack.getMaxStackSize()) throw new IllegalArgumentException(key);
         return stack;
     }
@@ -122,7 +126,7 @@ final class CompatMessages {
             for (String prefix : List.of("ingot","nugget","dust","gem","ore","block","crystal","plate","rod")) {
                 if (name.startsWith(prefix) && name.length() > prefix.length()) {
                     String material = name.substring(prefix.length()).replaceAll("([a-z])([A-Z])","$1_$2").toLowerCase(Locale.ROOT);
-                    return ResourceLocation.fromNamespaceAndPath("forge", prefix + "s/" + material);
+                    return ResourceLocation.fromNamespaceAndPath("c", prefix + "s/" + material);
                 }
             }
         }

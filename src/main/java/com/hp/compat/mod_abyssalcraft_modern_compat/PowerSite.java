@@ -1,5 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
+import com.mojang.serialization.MapCodec;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.nbt.CompoundTag;
@@ -56,9 +57,10 @@ final class PowerSite extends BaseEntityBlock {
         }
     }
     PowerSite() { super(Properties.of().mapColor(MapColor.STONE).strength(6, 24)); }
+    @Override protected MapCodec<? extends BaseEntityBlock> codec() { return MapCodec.unit(this); }
     @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new Base(pos, state); }
-    @Override public ItemStack getCloneItemStack(BlockGetter level, BlockPos pos, BlockState state) {
+    @Override public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
         return new ItemStack(Vegetation.block("monolithstone"));
     }
     static boolean form(Level level, BlockPos pos) {
@@ -86,14 +88,14 @@ final class PowerSite extends BaseEntityBlock {
         private int delay;
         private boolean valid;
         Base(BlockPos pos, BlockState state) { super(Storage.SITE.get(), pos, state); }
-        @Override public void load(CompoundTag tag) {
-            super.load(tag);
+        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.loadAdditional(tag, registries);
             shape = null;
             for (var variant : Shape.values()) if (variant.key().equals(tag.getString("Structure"))) shape = variant;
             valid = shape != null && tag.getBoolean("Valid");
         }
-        @Override protected void saveAdditional(CompoundTag tag) {
-            super.saveAdditional(tag);
+        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.saveAdditional(tag, registries);
             if (shape != null) tag.putString("Structure", shape.key());
             tag.putBoolean("Valid", valid);
         }

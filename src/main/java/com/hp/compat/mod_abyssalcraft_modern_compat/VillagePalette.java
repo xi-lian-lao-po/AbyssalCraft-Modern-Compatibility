@@ -1,6 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.BlockTags;
@@ -8,13 +8,14 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.*;
-import net.minecraftforge.registries.*;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 public final class VillagePalette extends StructureProcessor {
     public static final VillagePalette INSTANCE = new VillagePalette();
     static final DeferredRegister<StructureProcessorType<?>> PROCESSORS = DeferredRegister.create(Registries.STRUCTURE_PROCESSOR, Catalog.NS);
-    private static final RegistryObject<StructureProcessorType<VillagePalette>> TYPE =
-            PROCESSORS.register("darklands_village", () -> () -> Codec.unit(INSTANCE));
+    private static final DeferredHolder<StructureProcessorType<?>, StructureProcessorType<VillagePalette>> TYPE =
+            PROCESSORS.register("darklands_village", () -> () -> MapCodec.unit(INSTANCE));
 
     @Override protected StructureProcessorType<?> getType() { return TYPE.get(); }
 

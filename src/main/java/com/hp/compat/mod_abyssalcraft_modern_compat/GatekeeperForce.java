@@ -1,10 +1,11 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
-import java.util.function.Function;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.*;
 import net.minecraft.server.level.*;
 import net.minecraft.world.effect.*;
@@ -15,21 +16,19 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.material.PushReaction;
-import net.minecraft.world.level.portal.PortalInfo;
+import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.*;
-import net.minecraftforge.common.util.ITeleporter;
-import net.minecraftforge.entity.PartEntity;
-import net.minecraftforge.event.ForgeEventFactory;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.entity.PartEntity;
+import net.neoforged.neoforge.event.EventHooks;
 
 abstract class GatekeeperForce extends Entity {
     private static final ResourceKey<Level> DARK = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(GatewayRoute.WORLDS.get(4)));
-    private static ForgeConfigSpec.ConfigValue<List<? extends String>> blacklist;
+    private static ModConfigSpec.ConfigValue<List<? extends String>> blacklist;
     UUID source;
     float attackScale = 1;
 
-    static void configure(ForgeConfigSpec.Builder cfg) {
+    static void configure(ModConfigSpec.Builder cfg) {
         blacklist = cfg.defineListAllowEmpty("blackHoleBlacklist", List.<String>of(),
                 value -> value instanceof String id && ResourceLocation.tryParse(id) != null);
     }
@@ -43,7 +42,7 @@ abstract class GatekeeperForce extends Entity {
         setPos(point);
         level().addFreshEntity(this);
     }
-    @Override protected void defineSynchedData() {}
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {}
     @Override protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putInt("Elapsed", tickCount);
         tag.putFloat("AttackScale", attackScale);
@@ -76,16 +75,7 @@ abstract class GatekeeperForce extends Entity {
                 (rng.nextDouble() * 2 - 1) * spread, (rng.nextDouble() * 2 - 1) * spread);
         return delta.scale(intensity / Math.max(.0001, delta.lengthSqr()));
     }
-    private record Exit(Vec3 point) implements ITeleporter {
-        @Override public PortalInfo getPortalInfo(Entity e, ServerLevel destination, Function<ServerLevel, PortalInfo> vanilla) {
-            return new PortalInfo(point, Vec3.ZERO, e.getYRot(), e.getXRot());
-        }
-        @Override public Entity placeEntity(Entity e, ServerLevel from, ServerLevel to, float yaw, Function<Boolean, Entity> place) {
-            return place.apply(false);
-        }
-    }
     static void transfer(LivingEntity living, ServerLevel world, boolean scatter) {
-        if (!living.canChangeDimensions()) return;
         if (scatter && living.isOnPortalCooldown()) {
             living.setPortalCooldown();
             return;
@@ -104,14 +94,17 @@ abstract class GatekeeperForce extends Entity {
                 }
             }
         }
-        if (target == null) return;
+        if (target == null || !living.canChangeDimensions(world, target)) return;
         int delay = living instanceof Player ? SurfaceOres.PORTAL_COOLDOWN.get() : living.getDimensionChangingDelay();
         Vec3 point = new Vec3(scatter ? rng.nextInt(100) : living.getBlockX(), 80, scatter ? rng.nextInt(100) : living.getBlockZ());
         Entity result;
         if (target == world) {
             living.teleportTo(point.x, point.y, point.z);
             result = living;
-        } else result = living.changeDimension(target, new Exit(point));
+        } else {
+            result = living.changeDimension(new DimensionTransition(target, point, Vec3.ZERO,
+                    living.getYRot(), living.getXRot(), DimensionTransition.DO_NOTHING));
+        }
         if (result instanceof LivingEntity moved) {
             moved.setPortalCooldown(delay);
             moved.setDeltaMovement(Vec3.ZERO);
@@ -121,7 +114,7 @@ abstract class GatekeeperForce extends Entity {
     }
     static void disturb(ServerLevel world, Entity center, LivingEntity owner, int radius, boolean randomize) {
         BlockPos origin = center.blockPosition();
-        if (!ForgeEventFactory.getMobGriefingEvent(world, owner)
+        if (!EventHooks.canEntityGrief(world, owner)
                 || randomize && !world.hasChunksAt(origin.offset(-32, -32, -32), origin.offset(32, 32, 32))) return;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++)
@@ -131,10 +124,10 @@ abstract class GatekeeperForce extends Entity {
                 if (state.isAir() || randomize && world.getRandom().nextInt(10) != 0
                         || state.hasBlockEntity() || state.getDestroySpeed(world, cursor) < 0
                         || state.getBlock().getExplosionResistance() >= 600000) continue;
-                var id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
-                if (id != null && id.getNamespace().equals(Catalog.NS) && id.getPath().startsWith("ritual")) continue;
+                var id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+                if (id.getNamespace().equals(Catalog.NS) && id.getPath().startsWith("ritual")) continue;
                 BlockPos pos = cursor.immutable();
-                if (!state.canEntityDestroy(world, pos, owner) || !ForgeEventFactory.onEntityDestroyBlock(owner, pos, state)) continue;
+                if (!state.canEntityDestroy(world, pos, owner) || !EventHooks.onEntityDestroyBlock(owner, pos, state)) continue;
                 if (!randomize || state.getBlock() instanceof LiquidBlock) world.removeBlock(pos, false);
                 else FallingBlockEntity.fall(world, pos, state);
             }
@@ -199,7 +192,7 @@ abstract class GatekeeperForce extends Entity {
             setDeltaMovement(Vec3.ZERO);
             if (elapsed != -32768) elapsed++;
             if (!level().isClientSide && elapsed >= lifespan) {
-                int extra = ForgeEventFactory.onItemExpire(this, stack);
+                int extra = EventHooks.onItemExpire(this);
                 if (extra < 0) discard();
                 else lifespan += extra;
             }

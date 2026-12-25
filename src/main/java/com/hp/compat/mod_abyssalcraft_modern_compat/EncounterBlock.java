@@ -1,6 +1,7 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -16,16 +17,16 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.*;
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 final class EncounterBlock extends Block implements EntityBlock {
-    private static ForgeConfigSpec.IntValue playerRange, limit, interval, searchRange;
+    private static ModConfigSpec.IntValue playerRange, limit, interval, searchRange;
     private static final VoxelShape SOFT = box(0, 0, 0, 16, 13.6, 16);
     private final String target;
     private final int radius;
     private final boolean biomass;
 
-    static void configure(ForgeConfigSpec.Builder cfg) {
+    static void configure(ModConfigSpec.Builder cfg) {
         playerRange = cfg.defineInRange("biomassPlayerDistance", 16, 5, 48);
         limit = cfg.defineInRange("biomassMaxSpawn", 6, 1, 10);
         interval = cfg.defineInRange("biomassCooldown", 400, 40, 1200);
@@ -51,7 +52,7 @@ final class EncounterBlock extends Block implements EntityBlock {
     @Override public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return biomass ? SOFT : Shapes.empty();
     }
-    @Override public ItemStack getCloneItemStack(BlockGetter world, BlockPos pos, BlockState state) {
+    @Override public ItemStack getCloneItemStack(LevelReader world, BlockPos pos, BlockState state) {
         return biomass ? new ItemStack(this) : ItemStack.EMPTY;
     }
     @Override public void entityInside(BlockState state, Level world, BlockPos pos, Entity entity) {
@@ -79,14 +80,14 @@ final class EncounterBlock extends Block implements EntityBlock {
 
         Trigger(BlockPos pos, BlockState state) { super(Storage.ENCOUNTER.get(), pos, state); }
 
-        @Override protected void saveAdditional(CompoundTag tag) {
-            super.saveAdditional(tag);
+        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.saveAdditional(tag, registries);
             tag.putInt("Cooldown", cooldown);
             tag.putInt("SpawnedShoggoths", spawned);
         }
 
-        @Override public void load(CompoundTag tag) {
-            super.load(tag);
+        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.loadAdditional(tag, registries);
             cooldown = Math.max(0, tag.getInt("Cooldown"));
             spawned = Math.max(0, tag.getInt("SpawnedShoggoths"));
         }
@@ -127,7 +128,7 @@ final class EncounterBlock extends Block implements EntityBlock {
                     soft ? mob.getXRot() : 10F);
             if (soft && at.getY() >= worldPosition.getY()+15)
                 mob.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 10, 100));
-            mob.finalizeSpawn(world, world.getCurrentDifficultyAt(worldPosition), MobSpawnType.SPAWNER, null, null);
+            mob.finalizeSpawn(world, world.getCurrentDifficultyAt(worldPosition), MobSpawnType.SPAWNER, null);
             return world.addFreshEntity(mob);
         }
 

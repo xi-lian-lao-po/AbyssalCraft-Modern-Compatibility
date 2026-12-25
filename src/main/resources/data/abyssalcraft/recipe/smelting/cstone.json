@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "item": "abyssalcraft:cstone"
+  },
+  "result": {
+    "id": "abyssalcraft:cbrick"
+  },
+  "experience": 0.1,
+  "cookingtime": 200
+}

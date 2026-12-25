@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#c:cobblestones",
+      "required": false
+    },
+    "minecraft:mossy_cobblestone",
+    "abyssalcraft:darkstone_cobble",
+    "abyssalcraft:dreadstonecobblestone",
+    "abyssalcraft:abyssalnitecobblestone",
+    "abyssalcraft:coraliumcobblestone"
+  ]
+}

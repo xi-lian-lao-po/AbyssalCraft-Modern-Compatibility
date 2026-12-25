@@ -18,7 +18,7 @@ final class DreadedCharge extends AbstractHurtingProjectile {
     private float damage = 4;
     DreadedCharge(EntityType<? extends DreadedCharge> type, Level world) { super(type, world); }
     DreadedCharge(Mob owner, Vec3 delta) {
-        super(AbyssalMobs.CHARGE.get(), owner, delta.x, delta.y, delta.z, owner.level());
+        super(AbyssalMobs.CHARGE.get(), owner, delta, owner.level());
         damage = (float)(owner.getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * 4 / 15);
     }
     @Override protected boolean shouldBurn() { return false; }
@@ -43,7 +43,7 @@ final class DreadedCharge extends AbstractHurtingProjectile {
             contact.getEntity().invulnerableTime = 0;
         }
         var cloud = new AreaEffectCloud(world, getX(), getY(), getZ());
-        cloud.addEffect(new MobEffectInstance(Afflictions.DREAD.get(), 400));
+        cloud.addEffect(new MobEffectInstance(Afflictions.DREAD, 400));
         cloud.setRadius(2);
         cloud.setDuration(200 + random.nextInt(200));
         cloud.setRadiusPerTick(1F / cloud.getDuration());

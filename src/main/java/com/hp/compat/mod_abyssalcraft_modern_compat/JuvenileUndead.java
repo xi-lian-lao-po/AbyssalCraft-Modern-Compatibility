@@ -1,6 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import java.util.UUID;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.*;
@@ -17,18 +17,18 @@ import net.minecraft.world.level.block.state.BlockState;
 
 abstract class JuvenileUndead extends ArmedUndead {
     private static final EntityDataAccessor<Boolean> CHILD = SynchedEntityData.defineId(JuvenileUndead.class, EntityDataSerializers.BOOLEAN);
-    private static final AttributeModifier SPEED = new AttributeModifier(UUID.fromString("b9766b59-9566-4402-bc1f-2ee2a276d836"),
-            "Baby speed boost", 0.5, AttributeModifier.Operation.MULTIPLY_BASE);
-    protected static final AttributeModifier HOLIDAY = new AttributeModifier(UUID.fromString("648d7064-6a60-4f59-8abe-c2c23a6dd7a9"),
-            "Halloween attack boost", 3.0, AttributeModifier.Operation.ADDITION);
+    private static final AttributeModifier SPEED = new AttributeModifier(ResourceLocation.fromNamespaceAndPath(Catalog.NS, "baby_speed_boost"),
+            0.5, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+    protected static final AttributeModifier HOLIDAY = new AttributeModifier(ResourceLocation.fromNamespaceAndPath(Catalog.NS, "halloween_attack_boost"),
+            3.0, AttributeModifier.Operation.ADD_VALUE);
     protected record Group(boolean baby) implements SpawnGroupData {}
     protected boolean initialized;
 
     JuvenileUndead(EntityType<? extends JuvenileUndead> type, Level level) { super(type, level); }
 
-    @Override protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(CHILD, false);
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(CHILD, false);
     }
 
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
@@ -41,7 +41,7 @@ abstract class JuvenileUndead extends ArmedUndead {
         entityData.set(CHILD, baby);
         if (!level().isClientSide) {
             var speed = getAttribute(Attributes.MOVEMENT_SPEED);
-            speed.removeModifier(SPEED);
+            speed.removeModifier(SPEED.id());
             if (baby) speed.addTransientModifier(SPEED);
         }
     }

@@ -9,7 +9,6 @@ import net.minecraft.world.entity.player.*;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.network.NetworkHooks;
 
 final class Tome extends Item implements PotentialItem.Transporter {
     static final List<String> BOOKS = List.of("necronomicon", "necronomicon_cor", "necronomicon_dre", "necronomicon_omt", "abyssalnomicon");
@@ -26,7 +25,7 @@ final class Tome extends Item implements PotentialItem.Transporter {
         store(stack, capacity(stack));
         return stack;
     }
-    @Override public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
+    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         lines.add(Component.literal((int)energy(stack) + " / " + capacity(stack) + " PE"));
     }
     @Override public InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context) {
@@ -56,7 +55,7 @@ final class Tome extends Item implements PotentialItem.Transporter {
                 visible.set(i);
                 if (tier >= page.tier && Knowledge.known(server, page.condition)) unlocked.set(i);
             }
-            NetworkHooks.openScreen(server, new SimpleMenuProvider((id, inv, target) ->
+            server.openMenu(new SimpleMenuProvider((id, inv, target) ->
                     new Reader(id, inv, hand, tier, visible, unlocked), book.getHoverName()), buf -> {
                 buf.writeEnum(hand);
                 buf.writeVarInt(tier);
@@ -130,7 +129,7 @@ final class Tome extends Item implements PotentialItem.Transporter {
         @Override public ItemStack quickMoveStack(Player player, int slot) { return ItemStack.EMPTY; }
         @Override public boolean clickMenuButton(Player player, int id) {
             if (id != 0 || !stillValid(player) || !(player instanceof ServerPlayer server) || !(original.getItem() instanceof Tome)) return false;
-            NetworkHooks.openScreen(server, new SimpleMenuProvider((next, inv, user) -> new SpellMenu(next, inv, hand),
+            server.openMenu(new SimpleMenuProvider((next, inv, user) -> new SpellMenu(next, inv, hand),
                     Component.translatable("necronomicon.inscribe")), data -> data.writeEnum(hand));
             return true;
         }

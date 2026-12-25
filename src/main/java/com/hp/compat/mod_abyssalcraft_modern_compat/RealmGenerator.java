@@ -1,6 +1,7 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -22,13 +23,15 @@ import net.minecraft.world.level.chunk.*;
 import net.minecraft.world.level.levelgen.*;
 import net.minecraft.world.level.levelgen.blending.Blender;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.registries.DeferredRegister;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
 import static com.hp.compat.mod_abyssalcraft_modern_compat.TerrainNoise.*;
 
 final class RealmGenerator extends ChunkGenerator {
-    private static final Codec<RealmGenerator> CODEC = RecordCodecBuilder.create(i -> i.group(
-            Regions.CODEC.fieldOf("biome_source").forGetter(g -> g.regions),
+    private static final MapCodec<RealmGenerator> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
+            Regions.CODEC.codec().fieldOf("biome_source").forGetter(g -> g.regions),
             NoiseGeneratorSettings.CODEC.fieldOf("carving_settings").forGetter(g -> g.settings)
     ).apply(i, RealmGenerator::new));
 
@@ -39,7 +42,7 @@ final class RealmGenerator extends ChunkGenerator {
         var sources = DeferredRegister.create(Registries.BIOME_SOURCE, Catalog.NS);
         sources.register("realm", () -> Regions.CODEC);
         sources.register(bus);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.level.LevelEvent.Load event) -> {
+        NeoForge.EVENT_BUS.addListener((LevelEvent.Load event) -> {
             if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel world
                     && world.getChunkSource().getGenerator() instanceof RealmGenerator generator && generator.realm != OMOTHOL) {
                 var surface = world.getServer().overworld().getChunkSource().getGenerator();
@@ -50,7 +53,7 @@ final class RealmGenerator extends ChunkGenerator {
     }
 
     private static final class Regions extends BiomeSource {
-        static final Codec<Regions> CODEC = RecordCodecBuilder.create(i -> i.group(
+        static final MapCodec<Regions> CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
                 Codec.intRange(1, 4).fieldOf("realm").forGetter(b -> b.realm),
                 Biome.CODEC.listOf().fieldOf("biomes").forGetter(b -> b.values)
         ).apply(i, Regions::new));
@@ -63,7 +66,7 @@ final class RealmGenerator extends ChunkGenerator {
             this.realm = realm;
             values = List.copyOf(entries);
         }
-        @Override protected Codec<Regions> codec() { return CODEC; }
+        @Override protected MapCodec<Regions> codec() { return CODEC; }
         @Override protected Stream<Holder<Biome>> collectPossibleBiomes() { return values.stream(); }
         @Override public Holder<Biome> getNoiseBiome(int x, int y, int z, Climate.Sampler sampler) {
             return values.get(realm == DREAD && noise != null ? noise.layers.biome(x, z) : 0);
@@ -103,7 +106,7 @@ final class RealmGenerator extends ChunkGenerator {
         return super.createState(sets, state, seed);
     }
 
-    @Override protected Codec<RealmGenerator> codec() { return CODEC; }
+    @Override protected MapCodec<RealmGenerator> codec() { return CODEC; }
     @Override public int getMinY() { return 0; }
     @Override public int getGenDepth() { return 256; }
     @Override public net.minecraft.util.random.WeightedRandomList<MobSpawnSettings.SpawnerData> getMobsAt(
@@ -125,7 +128,7 @@ final class RealmGenerator extends ChunkGenerator {
         return grid.solid(x, y, z) ? rock : y < 63 ? basin : AIR;
     }
 
-    @Override public CompletableFuture<ChunkAccess> fillFromNoise(Executor executor, Blender blender, RandomState state,
+    @Override public CompletableFuture<ChunkAccess> fillFromNoise(Blender blender, RandomState state,
             StructureManager structures, ChunkAccess chunk) {
         return CompletableFuture.supplyAsync(() -> {
             var pos = chunk.getPos();
@@ -143,7 +146,7 @@ final class RealmGenerator extends ChunkGenerator {
                 }
             }
             return chunk;
-        }, executor);
+        }, net.minecraft.Util.backgroundExecutor());
     }
 
     @Override public void buildSurface(WorldGenRegion region, StructureManager structures, RandomState random, ChunkAccess chunk) {

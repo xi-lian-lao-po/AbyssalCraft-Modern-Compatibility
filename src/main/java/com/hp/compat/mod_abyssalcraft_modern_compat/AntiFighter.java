@@ -22,9 +22,9 @@ abstract class AntiFighter extends ArmedUndead {
     private boolean initialized;
     AntiFighter(EntityType<? extends AntiFighter> type, Level level) { super(type, level); }
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
-            SpawnGroupData group, CompoundTag tag) {
+            SpawnGroupData group) {
         if (initialized) return group;
-        var result = super.finalizeSpawn(world, difficulty, reason, group, tag);
+        var result = super.finalizeSpawn(world, difficulty, reason, group);
         initialized = true;
         boolean hard = AbyssalMobs.hardcore.get();
         boolean archer = this instanceof Archer;
@@ -36,7 +36,7 @@ abstract class AntiFighter extends ArmedUndead {
         } else {
             populateDefaultEquipmentSlots(random, difficulty);
             if (archer) setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
-            populateDefaultEquipmentEnchantments(random, difficulty);
+            populateDefaultEquipmentEnchantments(world, random, difficulty);
         }
         setCanPickUpLoot(hard || (archer ? random.nextFloat() < .55F * difficulty.getSpecialMultiplier() : AbyssalMobs.antiLoot.get()));
         applyHoliday(null);
@@ -53,8 +53,6 @@ abstract class AntiFighter extends ArmedUndead {
 
     static final class Mirror extends AntiFighter {
         Mirror(EntityType<? extends Mirror> type, Level level) { super(type, level); }
-        @Override public boolean canBreatheUnderwater() { return false; }
-        @Override public MobType getMobType() { return MobType.UNDEFINED; }
         @Override protected void registerGoals() {
             goalSelector.addGoal(0, new FloatGoal(this));
             goalSelector.addGoal(2, new MeleeAttackGoal(this, .35, true));
@@ -92,23 +90,22 @@ abstract class AntiFighter extends ArmedUndead {
             targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Skeleton.class, true));
             targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, Player.class, true));
         }
-        @Override public double getMyRidingOffset() { return -.35; }
         @Override public void rideTick() {
             super.rideTick();
             if (getVehicle() instanceof PathfinderMob mount) yBodyRot = mount.yBodyRot;
         }
         @Override public void performRangedAttack(LivingEntity target, float strength) {
-            var arrow = new Arrow(level(), this);
+            var weapon = getMainHandItem();
+            var arrow = new Arrow(level(), this, new ItemStack(Items.ARROW), weapon.isEmpty() ? null : weapon);
             double x = target.getX() - getX(), z = target.getZ() - getZ();
             double y = target.getBoundingBox().minY + target.getBbHeight() / 3 - arrow.getY();
             int difficulty = level().getDifficulty().getId();
             arrow.shoot(x, y + Math.sqrt(x * x + z * z) * .2F, z, 1.6F, 14 - difficulty * 4);
-            int power = EnchantmentHelper.getEnchantmentLevel(Enchantments.POWER_ARROWS, this);
-            int punch = EnchantmentHelper.getEnchantmentLevel(Enchantments.PUNCH_ARROWS, this);
+            int power = EnchantmentsAC.level(weapon, Enchantments.POWER);
             double base = getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue();
             arrow.setBaseDamage(strength * base + random.nextGaussian() * .25 + difficulty * .11F + (power > 0 ? power * .5 + .5 : 0));
-            if (punch > 0) arrow.setKnockback(punch);
-            if (EnchantmentHelper.getEnchantmentLevel(Enchantments.FLAMING_ARROWS, this) > 0) arrow.setSecondsOnFire(100);
+            // 1.21.1 击退由箭矢携带的 weapon 物品组件（Enchantments.PUNCH）自动结算。
+            if (EnchantmentsAC.level(weapon, Enchantments.FLAME) > 0) arrow.igniteForSeconds(100);
             playSound(SoundEvents.SKELETON_SHOOT, 1, 1 / (random.nextFloat() * .4F + .8F));
             level().addFreshEntity(arrow);
         }

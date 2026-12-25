@@ -20,10 +20,12 @@ final class LegacyLoot {
         for (var raw : loot.getAsJsonArray("pools")) {
             var pool = raw.getAsJsonObject();
             if (pool.has("conditions")) for (var value : pool.getAsJsonArray("conditions"))
-                qualify(value.getAsJsonObject(), "condition");
+                convertCondition(value.getAsJsonObject());
             for (var value : pool.getAsJsonArray("entries")) {
                 var entry = value.getAsJsonObject();
                 qualify(entry, "type");
+                if (entry.has("conditions")) for (var cond : entry.getAsJsonArray("conditions"))
+                    convertCondition(cond.getAsJsonObject());
                 if (entry.has("name") && entry.get("name").getAsString().equals("minecraft:wool")) {
                     var operations = entry.getAsJsonArray("functions");
                     var data = operations.get(0).getAsJsonObject();
@@ -44,6 +46,11 @@ final class LegacyLoot {
                 for (var function : entry.getAsJsonArray("functions")) {
                     var op = function.getAsJsonObject();
                     qualify(op, "function");
+                    // 1.21.1 移除 looting_enchant，迁移为 enchanted_count_increase。
+                    if (op.get("function").getAsString().equals("minecraft:looting_enchant")) {
+                        op.addProperty("function", "minecraft:enchanted_count_increase");
+                        op.addProperty("enchantment", "minecraft:looting");
+                    }
                     if (op.has("count") && op.get("count").isJsonObject())
                         op.getAsJsonObject("count").addProperty("type", "minecraft:uniform");
                 }
@@ -51,6 +58,24 @@ final class LegacyLoot {
         }
         return loot.toString().getBytes(StandardCharsets.UTF_8);
     }
+
+    private static void convertCondition(JsonObject cond) {
+        qualify(cond, "condition");
+        // 1.21.1 移除 random_chance_with_looting，迁移为 random_chance_with_enchanted_bonus。
+        if (cond.get("condition").getAsString().equals("minecraft:random_chance_with_looting")) {
+            float base = cond.remove("chance").getAsFloat();
+            float mult = cond.remove("looting_multiplier").getAsFloat();
+            cond.addProperty("condition", "minecraft:random_chance_with_enchanted_bonus");
+            cond.addProperty("enchantment", "minecraft:looting");
+            cond.addProperty("unenchanted_chance", base);
+            var linear = new JsonObject();
+            linear.addProperty("type", "minecraft:linear");
+            linear.addProperty("base", base + mult);
+            linear.addProperty("per_level_above_first", mult);
+            cond.add("enchanted_chance", linear);
+        }
+    }
+
     private static void qualify(JsonObject value, String key) {
         String id = value.get(key).getAsString();
         if (!id.contains(":")) value.addProperty(key, "minecraft:" + id);

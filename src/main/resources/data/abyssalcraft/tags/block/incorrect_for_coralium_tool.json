@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "#abyssalcraft:needs_dreadium_tool",
+    "#abyssalcraft:needs_ethaxium_tool"
+  ]
+}

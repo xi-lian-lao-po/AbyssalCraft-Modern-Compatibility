@@ -1,14 +1,16 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.alchemy.*;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.TagsUpdatedEvent;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.event.furnace.FurnaceFuelBurnTimeEvent;
 
 final class CrystalRecipes {
     record Products(ItemStack first, ItemStack second, float experience) {
@@ -25,8 +27,8 @@ final class CrystalRecipes {
     private static Item item(String name) {
         if (name.equals("-")) return Items.AIR;
         var key = ResourceLocation.parse(name);
-        if (!ForgeRegistries.ITEMS.containsKey(key)) throw new IllegalArgumentException("Unregistered crystallizer item: " + name);
-        return ForgeRegistries.ITEMS.getValue(key);
+        if (!BuiltInRegistries.ITEM.containsKey(key)) throw new IllegalArgumentException("Unregistered crystallizer item: " + name);
+        return BuiltInRegistries.ITEM.get(key);
     }
     private static TagKey<Item> tag(String name) { return TagKey.create(Registries.ITEM, ResourceLocation.parse(name)); }
     static void prepare() {
@@ -41,7 +43,7 @@ final class CrystalRecipes {
             if (!v[0].equals("classic")) MODERN.add(v[1], outputs);
             if (!v[0].equals("rework")) CLASSIC.add(v[1], outputs);
         }
-        MinecraftForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> {
+        NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> {
             if (event.shouldUpdateStaticData()) {
                 var extra = new Table();
                 CompatMessages.resolve(false,extra::add);
@@ -51,7 +53,7 @@ final class CrystalRecipes {
             }
         });
     }
-    static void classicFuel(net.minecraftforge.event.furnace.FurnaceFuelBurnTimeEvent event) {
+    static void classicFuel(FurnaceFuelBurnTimeEvent event) {
         if (!ModuleOption.enabled("crystalRework") && (event.getItemStack().is(CRYSTALS) || CompatMessages.crystals.contains(event.getItemStack().getItem()))) event.setBurnTime(1000);
     }
     static int fuel(ItemStack stack) {
@@ -79,7 +81,7 @@ final class CrystalRecipes {
         var override = extra.direct.get(stack.getItem());
         if (override != null) return override;
         for (var entry : extra.tagged.entrySet()) if (stack.is(entry.getKey())) return entry.getValue();
-        if (stack.is(Items.POTION)) return PotionUtils.getPotion(stack) == Potions.WATER ? table.water : null;
+        if (stack.is(Items.POTION)) return stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).is(Potions.WATER) ? table.water : null;
         var item = stack.getItem();
         var direct = table.direct.get(item);
         if (direct != null) return direct;

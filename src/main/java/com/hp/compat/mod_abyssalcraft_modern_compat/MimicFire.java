@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 final class MimicFire extends FireBlock {
     private static final Direction[] BURN_ORDER = {Direction.EAST, Direction.WEST, Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH};
 
-    MimicFire() { super(Properties.copy(Blocks.FIRE).noLootTable()); }
+    MimicFire() { super(Properties.ofFullCopy(Blocks.FIRE).noLootTable()); }
     @Override public String getDescriptionId() { return Blocks.FIRE.getDescriptionId(); }
     @Override public boolean isBurning(BlockState state, BlockGetter world, BlockPos pos) { return true; }
     @Override public BlockState updateShape(BlockState state, Direction face, BlockState neighbor, LevelAccessor world,

@@ -25,7 +25,7 @@ final class ProcessingScreen extends AbstractContainerScreen<ProcessingMenu> {
         graphics.blit(background, leftPos + 79, topPos + 34, 176, 14, menu.width() + 1, 16);
     }
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics);
+        renderBackground(graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);
     }

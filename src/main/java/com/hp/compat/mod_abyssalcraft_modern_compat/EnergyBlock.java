@@ -1,5 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
+import com.mojang.serialization.MapCodec;
 import java.util.List;
 import net.minecraft.core.*;
 import net.minecraft.network.chat.Component;
@@ -36,6 +37,7 @@ class EnergyBlock extends BaseEntityBlock {
             default -> box(4, 0, 4, 12, 16, 12);
         };
     }
+    @Override protected MapCodec<? extends BaseEntityBlock> codec() { return MapCodec.unit(this); }
     @Override public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext ctx) { return shape; }
     @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new EnergyNode(pos, state); }
@@ -46,30 +48,37 @@ class EnergyBlock extends BaseEntityBlock {
     @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof EnergyNode node && stack.getItem() instanceof Portable portable) {
             node.receive(portable.energy(stack));
-            if (node.rending != null && stack.hasTag()) node.rending.read(stack.getTag());
-            if (node.sacrifice != null && stack.hasTag()) {
-                node.sacrifice.read(stack.getTag());
+            var data = StackData.read(stack);
+            if (node.rending != null && !data.isEmpty()) node.rending.read(data);
+            if (node.sacrifice != null && !data.isEmpty()) {
+                node.sacrifice.read(data);
                 node.setChanged();
                 node.syncDisplay();
             }
-            if (stack.hasCustomHoverName()) node.setCustomName(stack.getHoverName());
         }
     }
-    @Override public InteractionResult use(BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    @Override protected ItemInteractionResult useItemOn(ItemStack held, BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (world.getBlockEntity(pos) instanceof EnergyNode node && node.displayItem() && node.getItem(0).isEmpty() && !held.isEmpty()) {
+            if (!world.isClientSide) {
+                node.setItem(0, held.split(1));
+                node.syncDisplay();
+                world.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.5F,
+                        1 + world.random.nextFloat() - world.random.nextFloat() * 0.2F);
+            }
+            return ItemInteractionResult.sidedSuccess(world.isClientSide);
+        }
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    }
+    @Override protected InteractionResult useWithoutItem(BlockState state, Level world, BlockPos pos, Player player, BlockHitResult hit) {
         if (!(world.getBlockEntity(pos) instanceof EnergyNode node)) return InteractionResult.PASS;
         if (spec.kind().equals("container") || spec.kind().equals("rending")) {
             if (!world.isClientSide) player.openMenu(node);
         } else if (spec.kind().equals("relay")) {
             if (!world.isClientSide) world.setBlockAndUpdate(pos, state.cycle(FACING));
-        } else if (node.displayItem()) {
-            ItemStack held = player.getItemInHand(hand);
-            if (node.getItem(0).isEmpty() && held.isEmpty()) return InteractionResult.PASS;
+        } else if (node.displayItem() && !node.getItem(0).isEmpty()) {
             if (!world.isClientSide) {
-                if (node.getItem(0).isEmpty()) node.setItem(0, held.split(1));
-                else {
-                    if (!player.getInventory().add(node.getItem(0))) return InteractionResult.FAIL;
-                    node.setItem(0, ItemStack.EMPTY);
-                }
+                if (!player.getInventory().add(node.getItem(0))) return InteractionResult.FAIL;
+                node.setItem(0, ItemStack.EMPTY);
                 node.syncDisplay();
                 world.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, 0.5F,
                         1 + world.random.nextFloat() - world.random.nextFloat() * 0.2F);
@@ -125,8 +134,8 @@ class EnergyBlock extends BaseEntityBlock {
             store(stack, spec.capacity());
             return stack;
         }
-        @Override public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
-            super.appendHoverText(stack, level, lines, flag);
+        @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+            super.appendHoverText(stack, context, lines, flag);
             lines.add(Component.literal((int)energy(stack) + "/" + spec.capacity() + " PE"));
             if (spec.kind().equals("rending")) {
                 for (var channel : RendingStaff.Channel.values())

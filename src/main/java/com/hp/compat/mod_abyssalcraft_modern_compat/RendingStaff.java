@@ -9,8 +9,8 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.entity.PartEntity;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.entity.PartEntity;
 
 class RendingStaff extends Item {
     private final int tier;
@@ -35,10 +35,10 @@ class RendingStaff extends Item {
         }
 
         int capacity() { return this == SHADOW ? 200 : 100; }
-        int energy(ItemStack stack) { return stack.hasTag() ? stack.getTag().getInt(key) : 0; }
+        int energy(ItemStack stack) { return StackData.getInt(stack, key); }
         ItemStack reward() { return Materials.items.get(output).get().getDefaultInstance(); }
         boolean matches(LivingEntity mob) {
-            boolean shadow = mob.getMobType() == EnchantmentsAC.SHADOW || Afflictions.listed(mob, "shadow_entities");
+            boolean shadow = EnchantmentsAC.isShadow(mob) || Afflictions.listed(mob, "shadow_entities");
             if (this == SHADOW) return shadow;
             return (this != OMOTHOL || !shadow) && mob.level().dimension().location().toString().equals(dimension)
                     && Afflictions.listed(mob, kind);
@@ -46,11 +46,11 @@ class RendingStaff extends Item {
     }
 
     int amount(ItemStack stack) {
-        return tier + Math.min(3, Math.max(0, stack.getEnchantmentLevel(EnchantmentsAC.SAPPING.get())));
+        return tier + Math.min(3, Math.max(0, EnchantmentsAC.level(stack, EnchantmentsAC.SAPPING)));
     }
     @Override public int getEnchantmentValue() { return tier * 5; }
     @Override public boolean isEnchantable(ItemStack stack) { return true; }
-    @Override public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
+    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         for (var channel : Channel.values())
             lines.add(Component.translatable(channel.translation).append(": " + channel.energy(stack) + "/" + channel.capacity()));
     }
@@ -64,7 +64,7 @@ class RendingStaff extends Item {
             if (!channel.matches(mob)) continue;
             if (!success && !hit.hurt(player.damageSources().playerAttack(player), amount)) return false;
             success = true;
-            stack.getOrCreateTag().putInt(channel.key, channel.energy(stack) + amount);
+            StackData.putInt(stack, channel.key, channel.energy(stack) + amount);
         }
         return success;
     }
@@ -74,7 +74,7 @@ class RendingStaff extends Item {
         if (!level.isClientSide) {
             for (Channel channel : Channel.values()) {
                 if (channel.energy(stack) < channel.capacity()) continue;
-                stack.getOrCreateTag().putInt(channel.key, 0);
+                StackData.putInt(stack, channel.key, 0);
                 player.getInventory().placeItemBackInInventory(channel.reward());
             }
             Vec3 eye = player.getEyePosition();
@@ -86,7 +86,7 @@ class RendingStaff extends Item {
                 Entity hit = trace.getEntity();
                 Set<Integer> seen = new HashSet<>();
                 int amount = amount(stack);
-                if (drain(player, hit, stack, amount, seen) && stack.getEnchantmentLevel(EnchantmentsAC.MULTI.get()) == 1) {
+                if (drain(player, hit, stack, amount, seen) && EnchantmentsAC.level(stack, EnchantmentsAC.MULTI) == 1) {
                     for (Entity other : level.getEntities(hit, hit.getBoundingBox().inflate(3)))
                         drain(player, other, stack, amount, seen);
                 }

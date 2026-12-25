@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "item": "abyssalcraft:abypcorore"
+  },
+  "result": {
+    "id": "abyssalcraft:cpearl"
+  },
+  "experience": 3,
+  "cookingtime": 200
+}

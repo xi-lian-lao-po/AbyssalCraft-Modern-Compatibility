@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:smelting",
+  "neoforge:conditions": [
+    {
+      "type": "abyssalcraft:module",
+      "option": "foodstuff"
+    }
+  ],
+  "ingredient": {
+    "item": "minecraft:egg"
+  },
+  "result": {
+    "id": "abyssalcraft:friedegg"
+  },
+  "experience": 0,
+  "cookingtime": 200
+}

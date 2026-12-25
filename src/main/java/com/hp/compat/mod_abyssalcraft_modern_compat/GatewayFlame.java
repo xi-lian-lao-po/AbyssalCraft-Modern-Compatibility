@@ -3,7 +3,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 import net.minecraft.core.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent.LeftClickBlock;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.level.*;
@@ -18,7 +18,7 @@ final class GatewayFlame extends Block {
         if (face == null || event.getAction() != LeftClickBlock.Action.START || player.isSpectator()) return;
         var world = event.getLevel();
         var pos = event.getPos().relative(face);
-        if (!player.canReach(event.getPos(), 1.5) || !world.hasChunkAt(pos)) return;
+        if (!player.canInteractWithBlock(event.getPos(), 1.5) || !world.hasChunkAt(pos)) return;
         var fire = world.getBlockState(pos).getBlock();
         if (!(fire instanceof GatewayFlame || fire instanceof MimicFire) || !world.mayInteract(player, pos)
                 || !player.mayUseItemAt(pos, face, player.getMainHandItem())) return;
@@ -29,7 +29,7 @@ final class GatewayFlame extends Block {
     }
     private final int kind;
     GatewayFlame(int kind) {
-        super(Properties.copy(Blocks.FIRE).noLootTable());
+        super(Properties.ofFullCopy(Blocks.FIRE).noLootTable());
         this.kind = kind;
     }
     @Override public boolean isBurning(BlockState state, BlockGetter world, BlockPos pos) { return true; }
@@ -44,8 +44,8 @@ final class GatewayFlame extends Block {
         if (world.isClientSide || !(entity instanceof LivingEntity living)) return;
         if (kind == 2) living.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 100));
         else {
-            var plague = kind == 0 ? Afflictions.CORAL.get() : Afflictions.DREAD.get();
-            if (!plague.immune(living)) living.addEffect(new MobEffectInstance(plague, 100));
+            var plague = kind == 0 ? Afflictions.CORAL : Afflictions.DREAD;
+            if (!plague.get().immune(living)) living.addEffect(new MobEffectInstance(plague, 100));
         }
     }
     @Override public void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {

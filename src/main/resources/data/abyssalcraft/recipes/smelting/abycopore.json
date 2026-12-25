@@ -1,9 +1,0 @@
-{
-  "type": "minecraft:smelting",
-  "ingredient": {
-    "item": "abyssalcraft:abycopore"
-  },
-  "result": "abyssalcraft:copperingot",
-  "experience": 0.7,
-  "cookingtime": 200
-}

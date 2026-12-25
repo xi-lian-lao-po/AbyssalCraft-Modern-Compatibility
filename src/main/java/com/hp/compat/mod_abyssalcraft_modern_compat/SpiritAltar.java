@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.shapes.*;
-import net.minecraftforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 
 final class SpiritAltar extends Block implements EntityBlock {
     private static final VoxelShape SHAPE = box(2.4, 0, 2.4, 13.6, 10.4, 13.6);
@@ -42,15 +42,15 @@ final class SpiritAltar extends Block implements EntityBlock {
         private boolean enabled, scanned;
 
         Controller(BlockPos pos, BlockState state) { super(Storage.SPIRIT_ALTAR.get(), pos, state); }
-        @Override protected void saveAdditional(CompoundTag tag) {
-            super.saveAdditional(tag);
+        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.saveAdditional(tag, registries);
             tag.putBoolean("Enabled", enabled);
         }
-        @Override public void load(CompoundTag tag) {
-            super.load(tag);
+        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.loadAdditional(tag, registries);
             enabled = tag.getBoolean("Enabled");
         }
-        @Override public CompoundTag getUpdateTag() {
+        @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
             var tag = new CompoundTag();
             tag.putBoolean("Enabled", enabled);
             return tag;
@@ -94,7 +94,7 @@ final class SpiritAltar extends Block implements EntityBlock {
                     var tile = world.getBlockEntity(pos);
                     if (!SpiritRoute.allowed(tile)) continue;
                     if (display) {
-                        for (var plan : SpiritRoute.routes(SpiritRoute.settings(tile))) {
+                        for (var plan : SpiritRoute.routes(world.registryAccess(), SpiritRoute.settings(tile))) {
                             long[] path = new long[plan.route().length + 1];
                             path[0] = pos.asLong();
                             System.arraycopy(plan.route(), 0, path, 1, plan.route().length);
@@ -117,7 +117,7 @@ final class SpiritAltar extends Block implements EntityBlock {
                 if (!SpiritRoute.allowed(tile)) continue;
                 var cfg = SpiritRoute.settings(tile);
                 if (!cfg.getBoolean("isRunning")) continue;
-                for (var plan : SpiritRoute.routes(cfg)) dispatch(world, tile, plan);
+                for (var plan : SpiritRoute.routes(world.registryAccess(), cfg)) dispatch(world, tile, plan);
             }
         }
 

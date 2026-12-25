@@ -2,17 +2,19 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.Clearable;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.enchantment.ProtectionEnchantment;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.*;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.neoforged.neoforge.event.EventHooks;
 
 final class CoreExplosion {
     private static final int RADIUS = 16;
@@ -22,7 +24,7 @@ final class CoreExplosion {
     static void detonate(ServerLevel world, OblivionCore.Primed source) {
         Vec3 center = source.position();
         var blast = new Explosion(world, source, center.x, center.y, center.z, RADIUS, false, Explosion.BlockInteraction.DESTROY);
-        if (ForgeEventFactory.onExplosionStart(world, blast)) return;
+        if (EventHooks.onExplosionStart(world, blast)) return;
         world.gameEvent(source, GameEvent.EXPLODE, center);
         BlockPos origin = source.blockPosition();
         Set<BlockPos> shell = new HashSet<>();
@@ -60,7 +62,8 @@ final class CoreExplosion {
         // 方块变化由区块系统同步，避免客户端再次清除方块或多次收到击退。
         for (var player : world.players()) if (player.distanceToSqr(center) < 4096)
             player.connection.send(new ClientboundExplodePacket(center.x, center.y, center.z, RADIUS, List.of(),
-                    blast.getHitPlayers().get(player)));
+                    blast.getHitPlayers().get(player), Explosion.BlockInteraction.DESTROY,
+                    ParticleTypes.EXPLOSION, ParticleTypes.EXPLOSION_EMITTER, SoundEvents.GENERIC_EXPLODE));
     }
 
     static void damage(ServerLevel world, Entity source, Explosion blast, int radius) {
@@ -68,18 +71,18 @@ final class CoreExplosion {
         int diameter = 2 * radius;
         int width = 2 * (diameter + 1);
         var entities = world.getEntities(source, AABB.ofSize(center, width, width, width));
-        ForgeEventFactory.onExplosionDetonate(world, blast, entities, diameter);
+        EventHooks.onExplosionDetonate(world, blast, entities, diameter);
         for (var entity : entities) {
-            if (entity.ignoreExplosion()) continue;
+            if (entity.ignoreExplosion(blast)) continue;
             double distance = Math.sqrt(entity.distanceToSqr(center)) / diameter;
             if (distance > 1) continue;
             Vec3 offset = new Vec3(entity.getX(), entity.getEyeY(), entity.getZ()).subtract(center);
             if (offset.lengthSqr() == 0) continue;
             Vec3 direction = offset.normalize();
             double force = 1 - distance;
-            entity.hurt(blast.getDamageSource(), (int)((force * force + force) * 3.5 * diameter + 1));
+            entity.hurt(Explosion.getDefaultDamageSource(world, source), (int)((force * force + force) * 3.5 * diameter + 1));
             double impulse = entity instanceof LivingEntity mob ?
-                    ProtectionEnchantment.getExplosionKnockbackAfterDampener(mob, force) : 1;
+                    force * (1.0 - mob.getAttributeValue(Attributes.EXPLOSION_KNOCKBACK_RESISTANCE)) : 1;
             entity.setDeltaMovement(entity.getDeltaMovement().add(direction.scale(impulse)));
             if (entity instanceof Player player && !player.isSpectator() && !(player.isCreative() && player.getAbilities().flying))
                 blast.getHitPlayers().put(player, direction.scale(force));

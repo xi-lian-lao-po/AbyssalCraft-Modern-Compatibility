@@ -1,20 +1,18 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import com.google.gson.JsonObject;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.*;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.fluids.FluidUtil;
-import net.minecraftforge.fluids.capability.IFluidHandler.FluidAction;
+import net.neoforged.neoforge.fluids.FluidUtil;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 
 final class FluidCrafting extends ShapedRecipe {
     FluidCrafting(ShapedRecipe base) {
-        super(base.getId(), base.getGroup(), base.category(), base.getWidth(), base.getHeight(), base.getIngredients(),
-                base.getResultItem(RegistryAccess.EMPTY), base.showNotification());
+        super(base.getGroup(), base.category(), base.pattern, base.getResultItem(RegistryAccess.EMPTY), base.showNotification());
     }
     @Override public RecipeSerializer<?> getSerializer() { return Storage.FLUID_CRAFTING.get(); }
     private static boolean match(Ingredient ingredient, ItemStack input) {
@@ -22,22 +20,22 @@ final class FluidCrafting extends ShapedRecipe {
         if (input.isEmpty()) return false;
         for (var sample : ingredient.getItems()) {
             var required = FluidUtil.getFluidContained(sample).orElse(null);
-            if (required == null) continue;
+            if (required == null || required.isEmpty()) continue;
             var fluid = FluidUtil.getFluidContained(input).orElse(null);
-            if (fluid != null && fluid.getFluid() == required.getFluid() && fluid.getAmount() == required.getAmount()) return true;
+            if (fluid != null && !fluid.isEmpty() && fluid.getFluid() == required.getFluid() && fluid.getAmount() == required.getAmount()) return true;
         }
         return false;
     }
-    @Override public boolean matches(CraftingContainer inv, Level level) {
-        for (int x = 0; x <= inv.getWidth() - getWidth(); x++)
-            for (int y = 0; y <= inv.getHeight() - getHeight(); y++)
+    @Override public boolean matches(CraftingInput inv, Level level) {
+        for (int x = 0; x <= inv.width() - getWidth(); x++)
+            for (int y = 0; y <= inv.height() - getHeight(); y++)
                 if (matchAt(inv, x, y, true) || matchAt(inv, x, y, false)) return true;
         return false;
     }
-    private boolean matchAt(CraftingContainer inv, int startX, int startY, boolean mirror) {
-        for (int slot = 0; slot < inv.getContainerSize(); slot++) {
-            int x = slot % inv.getWidth() - startX;
-            int y = slot / inv.getWidth() - startY;
+    private boolean matchAt(CraftingInput inv, int startX, int startY, boolean mirror) {
+        for (int slot = 0; slot < inv.size(); slot++) {
+            int x = slot % inv.width() - startX;
+            int y = slot / inv.width() - startY;
             if (x < 0 || x >= getWidth() || y < 0 || y >= getHeight()) {
                 if (!inv.getItem(slot).isEmpty()) return false;
             } else if (!match(getIngredients().get(y * getWidth() + (mirror ? getWidth() - 1 - x : x)), inv.getItem(slot)))
@@ -45,9 +43,9 @@ final class FluidCrafting extends ShapedRecipe {
         }
         return true;
     }
-    @Override public NonNullList<ItemStack> getRemainingItems(CraftingContainer inv) {
+    @Override public NonNullList<ItemStack> getRemainingItems(CraftingInput inv) {
         var leftovers = super.getRemainingItems(inv);
-        for (int slot = 0; slot < inv.getContainerSize(); slot++) {
+        for (int slot = 0; slot < inv.size(); slot++) {
             var stack = inv.getItem(slot);
             if (stack.isEmpty() || !leftovers.get(slot).isEmpty()) continue;
             var handler = FluidUtil.getFluidHandler(stack.copyWithCount(1)).orElse(null);
@@ -58,9 +56,11 @@ final class FluidCrafting extends ShapedRecipe {
         return leftovers;
     }
     static final class Codec implements RecipeSerializer<FluidCrafting> {
-        private final ShapedRecipe.Serializer vanilla = new ShapedRecipe.Serializer();
-        @Override public FluidCrafting fromJson(ResourceLocation id, JsonObject json) { return new FluidCrafting(vanilla.fromJson(id, json)); }
-        @Override public FluidCrafting fromNetwork(ResourceLocation id, FriendlyByteBuf buf) { return new FluidCrafting(vanilla.fromNetwork(id, buf)); }
-        @Override public void toNetwork(FriendlyByteBuf buf, FluidCrafting recipe) { vanilla.toNetwork(buf, recipe); }
+        private static final MapCodec<FluidCrafting> CODEC = RecipeSerializer.SHAPED_RECIPE.codec()
+                .xmap(FluidCrafting::new, recipe -> recipe);
+        private static final StreamCodec<RegistryFriendlyByteBuf, FluidCrafting> STREAM = RecipeSerializer.SHAPED_RECIPE.streamCodec()
+                .map(FluidCrafting::new, recipe -> recipe);
+        @Override public MapCodec<FluidCrafting> codec() { return CODEC; }
+        @Override public StreamCodec<RegistryFriendlyByteBuf, FluidCrafting> streamCodec() { return STREAM; }
     }
 }

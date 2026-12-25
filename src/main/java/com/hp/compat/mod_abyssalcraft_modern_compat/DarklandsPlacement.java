@@ -7,15 +7,15 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.*;
 import net.minecraft.world.level.biome.*;
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 public final class DarklandsPlacement {
     private static final List<String> REGIONS = List.of("darklands", "darklands_forest", "darklands_plains",
             "darklands_hills", "darklands_mountains", "coralium_infested_swamp");
-    private static final List<ForgeConfigSpec.BooleanValue> GENERATE = new ArrayList<>(), SPAWN = new ArrayList<>();
-    private static final List<ForgeConfigSpec.IntValue> WEIGHTS = new ArrayList<>();
+    private static final List<ModConfigSpec.BooleanValue> GENERATE = new ArrayList<>(), SPAWN = new ArrayList<>();
+    private static final List<ModConfigSpec.IntValue> WEIGHTS = new ArrayList<>();
 
-    static void configure(ForgeConfigSpec.Builder config) {
+    static void configure(ModConfigSpec.Builder config) {
         config.push("biomeGeneration");
         for (String name : REGIONS) GENERATE.add(config.define(name, true));
         config.pop();
@@ -31,7 +31,7 @@ public final class DarklandsPlacement {
         if (WEIGHTS.size() != REGIONS.size() || original.values().isEmpty()
                 || !(original.values().get(0).getSecond() instanceof Holder<?>)) return original;
         if (SurfaceOres.spec == null || !SurfaceOres.spec.isLoaded()) return original;
-        int[] weights = WEIGHTS.stream().mapToInt(ForgeConfigSpec.IntValue::get).toArray();
+        int[] weights = WEIGHTS.stream().mapToInt(ModConfigSpec.IntValue::get).toArray();
         for (int i = 0; i < weights.length; i++) if (!GENERATE.get(i).get()) weights[i] = 0;
         if (Arrays.stream(weights).sum() == 0) return original;
         List<T> regions = new ArrayList<>();
@@ -71,7 +71,7 @@ public final class DarklandsPlacement {
     // 只调整新存档的初始搜索中心，重生点、床和奖励箱仍交给原版。
     public static net.minecraft.world.level.ChunkPos spawn(net.minecraft.world.level.ChunkPos start,
                                                            net.minecraft.server.level.ServerLevel world) {
-        if (SPAWN.stream().allMatch(ForgeConfigSpec.BooleanValue::get)) return start;
+        if (SPAWN.stream().allMatch(ModConfigSpec.BooleanValue::get)) return start;
         var source = world.getChunkSource();
         var biomes = source.getGenerator().getBiomeSource();
         var sampler = source.randomState().sampler();

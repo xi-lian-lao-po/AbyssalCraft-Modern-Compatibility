@@ -1,77 +1,84 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.EntityTypeTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.*;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.registries.*;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 
 final class EnchantmentsAC {
-    static final MobType SHADOW = new MobType();
-    private static final DeferredRegister<Enchantment> ALL = DeferredRegister.create(ForgeRegistries.ENCHANTMENTS, Catalog.NS);
-    private static final EnchantmentCategory STAFF = EnchantmentCategory.create("ABYSSALCRAFT_STAFF_OF_RENDING",
-            item -> item instanceof RendingStaff);
-    static final RegistryObject<Enchantment> CORAL = ALL.register("coralium", () -> new Infusion(false));
-    static final RegistryObject<Enchantment> DREAD = ALL.register("dread", () -> new Infusion(true));
-    static final RegistryObject<Enchantment> SAPPING = ALL.register("sapping", () -> new StaffMagic(false));
-    static final RegistryObject<Enchantment> MULTI = ALL.register("multi_rend", () -> new StaffMagic(true));
-    static final RegistryObject<Enchantment> LIGHT = ALL.register("light_pierce", LightPierce::new);
+    static final TagKey<EntityType<?>> SHADOW_TAG = TagKey.create(Registries.ENTITY_TYPE,
+            ResourceLocation.fromNamespaceAndPath(Catalog.NS, "shadow_entities"));
+    static final ResourceKey<Enchantment> CORAL = key("coralium");
+    static final ResourceKey<Enchantment> DREAD = key("dread");
+    static final ResourceKey<Enchantment> SAPPING = key("sapping");
+    static final ResourceKey<Enchantment> MULTI = key("multi_rend");
+    static final ResourceKey<Enchantment> LIGHT = key("light_pierce");
+    static final ResourceKey<Enchantment> IRON_WALL = key("iron_wall");
 
-    static boolean infusion(Enchantment enchantment) { return enchantment instanceof Infusion; }
-
-    static void register(IEventBus bus) {
-
-        ALL.register("iron_wall", IronWall::new);
-        ALL.register(bus);
+    private static ResourceKey<Enchantment> key(String name) {
+        return ResourceKey.create(Registries.ENCHANTMENT, ResourceLocation.fromNamespaceAndPath(Catalog.NS, name));
     }
 
-    private static final class StaffMagic extends Enchantment {
-        private final boolean multi;
-        StaffMagic(boolean multi) {
-            super(multi ? Rarity.RARE : Rarity.UNCOMMON, STAFF, new EquipmentSlot[]{EquipmentSlot.MAINHAND});
-            this.multi = multi;
-        }
-        @Override public int getMaxLevel() { return multi ? 1 : 3; }
-        @Override public int getMinCost(int level) { return multi ? 20 : 12 + 8 * (level - 1); }
-        @Override public int getMaxCost(int level) { return getMinCost(level) + 20; }
+    static boolean infusion(Holder<Enchantment> enchantment) {
+        return enchantment.is(CORAL) || enchantment.is(DREAD);
     }
 
-    private static final class Infusion extends Enchantment {
-        private final boolean dread;
-        Infusion(boolean dread) {
-            super(Rarity.RARE, EnchantmentCategory.WEAPON, new EquipmentSlot[]{EquipmentSlot.MAINHAND});
-            this.dread = dread;
+    static int level(ItemStack stack, ResourceKey<Enchantment> enchantment) {
+        if (stack.isEmpty()) return 0;
+        for (var entry : EnchantmentHelper.getEnchantmentsForCrafting(stack).entrySet()) {
+            if (entry.getKey().is(enchantment)) return entry.getIntValue();
         }
-        @Override public boolean canApplyAtEnchantingTable(ItemStack stack) { return false; }
-        @Override public boolean isAllowedOnBooks() { return false; }
-        @Override public boolean canEnchant(ItemStack stack) { return super.canApplyAtEnchantingTable(stack); }
-        @Override public boolean checkCompatibility(Enchantment other) { return !(other instanceof Infusion); }
-        @Override public int getMinCost(int level) { return Short.MAX_VALUE; }
-        @Override public int getMaxCost(int level) { return getMinCost(level) + 30; }
-        @Override public void doPostAttack(LivingEntity user, Entity target, int level) {
-            if (user.level().isClientSide || !ModuleOption.enabled("plagueEnchantments") || !(target instanceof LivingEntity victim)) return;
-            if (user instanceof Player attacker && target instanceof Player player && !attacker.canHarmPlayer(player)) return;
-            Afflictions effect = dread ? Afflictions.DREAD.get() : Afflictions.CORAL.get();
-            if (!effect.immune(victim)) victim.addEffect(new MobEffectInstance(effect, 100));
-        }
+        return 0;
     }
 
-    private static final class IronWall extends Enchantment {
-        IronWall() { super(Rarity.UNCOMMON, EnchantmentCategory.ARMOR_CHEST, new EquipmentSlot[]{EquipmentSlot.CHEST}); }
-        @Override public int getMinCost(int level) { return 14; }
-        @Override public int getMaxCost(int level) { return super.getMinCost(level) + 30; }
-        @Override public void doPostHurt(LivingEntity user, Entity attacker, int level) {
-            user.setDeltaMovement(0, 0, 0);
-        }
+    static Holder<Enchantment> holder(HolderLookup.Provider registries, ResourceKey<Enchantment> enchantment) {
+        return registries.lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(enchantment);
     }
 
-    private static final class LightPierce extends DamageEnchantment {
-        LightPierce() { super(Rarity.COMMON, 0, EquipmentSlot.MAINHAND); }
-        @Override public int getMinCost(int level) { return 5 + 8 * (level - 1); }
-        @Override public int getMaxCost(int level) { return getMinCost(level) + 20; }
-        @Override public int getMaxLevel() { return 5; }
-        @Override public float getDamageBonus(int level, MobType type) { return type == SHADOW ? level * 2.5F : 0; }
+    static boolean isShadow(Entity entity) {
+        return entity.getType().is(SHADOW_TAG);
+    }
+
+    static boolean isUndead(Entity entity) {
+        return entity.getType().is(EntityTypeTags.UNDEAD);
+    }
+
+    static boolean isArthropod(Entity entity) {
+        return entity.getType().is(EntityTypeTags.ARTHROPOD);
+    }
+
+    static void register() {
+        NeoForge.EVENT_BUS.addListener(EnchantmentsAC::onPostDamage);
+    }
+
+    private static void onPostDamage(LivingDamageEvent.Post event) {
+        LivingEntity victim = event.getEntity();
+        if (victim.level().isClientSide) return;
+        // 铁壁附魔：受击后清零击退速度。
+        if (level(victim.getItemBySlot(EquipmentSlot.CHEST), IRON_WALL) > 0) {
+            victim.setDeltaMovement(0, 0, 0);
+            victim.hurtMarked = true;
+        }
+        // 珊瑚/恐惧注入附魔：近战攻击后施加对应瘟疫。
+        if (!ModuleOption.enabled("plagueEnchantments")) return;
+        if (!(event.getSource().getDirectEntity() instanceof LivingEntity attacker)) return;
+        if (attacker instanceof Player p && victim instanceof Player target && !p.canHarmPlayer(target)) return;
+        ItemStack weapon = attacker.getMainHandItem();
+        if (level(weapon, CORAL) > 0 && !Afflictions.CORAL.get().immune(victim)) {
+            victim.addEffect(new MobEffectInstance(Afflictions.CORAL, 100));
+        }
+        if (level(weapon, DREAD) > 0 && !Afflictions.DREAD.get().immune(victim)) {
+            victim.addEffect(new MobEffectInstance(Afflictions.DREAD, 100));
+        }
     }
 }

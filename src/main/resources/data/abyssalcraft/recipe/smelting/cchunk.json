@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smelting",
+  "ingredient": {
+    "item": "abyssalcraft:cchunk"
+  },
+  "result": {
+    "id": "abyssalcraft:cingot",
+    "count": 2
+  },
+  "experience": 3,
+  "cookingtime": 200
+}

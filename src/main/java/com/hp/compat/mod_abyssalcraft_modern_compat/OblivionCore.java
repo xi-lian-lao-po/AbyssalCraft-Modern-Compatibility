@@ -2,6 +2,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.core.*;
 import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
 import net.minecraft.world.*;
@@ -9,6 +10,7 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.*;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
@@ -16,22 +18,24 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.*;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.registries.*;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 import org.joml.Vector3f;
 
 final class OblivionCore extends TntBlock {
-    private static final DeferredRegister<EntityType<?>> TYPES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, Catalog.NS);
-    static final RegistryObject<EntityType<Primed>> TYPE = TYPES.register("primedodbcore",
+    private static final DeferredRegister<EntityType<?>> TYPES = DeferredRegister.create(Registries.ENTITY_TYPE, Catalog.NS);
+    static final DeferredHolder<EntityType<?>, EntityType<Primed>> TYPE = TYPES.register("primedodbcore",
             () -> EntityType.Builder.<Primed>of(Primed::new, MobCategory.MISC)
                     .sized(0.98F, 0.98F).clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "primedodbcore"));
-    static final RegistryObject<EntityType<Primed>> BOMB = TYPES.register("primedodb",
+    static final DeferredHolder<EntityType<?>, EntityType<Primed>> BOMB = TYPES.register("primedodb",
             () -> EntityType.Builder.<Primed>of(Primed::new, MobCategory.MISC)
                     .sized(.98F, .98F).clientTrackingRange(5).updateInterval(3).build(Catalog.PREFIX + "primedodb"));
     static void register(IEventBus bus) {
         TYPES.register(bus);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(DeathbombQueue::tick);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(RitualTerrain::tick);
+        NeoForge.EVENT_BUS.addListener(DeathbombQueue::tick);
+        NeoForge.EVENT_BUS.addListener(RitualTerrain::tick);
     }
     private final boolean complete;
     private static final VoxelShape BOMB_SHAPE = box(1.6, 0, 1.6, 16, 12.8, 16);
@@ -50,8 +54,10 @@ final class OblivionCore extends TntBlock {
     @Override public void neighborChanged(BlockState state, Level level, BlockPos pos, Block other, BlockPos source, boolean moved) {
         if (!SurfaceOres.NO_ODB.get()) super.neighborChanged(state, level, pos, other, source, moved);
     }
-    @Override public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        return SurfaceOres.NO_ODB.get() ? InteractionResult.PASS : super.use(state, level, pos, player, hand, hit);
+    @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hit) {
+        return SurfaceOres.NO_ODB.get() ? ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION
+                : super.useItemOn(stack, state, level, pos, player, hand, hit);
     }
     @Override public void onProjectileHit(Level level, BlockState state, BlockHitResult hit, Projectile projectile) {
         if (!SurfaceOres.NO_ODB.get() && projectile instanceof AbstractArrow) super.onProjectileHit(level, state, hit, projectile);
@@ -86,7 +92,7 @@ final class OblivionCore extends TntBlock {
         }
         boolean complete() { return getType() == BOMB.get(); }
         @Override public LivingEntity getOwner() { return igniter; }
-        @Override protected float getEyeHeight(Pose pose, EntityDimensions size) { return 0; }
+        @Override public EntityDimensions getDimensions(Pose pose) { return super.getDimensions(pose).withEyeHeight(0); }
         @Override public void tick() {
             setDeltaMovement(getDeltaMovement().add(0, -0.04, 0));
             move(MoverType.SELF, getDeltaMovement());

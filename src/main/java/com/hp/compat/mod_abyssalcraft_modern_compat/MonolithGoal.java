@@ -8,8 +8,8 @@ import net.minecraft.sounds.*;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.levelgen.structure.templatesystem.*;
-import net.minecraftforge.common.ForgeHooks;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.event.EventHooks;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.*;
 import static org.objectweb.asm.Opcodes.*;
@@ -67,7 +67,7 @@ final class MonolithGoal extends Goal {
     @Override public boolean canUse() {
         int cooldown = Shoggoth.cooldown.get();
         if (cooldown == 0 || leader.isBaby() || leader.assisting || leader.building || leader.timer < cooldown
-                || !ForgeEventFactory.getMobGriefingEvent(leader.level(), leader)) return false;
+                || !EventHooks.canEntityGrief(leader.level(), leader)) return false;
         var nearby = leader.level().getEntitiesOfClass(Shoggoth.class, leader.getBoundingBox().inflate(16),
                 s -> s != leader && s.isAlive() && !s.assisting && !s.building);
         if (nearby.size() < 3 || (site = locate()) == null) return false;
@@ -146,11 +146,11 @@ final class MonolithGoal extends Goal {
             if (!world.hasChunkAt(pos) || !world.isInWorldBounds(pos) || !world.getWorldBorder().isWithinBounds(pos)) return;
             var state = world.getBlockState(pos);
             if (state.hasBlockEntity() || state.getDestroySpeed(world, pos) < 0
-                    || !state.isAir() && !ForgeHooks.canEntityDestroy(world, pos, leader)) return;
+                    || !state.isAir() && !CommonHooks.canEntityDestroy(world, pos, leader)) return;
         }
         var slice = new StructureTemplate();
         slice.load(world.registryAccess().registryOrThrow(Registries.BLOCK).asLookup(), data.data());
-        var settings = new StructurePlaceSettings().setIgnoreEntities(true).setKeepLiquids(false);
+        var settings = new StructurePlaceSettings().setIgnoreEntities(true).setLiquidSettings(net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings.IGNORE_WATERLOGGING);
         var origin = at.offset(data.min().x(), 0, data.min().z());
         for (int y = 0; y < height; y++) {
             var start = origin.above(y);

@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(value = MultiNoiseBiomeSourceParameterList.Preset.class, remap = false)
 abstract class OverworldClimateMixin {
-    @Inject(method = {"generateOverworldBiomes", "m_276781_"}, at = @At("RETURN"), cancellable = true, require = 1, remap = false)
+    @Inject(method = "generateOverworldBiomes", at = @At("RETURN"), cancellable = true, require = 1, remap = false)
     private static <T> void abyssalcraftCompat$addDarklands(Function<ResourceKey<Biome>, T> lookup,
                                                             CallbackInfoReturnable<Climate.ParameterList<T>> result) {
         var current = result.getReturnValue();

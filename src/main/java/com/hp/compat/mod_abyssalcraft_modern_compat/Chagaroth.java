@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.particles.*;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -26,7 +27,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 final class Chagaroth extends Monster {
     private static final List<EntityDataAccessor<Integer>> TARGETS = List.of(
@@ -34,14 +35,14 @@ final class Chagaroth extends Monster {
             SynchedEntityData.defineId(Chagaroth.class, EntityDataSerializers.INT),
             SynchedEntityData.defineId(Chagaroth.class, EntityDataSerializers.INT));
     private static final EntityDataAccessor<Integer> TIMER = SynchedEntityData.defineId(Chagaroth.class, EntityDataSerializers.INT);
-    private static ForgeConfigSpec.DoubleValue health, attack;
-    private static ForgeConfigSpec.IntValue interval, amount;
+    private static ModConfigSpec.DoubleValue health, attack;
+    private static ModConfigSpec.IntValue interval, amount;
     private final ServerBossEvent bar = new ServerBossEvent(getDisplayName(), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.PROGRESS);
     private final int[] nextShot = new int[2];
     final float[] headYaw = new float[2], headPitch = new float[2];
     private boolean initialized;
 
-    static void configure(ForgeConfigSpec.Builder config) {
+    static void configure(ModConfigSpec.Builder config) {
         config.push("chagaroth");
         health = config.defineInRange("health", 1000.0, 1.0, 1000000.0);
         attack = config.defineInRange("attackDamage", 15.0, 0.0, 1024.0);
@@ -61,28 +62,31 @@ final class Chagaroth extends Monster {
                 .add(Attributes.ATTACK_DAMAGE, 15).add(Attributes.ARMOR, 10);
     }
 
-    @Override public double getAttributeValue(Attribute attribute) {
+    @Override public double getAttributeValue(Holder<Attribute> attribute) {
         double value = super.getAttributeValue(attribute);
         if (attribute != Attributes.MAX_HEALTH || value < 1024) return value;
         // 只对本实体按原顺序计算超出原版上限的生命值，不改共享属性对象。
         var instance = getAttribute(attribute);
         double base = instance.getBaseValue();
-        for (var mod : instance.getModifiers(AttributeModifier.Operation.ADDITION)) base += mod.getAmount();
+        var mods = instance.getModifiers();
+        for (var mod : mods) if (mod.operation() == AttributeModifier.Operation.ADD_VALUE) base += mod.amount();
         double max = base;
-        for (var mod : instance.getModifiers(AttributeModifier.Operation.MULTIPLY_BASE)) max += base * mod.getAmount();
-        for (var mod : instance.getModifiers(AttributeModifier.Operation.MULTIPLY_TOTAL)) max *= 1 + mod.getAmount();
+        for (var mod : mods) if (mod.operation() == AttributeModifier.Operation.ADD_MULTIPLIED_BASE) max += base * mod.amount();
+        for (var mod : mods) if (mod.operation() == AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL) max *= 1 + mod.amount();
         return Math.max(value, max);
     }
 
-    @Override protected void defineSynchedData() {
-        super.defineSynchedData();
-        for (var head : TARGETS) entityData.define(head, 0);
-        entityData.define(TIMER, 0);
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        for (var head : TARGETS) builder.define(head, 0);
+        builder.define(TIMER, 0);
     }
     @Override protected void registerGoals() {
         goalSelector.addGoal(2, new MeleeAttackGoal(this, 0, true) {
-            @Override protected double getAttackReachSqr(LivingEntity target) {
-                return getBbWidth() * getBbWidth() * 2.25 + target.getBbWidth();
+            @Override protected boolean canPerformAttack(LivingEntity target) {
+                return isTimeToAttack()
+                        && distanceToSqr(target) <= getBbWidth() * getBbWidth() * 2.25 + target.getBbWidth()
+                        && mob.getSensing().hasLineOfSight(target);
             }
         });
         goalSelector.addGoal(3, new RandomLookAroundGoal(this));
@@ -92,9 +96,9 @@ final class Chagaroth extends Monster {
                 other -> !Afflictions.listed(other, "dread_carriers")));
     }
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason,
-            SpawnGroupData group, CompoundTag tag) {
+            SpawnGroupData group) {
         if (initialized) return group;
-        var result = super.finalizeSpawn(level, difficulty, reason, group, tag);
+        var result = super.finalizeSpawn(level, difficulty, reason, group);
         initialized = true;
         double factor = AbyssalMobs.hardcore.get() ? 2 : 1;
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(health.get() * factor);
@@ -102,11 +106,10 @@ final class Chagaroth extends Monster {
         var strength = getAttribute(Attributes.ATTACK_DAMAGE);
         strength.setBaseValue(attack.get() * factor);
         var now = LocalDate.now();
-        if (now.getMonthValue() == 10 && now.getDayOfMonth() == 31 && !strength.hasModifier(Sacthoth.HOLIDAY))
+        if (now.getMonthValue() == 10 && now.getDayOfMonth() == 31 && !strength.hasModifier(Sacthoth.HOLIDAY.id()))
             strength.addPermanentModifier(Sacthoth.HOLIDAY);
         return result;
     }
-    @Override public boolean canBreatheUnderwater() { return true; }
     @Override public boolean canBeAffected(MobEffectInstance effect) { return false; }
     @Override public void checkDespawn() {}
     @Override public boolean canBeCollidedWith() { return isAlive(); }
@@ -129,7 +132,7 @@ final class Chagaroth extends Monster {
     @Override public boolean doHurtTarget(Entity target) {
         boolean hit = super.doHurtTarget(target);
         if (hit && target instanceof LivingEntity victim && !Afflictions.DREAD.get().immune(victim))
-            victim.addEffect(new MobEffectInstance(Afflictions.DREAD.get(), 100));
+            victim.addEffect(new MobEffectInstance(Afflictions.DREAD, 100));
         AbyssalMobs.pierce(this, target, (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * .15F);
         return hit;
     }
@@ -237,7 +240,7 @@ final class Chagaroth extends Monster {
         slug.shoot(delta.x, delta.y + rise, delta.z, passenger == null ? 1.75F : 1.3F, 1);
         if (passenger == null) slug.setDeltaMovement(slug.getDeltaMovement().add(delta.normalize().scale(.64)));
         if (!level().addFreshEntity(slug) || passenger == null || !(level() instanceof ServerLevel world)) return;
-        Mob rider = passenger.create(world, null, null, slug.blockPosition(), MobSpawnType.MOB_SUMMONED, false, false);
+        Mob rider = passenger.create(world, null, slug.blockPosition(), MobSpawnType.MOB_SUMMONED, false, false);
         if (rider == null) return;
         rider.copyPosition(slug);
         if (world.addFreshEntity(rider)) rider.startRiding(slug);
@@ -296,7 +299,7 @@ final class Chagaroth extends Monster {
     private void infect(LivingEntity victim, DamageSource source) {
         float damage = (float)(getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * Math.max(0, 7.5 - distanceTo(victim)) / 7.5);
         if (damage > 0 && victim.hurt(source, damage))
-            victim.addEffect(new MobEffectInstance(Afflictions.DREAD.get(), 200, 1));
+            victim.addEffect(new MobEffectInstance(Afflictions.DREAD, 200, 1));
     }
     @Override public void handleEntityEvent(byte id) {
         if (id != 23) { super.handleEntityEvent(id); return; }

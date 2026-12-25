@@ -2,19 +2,20 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
 import net.minecraft.core.*;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.*;
 import net.minecraft.world.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraftforge.common.ForgeConfigSpec;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.items.*;
-import net.minecraftforge.items.wrapper.*;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.items.*;
+import net.neoforged.neoforge.items.wrapper.*;
 
 record SpiritRoute(long[] route, Direction exit, Direction entry, List<ItemStack> filter, boolean subtypes, boolean nbt) {
-    static ForgeConfigSpec.ConfigValue<List<? extends String>> blacklist;
+    static ModConfigSpec.ConfigValue<List<? extends String>> blacklist;
     private static final String SETTINGS = "abyssalcraft:itemtransfer";
     private static final Map<String, String> FAMILIES = new HashMap<>();
     static {
@@ -38,8 +39,8 @@ record SpiritRoute(long[] route, Direction exit, Direction entry, List<ItemStack
         return tile != null && !tile.isRemoved() && !blacklist.get().contains(BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(tile.getType()).toString());
     }
     static IItemHandler items(BlockEntity tile, Direction side) {
-        if (tile == null || tile.isRemoved()) return null;
-        var value = tile.getCapability(ForgeCapabilities.ITEM_HANDLER, side).orElse(null);
+        if (tile == null || tile.isRemoved() || tile.getLevel() == null) return null;
+        var value = tile.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, tile.getBlockPos(), tile.getBlockState(), tile, side);
         if (value != null) return value;
         if (tile instanceof WorldlyContainer sided) return new SidedInvWrapper(sided, side);
         return tile instanceof Container inv ? new InvWrapper(inv) : null;
@@ -68,7 +69,11 @@ record SpiritRoute(long[] route, Direction exit, Direction entry, List<ItemStack
         for (var sample : filter) {
             boolean same = sample.is(stack.getItem()) && sample.getDamageValue() == stack.getDamageValue();
             if (!same && (!subtypes || family(sample) == null || !family(sample).equals(family(stack)))) continue;
-            if (!nbt || contains(sample.getTag(), stack.getTag())) return true;
+            if (!nbt) return true;
+            var pattern = sample.get(DataComponents.CUSTOM_DATA);
+            if (pattern == null) return true;
+            var actual = stack.get(DataComponents.CUSTOM_DATA);
+            if (actual != null && contains(pattern.copyTag(), actual.copyTag())) return true;
         }
         return false;
     }
@@ -87,19 +92,19 @@ record SpiritRoute(long[] route, Direction exit, Direction entry, List<ItemStack
         return rest.isEmpty();
     }
 
-    static SpiritRoute read(CompoundTag tag) {
+    static SpiritRoute read(HolderLookup.Provider registries, CompoundTag tag) {
         long[] path = tag.getLongArray("Path");
         var samples = NonNullList.withSize(5, ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(tag, samples);
+        ContainerHelper.loadAllItems(tag, samples, registries);
         return new SpiritRoute(path, Direction.from3DDataValue(tag.getInt("ExitFacing")),
                 Direction.from3DDataValue(tag.getInt("EntryFacing")), samples.stream().filter(s -> !s.isEmpty()).toList(),
                 tag.getBoolean("FilterSubtype"), tag.getBoolean("FilterNBT"));
     }
     static CompoundTag settings(BlockEntity tile) { return tile.getPersistentData().getCompound(SETTINGS); }
-    static List<SpiritRoute> routes(CompoundTag cfg) {
+    static List<SpiritRoute> routes(HolderLookup.Provider registries, CompoundTag cfg) {
         var result = new ArrayList<SpiritRoute>();
         for (var tag : cfg.getList("configurations", Tag.TAG_COMPOUND)) {
-            var plan = read((CompoundTag)tag);
+            var plan = read(registries, (CompoundTag)tag);
             if (plan.route.length > 0) result.add(plan);
         }
         return result;
@@ -109,13 +114,15 @@ record SpiritRoute(long[] route, Direction exit, Direction entry, List<ItemStack
         tile.setChanged();
     }
     static void add(BlockEntity tile, Direction side, CompoundTag tablet) {
+        if (tile.getLevel() == null) return;
+        var registries = tile.getLevel().registryAccess();
         CompoundTag tag = new CompoundTag();
         for (String key : List.of("Path", "EntryFacing", "Items", "FilterSubtype", "FilterNBT"))
             if (tablet.contains(key)) tag.put(key, tablet.get(key).copy());
         tag.putInt("ExitFacing", side.get3DDataValue());
-        var plan = read(tag);
+        var plan = read(registries, tag);
         var cfg = settings(tile);
-        if (routes(cfg).stream().anyMatch(plan::duplicate)) return;
+        if (routes(registries, cfg).stream().anyMatch(plan::duplicate)) return;
         var list = cfg.getList("configurations", Tag.TAG_COMPOUND);
         list.add(tag);
         cfg.put("configurations", list);

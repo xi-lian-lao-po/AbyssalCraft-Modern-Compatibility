@@ -82,8 +82,8 @@ final class JzaharRenderer extends MobRenderer<Jzahar, JzaharRenderer.Body> {
             var out = buffers.getBuffer(RenderType.entityCutoutNoCull(HOLE));
             for (int i = 0; i < 4; i++) {
                 int u = i / 2, v = i == 1 || i == 2 ? 1 : 0;
-                out.vertex(pose.last().pose(), 4 * u - 2, 4 * v - 2, 0).color(255,255,255,255).uv(u,v)
-                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(pose.last().normal(),0,0,1).endVertex();
+                out.addVertex(pose.last().pose(), 4 * u - 2, 4 * v - 2, 0).setColor(255,255,255,255).setUv(u,v)
+                        .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose.last(),0,0,1);
             }
             pose.popPose();
         }
@@ -113,13 +113,13 @@ final class JzaharRenderer extends MobRenderer<Jzahar, JzaharRenderer.Body> {
             for (int side = 0; side < 3; side++) {
                 var matrix = pose.last().pose();
                 int alpha = (int)(255 * (1 - fade)) & 255;
-                out.vertex(matrix,0,0,0).color(255,255,255,alpha).endVertex();
+                out.addVertex(matrix,0,0,0).setColor(255,255,255,alpha);
                 for (int v = 0; v < 2; v++) {
                     int corner = (side + v) % 3;
-                    out.vertex(matrix, corner == 2 ? 0 : corner == 0 ? -x : x, y, corner == 2 ? w : z)
-                            .color(death ? 81 : 255, death ? 189 : 255, death ? 178 : 255, 0).endVertex();
+                    out.addVertex(matrix, corner == 2 ? 0 : corner == 0 ? -x : x, y, corner == 2 ? w : z)
+                            .setColor(death ? 81 : 255, death ? 189 : 255, death ? 178 : 255, 0);
                 }
-                out.vertex(matrix,0,0,0).color(255,255,255,alpha).endVertex();
+                out.addVertex(matrix,0,0,0).setColor(255,255,255,alpha);
             }
         }
         pose.popPose();

@@ -31,7 +31,7 @@ final class ShoggothOoze extends SnowLayerBlock {
     private static void corrode(LivingEntity entity, EquipmentSlot slot) {
         var item = entity.getItemBySlot(slot);
         if (!item.isEmpty() && Outfit.wearing(entity, slot) != Outfit.ETHAXIUM)
-            item.hurtAndBreak(1, entity, wearer -> wearer.broadcastBreakEvent(slot));
+            item.hurtAndBreak(1, entity, slot);
     }
     @Override public void randomTick(BlockState state, ServerLevel world, BlockPos pos, RandomSource random) {
         if (!SurfaceOres.OOZE_EXPIRES.get() || random.nextInt(10) != 0 || world.getMaxLocalRawBrightness(pos.above()) < 13) return;

@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.entity.*;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.*;
 
@@ -44,9 +45,10 @@ final class SacthothRenderer extends MobRenderer<Sacthoth, SacthothRenderer.Body
             for (int i = 0; i < tentacles.length; i++) tentacles[i] = getAnyDescendantWithName("tentacle" + (i + 1)).orElseThrow();
         }
         @Override public ModelPart root() { return root; }
-        @Override public void renderToBuffer(PoseStack pose, VertexConsumer consumer, int light, int overlay,
-                float red, float green, float blue, float alpha) {
-            super.renderToBuffer(pose, consumer, light, overlay, red, green, blue, alpha * opacity);
+        @Override public void renderToBuffer(PoseStack pose, VertexConsumer consumer, int light, int overlay, int color) {
+            int alpha = Mth.clamp(Math.round(FastColor.ARGB32.alpha(color) * opacity), 0, 255);
+            super.renderToBuffer(pose, consumer, light, overlay,
+                    FastColor.ARGB32.color(alpha, FastColor.ARGB32.red(color), FastColor.ARGB32.green(color), FastColor.ARGB32.blue(color)));
         }
         @Override public void setupAnim(Sacthoth mob, float stride, float weight, float age, float yaw, float pitch) {
             opacity = mob.getLightLevelDependentMagicValue();

@@ -2,10 +2,10 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.IEventBus;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.common.NeoForge;
 import org.lwjgl.glfw.GLFW;
 
 final class ToolKeys {
@@ -29,10 +29,9 @@ final class ToolKeys {
             event.register(FILTER);
             event.register(CLEAR);
         });
-        MinecraftForge.EVENT_BUS.addListener(ToolKeys::tick);
+        NeoForge.EVENT_BUS.addListener(ToolKeys::tick);
     }
-    private static void tick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
+    private static void tick(ClientTickEvent.Post event) {
         var mc = Minecraft.getInstance();
         var player = mc.player;
         if (player != null && mc.level != null && !mc.isPaused()) VoidDust.scatter(mc.level, player.blockPosition());

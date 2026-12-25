@@ -16,8 +16,8 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.phys.*;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.event.EventHooks;
 
 final class SpellEffects {
     private static final ResourceKey<DamageType> DAMAGE = ResourceKey.create(Registries.DAMAGE_TYPE,
@@ -94,7 +94,7 @@ final class SpellEffects {
             case "detachment" -> {
                 var slots = new ArrayList<EquipmentSlot>();
                 for (var slot : EquipmentSlot.values()) if (!target.getItemBySlot(slot).isEmpty()) slots.add(slot);
-                if (slots.stream().noneMatch(slot -> slot.getType() == EquipmentSlot.Type.ARMOR)) return false;
+                if (slots.stream().noneMatch(slot -> slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR)) return false;
                 var slot = slots.get(level.random.nextInt(slots.size()));
                 if (target.spawnAtLocation(target.getItemBySlot(slot).copy()) == null) return false;
                 target.setItemSlot(slot, ItemStack.EMPTY);
@@ -112,7 +112,7 @@ final class SpellEffects {
                 target.setHealth(target.getMaxHealth());
             }
             case "undeathtodust" -> {
-                if (target.getMobType() != MobType.UNDEAD || target.getType().is(Tags.EntityTypes.BOSSES)
+                if (!EnchantmentsAC.isUndead(target) || target.getType().is(Tags.EntityTypes.BOSSES)
                         || target instanceof Player) return false;
                 target.discard();
                 level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, target.getX(), target.getY() + 2, target.getZ(), 0, 0, 0, 0, 1);
@@ -142,7 +142,7 @@ final class SpellEffects {
         teleport(level, mob, x, y, z);
     }
     static boolean teleport(ServerLevel world, LivingEntity mob, double x, double y, double z) {
-        var event = ForgeEventFactory.onEnderTeleport(mob, x, y, z);
+        var event = EventHooks.onEnderTeleport(mob, x, y, z);
         Vec3 old = mob.position();
         if (event.isCanceled() || !mob.randomTeleport(event.getTargetX(), event.getTargetY(), event.getTargetZ(), true)) return false;
         world.playSound(null, old.x, old.y, old.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1, 1);

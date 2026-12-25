@@ -22,18 +22,20 @@ final class SpiritMenu extends AbstractContainerMenu {
         tablet = inv.player.getItemInHand(hand);
         locked = hand == InteractionHand.MAIN_HAND ? inv.selected : 40;
         for (int i = 0; i < flags.length; i++) {
-            flags[i].set(tablet.hasTag() && tablet.getTag().getBoolean(KEYS[i]) ? 1 : 0);
+            flags[i].set(StackData.getBoolean(tablet, KEYS[i]) ? 1 : 0);
             addDataSlot(flags[i]);
         }
         var contents = new SimpleContainer(5);
         if (!inv.player.level().isClientSide) {
+            var registries = inv.player.registryAccess();
             var stacks = NonNullList.withSize(5, ItemStack.EMPTY);
-            if (tablet.hasTag()) ContainerHelper.loadAllItems(tablet.getTag(), stacks);
+            var saved = StackData.read(tablet);
+            if (!saved.isEmpty()) ContainerHelper.loadAllItems(saved, stacks, registries);
             for (int i = 0; i < 5; i++) contents.setItem(i, stacks.get(i));
             contents.addListener(changed -> {
                 for (int i = 0; i < 5; i++) stacks.set(i, changed.getItem(i));
-                if (changed.isEmpty()) tablet.removeTagKey("Items");
-                else ContainerHelper.saveAllItems(tablet.getOrCreateTag(), stacks);
+                if (changed.isEmpty()) StackData.remove(tablet, "Items");
+                else StackData.update(tablet, tag -> ContainerHelper.saveAllItems(tag, stacks, registries));
             });
         }
         for (int i = 0; i < 5; i++) addSlot(new Slot(contents, i, 44 + i * 18, 17) {
@@ -53,7 +55,7 @@ final class SpiritMenu extends AbstractContainerMenu {
     @Override public boolean clickMenuButton(Player player, int id) {
         if (!stillValid(player) || id < 0 || id >= flags.length) return false;
         flags[id].set(flag(id) ? 0 : 1);
-        if (!player.level().isClientSide) tablet.getOrCreateTag().putBoolean(KEYS[id], flag(id));
+        if (!player.level().isClientSide) StackData.putBoolean(tablet, KEYS[id], flag(id));
         return true;
     }
     @Override public boolean stillValid(Player player) {

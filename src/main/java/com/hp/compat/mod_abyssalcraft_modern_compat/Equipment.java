@@ -2,15 +2,14 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
 import net.minecraft.ChatFormatting;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.level.Level;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.AnvilUpdateEvent;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.AnvilUpdateEvent;
 
 final class Equipment {
     private record Tool(String kind, String tier) {}
@@ -43,8 +42,8 @@ final class Equipment {
     }
 
     static void register() {
-        MinecraftForge.EVENT_BUS.addListener(Equipment::upgrade);
-        MinecraftForge.EVENT_BUS.addListener(Outfit::onHurt);
+        NeoForge.EVENT_BUS.addListener(Equipment::upgrade);
+        NeoForge.EVENT_BUS.addListener(Outfit::onHurt);
     }
 
     static boolean isKit(String name) { return KITS.containsKey(name); }
@@ -71,20 +70,23 @@ final class Equipment {
             case "dreadiumpickaxe" -> ChatFormatting.DARK_RED;
             default -> null;
         };
-        int bonus = (int)tier.getAttackDamageBonus();
-        Item.Properties props = new Item.Properties();
-        // 新版工具构造器会再加一次材料伤害，暗石斧原始固定值为 8。
+        int bonus = (int) tier.getAttackDamageBonus();
+        // 新版工具属性由 ItemAttributeModifiers 组装，保持暗石斧原始固定值 8。
         return switch (tool.kind) {
-            case "axe" -> new AxeItem(tier, tool.tier.equals("dpick") ? 8 - bonus : 5, -3, props) {
+            case "axe" -> new AxeItem(tier, new Item.Properties().attributes(
+                    AxeItem.createAttributes(tier, tool.tier.equals("dpick") ? 8 - bonus : 5, -3))) {
                 @Override public Component getName(ItemStack stack) { return colored(super.getName(stack), color); }
             };
-            case "hoe" -> new HoeItem(tier, -bonus, bonus - 3, props) {
+            case "hoe" -> new HoeItem(tier, new Item.Properties().attributes(
+                    HoeItem.createAttributes(tier, -bonus, bonus - 3))) {
                 @Override public Component getName(ItemStack stack) { return colored(super.getName(stack), color); }
             };
-            case "shovel" -> new ShovelItem(tier, 1.5f, -3, props) {
+            case "shovel" -> new ShovelItem(tier, new Item.Properties().attributes(
+                    ShovelItem.createAttributes(tier, 1.5f, -3))) {
                 @Override public Component getName(ItemStack stack) { return colored(super.getName(stack), color); }
             };
-            case "sword" -> new SwordItem(tier, 3, -2.4f, props) {
+            case "sword" -> new SwordItem(tier, new Item.Properties().attributes(
+                    SwordItem.createAttributes(tier, 3, -2.4f))) {
                 @Override public Component getName(ItemStack stack) { return colored(super.getName(stack), color); }
             };
             default -> throw new IllegalArgumentException("Unknown tool: " + id);
@@ -101,14 +103,14 @@ final class Equipment {
             super(new Properties().stacksTo(16));
             this.id = id;
         }
-        @Override public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
+        @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
             String[] names = KITS.get(id);
             lines.add(Component.translatable("tooltip.abyssalcraft.upgrade", names[1], names[2]));
         }
     }
 
     private static void upgrade(AnvilUpdateEvent event) {
-        if (event.getRight().is(Items.ENCHANTED_BOOK) && EnchantmentHelper.getEnchantments(event.getRight())
+        if (event.getRight().is(Items.ENCHANTED_BOOK) && EnchantmentHelper.getEnchantmentsForCrafting(event.getRight())
                 .keySet().stream().anyMatch(EnchantmentsAC::infusion)) {
             event.setCanceled(true);
             return;
@@ -116,28 +118,23 @@ final class Equipment {
         if (!(event.getRight().getItem() instanceof Kit kit) || !ModuleOption.enabled("upgradeKits")) return;
         var input = event.getLeft();
         if (input.isEmpty() || input.getMaxDamage() <= 0) return;
-        var result = UPGRADES.get(new Route(kit.id, ForgeRegistries.ITEMS.getKey(input.getItem())));
+        var result = UPGRADES.get(new Route(kit.id, BuiltInRegistries.ITEM.getKey(input.getItem())));
         if (result == null) return;
-        var target = Objects.requireNonNull(ForgeRegistries.ITEMS.getValue(result));
+        var target = Objects.requireNonNull(BuiltInRegistries.ITEM.get(result));
         var output = new ItemStack(target, input.getCount());
         long left = input.getMaxDamage() - input.getDamageValue();
-        int cost = Math.max(1, 10 - (int)(10L * left / input.getMaxDamage()));
+        int cost = Math.max(1, 10 - (int) (10L * left / input.getMaxDamage()));
         String name = event.getName();
         if (name == null || name.isEmpty()) {
-            if (input.hasCustomHoverName()) cost++;
+            if (input.has(DataComponents.CUSTOM_NAME)) cost++;
         } else if (!name.equals(input.getHoverName().getString())) {
             cost++;
-            output.setHoverName(Component.literal(name));
+            output.set(DataComponents.CUSTOM_NAME, Component.literal(name));
         }
-        var enchantments = EnchantmentHelper.getEnchantments(input);
-        for (int level : enchantments.values()) cost += level;
-        EnchantmentHelper.setEnchantments(enchantments, output);
-        var original = input.save(new CompoundTag());
-        if (original.contains("ForgeCaps")) {
-            var data = output.save(new CompoundTag());
-            data.put("ForgeCaps", original.getCompound("ForgeCaps").copy());
-            output = ItemStack.of(data);
-        }
+        var enchantments = EnchantmentHelper.getEnchantmentsForCrafting(input);
+        for (var entry : enchantments.entrySet()) cost += entry.getIntValue();
+        EnchantmentHelper.setEnchantments(output, enchantments);
+        StackData.copyCustomData(input, output);
         event.setOutput(output);
         event.setMaterialCost(1);
         event.setCost(cost);

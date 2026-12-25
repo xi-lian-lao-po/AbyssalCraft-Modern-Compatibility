@@ -5,10 +5,9 @@ import net.minecraft.core.registries.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.*;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.TagsUpdatedEvent;
-import net.minecraftforge.fluids.FluidUtil;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.fluids.FluidUtil;
 
 final class Transmutation {
     private static final Map<Item, Integer> FUELS = new IdentityHashMap<>();
@@ -17,8 +16,8 @@ final class Transmutation {
 
     private static Item item(String key) {
         var name = ResourceLocation.parse(key);
-        if (!ForgeRegistries.ITEMS.containsKey(name)) throw new IllegalArgumentException("Unknown transmutator item " + key);
-        return ForgeRegistries.ITEMS.getValue(name);
+        if (!BuiltInRegistries.ITEM.containsKey(name)) throw new IllegalArgumentException("Unknown transmutator item " + key);
+        return BuiltInRegistries.ITEM.get(name);
     }
 
     static void prepare() {
@@ -26,7 +25,7 @@ final class Transmutation {
             String[] v = row.split(" ");
             FUELS.put(item(v[0]), Integer.parseInt(v[1]));
         }
-        MinecraftForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> {
+        NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> {
             if (event.shouldUpdateStaticData()) refresh();
         });
     }
@@ -72,7 +71,7 @@ final class Transmutation {
         Integer burn = FUELS.get(stack.getItem());
         if (burn != null) return burn;
         var fluid = FluidUtil.getFluidContained(stack).orElse(null);
-        if (fluid == null || !fluid.getFluid().isSame(AbyssalFluids.CORAL.source.get())) return 0;
+        if (fluid == null || fluid.isEmpty() || !fluid.getFluid().isSame(AbyssalFluids.CORAL.source.get())) return 0;
         return (int)(fluid.getAmount() / 1000F * 20000F);
     }
 

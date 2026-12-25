@@ -1,5 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
+import com.mojang.serialization.MapCodec;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.core.particles.*;
@@ -104,6 +105,7 @@ final class RitualBlock extends BaseEntityBlock {
         return true;
     }
 
+    @Override protected MapCodec<? extends BaseEntityBlock> codec() { return MapCodec.unit(this); }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(MATERIAL); }
     @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) { return shape; }
     @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
@@ -111,15 +113,27 @@ final class RitualBlock extends BaseEntityBlock {
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         return center || level.isClientSide ? createTickerHelper(type, Storage.RITUAL.get(), RitualNode::tick) : null;
     }
-    @Override public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    @Override protected ItemInteractionResult useItemOn(ItemStack held, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!(level.getBlockEntity(pos) instanceof RitualNode node)) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (player.isShiftKeyDown() && held.getItem() instanceof Tome) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        if (node.running()) return ItemInteractionResult.CONSUME;
+        if (node.item.isEmpty() && !held.isEmpty()) {
+            if (!level.isClientSide) {
+                node.item = held.split(1);
+                node.sync();
+                level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, .5F,
+                        level.random.nextFloat() - level.random.nextFloat() * .2F + 1);
+            }
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    }
+    @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof RitualNode node)) return InteractionResult.PASS;
-        ItemStack held = player.getItemInHand(hand);
-        if (player.isShiftKeyDown() && held.getItem() instanceof Tome) return InteractionResult.PASS;
         if (node.running()) return InteractionResult.CONSUME;
-        if (node.item.isEmpty() && held.isEmpty()) return InteractionResult.PASS;
+        if (node.item.isEmpty()) return InteractionResult.PASS;
         if (!level.isClientSide) {
-            if (node.item.isEmpty()) node.item = held.split(1);
-            else if (!player.getInventory().add(node.item)) return InteractionResult.FAIL;
+            if (!player.getInventory().add(node.item)) return InteractionResult.FAIL;
             else if (node.item.isEmpty()) node.item = ItemStack.EMPTY;
             node.sync();
             level.playSound(null, pos, SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS, .5F,

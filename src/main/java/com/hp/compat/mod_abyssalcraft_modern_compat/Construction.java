@@ -2,16 +2,24 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.BlockSetType;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 
 final class Construction {
+    private static final BlockSetType DARKSTONE_BUTTON = BlockSetType.register(new BlockSetType(
+            "abyssalcraft_darkstone", true, true, true, BlockSetType.PressurePlateSensitivity.MOBS,
+            SoundType.STONE, SoundEvents.IRON_DOOR_CLOSE, SoundEvents.IRON_DOOR_OPEN,
+            SoundEvents.IRON_TRAPDOOR_CLOSE, SoundEvents.IRON_TRAPDOOR_OPEN,
+            SoundEvents.STONE_PRESSURE_PLATE_CLICK_OFF, SoundEvents.STONE_PRESSURE_PLATE_CLICK_ON,
+            SoundEvents.STONE_BUTTON_CLICK_OFF, SoundEvents.STONE_BUTTON_CLICK_ON));
+
     static Block create(String id, Catalog.Building spec) {
         MapColor color = switch (spec.color()) {
             case "COLOR_BLACK" -> MapColor.COLOR_BLACK;
@@ -39,19 +47,19 @@ final class Construction {
                         net.minecraft.world.phys.shapes.CollisionContext context) { return POST; }
             };
             case "stairs" -> spec.wood() ? new WoodStairs(props, spec.base()) :
-                    new StairBlock(() -> Materials.blocks.get(spec.base()).get().defaultBlockState(), props);
+                    new StairBlock(Materials.blocks.get(spec.base()).get().defaultBlockState(), props);
             case "singleslab" -> spec.wood() ? new WoodSlab(props) : new SlabBlock(props);
             case "wall" -> new WallBlock(props);
             case "fence" -> spec.wood() ? new WoodFence(props) : new FenceBlock(props);
-            case "door" -> new DoorBlock(props.noOcclusion().pushReaction(PushReaction.DESTROY), BlockSetType.DARK_OAK);
+            case "door" -> new DoorBlock(BlockSetType.DARK_OAK, props.noOcclusion().pushReaction(PushReaction.DESTROY));
             case "button" -> {
                 boolean arrows = id.equals("dsbutton") || id.equals("dltbutton");
-                yield new ButtonBlock(props.noCollission().pushReaction(PushReaction.DESTROY), BlockSetType.STONE,
-                        arrows ? 30 : 20, arrows);
+                BlockSetType set = id.equals("dltbutton") ? BlockSetType.DARK_OAK
+                        : id.equals("dsbutton") ? DARKSTONE_BUTTON : BlockSetType.STONE;
+                yield new ButtonBlock(set, arrows ? 30 : 20, props.noCollission().pushReaction(PushReaction.DESTROY));
             }
-            case "pressureplate" -> new PressurePlateBlock(spec.wood() ? PressurePlateBlock.Sensitivity.EVERYTHING :
-                    PressurePlateBlock.Sensitivity.MOBS, props.noCollission().forceSolidOn().pushReaction(PushReaction.DESTROY),
-                    spec.wood() ? BlockSetType.DARK_OAK : BlockSetType.STONE);
+            case "pressureplate" -> new PressurePlateBlock(spec.wood() ? BlockSetType.DARK_OAK : BlockSetType.STONE,
+                    props.noCollission().forceSolidOn().pushReaction(PushReaction.DESTROY));
             default -> throw new IllegalArgumentException("Unsupported block: " + id);
         };
     }
@@ -85,7 +93,7 @@ final class Construction {
     }
 
     private static final class WoodStairs extends StairBlock {
-        WoodStairs(Properties props, String base) { super(() -> Materials.blocks.get(base).get().defaultBlockState(), props); }
+        WoodStairs(Properties props, String base) { super(Materials.blocks.get(base).get().defaultBlockState(), props); }
         @Override public int getFlammability(BlockState state, BlockGetter level, BlockPos pos, Direction side) {
             return 20;
         }

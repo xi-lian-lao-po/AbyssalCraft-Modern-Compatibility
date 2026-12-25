@@ -1,5 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
+import com.mojang.serialization.MapCodec;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.core.particles.ParticleTypes;
@@ -24,14 +25,18 @@ import net.minecraft.world.phys.shapes.*;
 final class Depositioner extends BaseEntityBlock {
     private static final VoxelShape SHAPE = box(1.92, 0, 1.92, 14.08, 12, 14.08);
     Depositioner() { super(Properties.of().mapColor(MapColor.STONE).strength(2, 4).noOcclusion().requiresCorrectToolForDrops()); }
+    @Override protected MapCodec<? extends BaseEntityBlock> codec() { return MapCodec.unit(this); }
     @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) { return SHAPE; }
     @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new Machine(pos, state); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         return createTickerHelper(type, Storage.DEPOSITIONER.get(), Machine::tick);
     }
-    @Override public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (player.getItemInHand(hand).getItem() instanceof Charm) return InteractionResult.PASS;
+    @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (stack.getItem() instanceof Charm) return ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION;
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    }
+    @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof Machine machine) player.openMenu(machine);
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -41,9 +46,12 @@ final class Depositioner extends BaseEntityBlock {
         super.onRemove(state, world, pos, next, moving);
     }
     @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
-        if (!level.isClientSide && stack.hasTag() && level.getBlockEntity(pos) instanceof Machine machine) {
-            machine.readWork(stack.getTag());
-            machine.changedBoost();
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof Machine machine) {
+            var data = StackData.read(stack);
+            if (!data.isEmpty()) {
+                machine.readWork(level.registryAccess(), data);
+                machine.changedBoost();
+            }
         }
     }
 
@@ -78,32 +86,32 @@ final class Depositioner extends BaseEntityBlock {
             setChanged();
             if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
         }
-        @Override public CompoundTag getUpdateTag() {
+        @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
             CompoundTag tag = new CompoundTag();
             tag.putString("ActiveAmplifier", boost.name());
             return tag;
         }
         @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
-        @Override protected void saveAdditional(CompoundTag tag) {
-            super.saveAdditional(tag);
+        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.saveAdditional(tag, registries);
             tag.putInt("ProcessingTime", data.get(0));
             tag.putFloat("PotEnergy", energy);
             tag.putInt("Tolerance", tolerance);
             if (boost != Charm.Boost.EMPTY) tag.putString("ActiveAmplifier", boost.name());
-            if (!tablet.isEmpty()) tag.put("ProcessingStack", tablet.save(new CompoundTag()));
+            if (!tablet.isEmpty()) tag.put("ProcessingStack", StackData.save(registries, tablet));
             area.write(tag);
         }
-        @Override public void load(CompoundTag tag) {
-            super.load(tag);
-            readWork(tag);
+        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.loadAdditional(tag, registries);
+            readWork(registries, tag);
         }
-        private void readWork(CompoundTag tag) {
+        private void readWork(HolderLookup.Provider registries, CompoundTag tag) {
             boost = Charm.Boost.EMPTY;
             for (var value : Charm.Boost.values()) if (value.name().equals(tag.getString("ActiveAmplifier"))) boost = value;
             float stored = tag.getFloat("PotEnergy");
             energy = Float.isFinite(stored) ? Math.max(0, Math.min(10000, stored)) : 0;
             tolerance = Math.max(0, Math.min(200, tag.getInt("Tolerance")));
-            tablet = tag.contains("ProcessingStack", Tag.TAG_COMPOUND) ? ItemStack.of(tag.getCompound("ProcessingStack")) : ItemStack.EMPTY;
+            tablet = tag.contains("ProcessingStack", Tag.TAG_COMPOUND) ? StackData.load(registries, tag.getCompound("ProcessingStack")) : ItemStack.EMPTY;
             if (!StoneTablet.accepts(tablet) || !StoneTablet.filled(tablet)) tablet = ItemStack.EMPTY;
             data.set(0, tablet.isEmpty() ? 0 : Math.max(0, Math.min(199, tag.getInt("ProcessingTime"))));
             data.set(1, (int)energy);
@@ -120,18 +128,21 @@ final class Depositioner extends BaseEntityBlock {
             if (tablet.isEmpty()) {
                 var next = items.get(0);
                 if (!StoneTablet.accepts(next) || !StoneTablet.filled(next)) return;
-                float content = next.getTag().getFloat("PotEnergy");
+                float content = StackData.getFloat(next, "PotEnergy");
                 if (!Float.isFinite(content) || content < 0) return;
                 tablet = removeItemNoUpdate(0);
             }
             int progress = data.get(0) + 1;
-            energy = Math.min(10000, energy + tablet.getTag().getFloat("PotEnergy") / 200F);
+            energy = Math.min(10000, energy + StackData.getFloat(tablet, "PotEnergy") / 200F);
             if (progress == 200) {
                 progress = 0;
                 float chance = area.start(world, pos);
-                tablet.removeTagKey("ItemInventory");
-                tablet.removeTagKey("PotEnergy");
-                if (world.random.nextFloat() < chance) tablet.getOrCreateTag().putBoolean("Cursed", true);
+                boolean cursed = world.random.nextFloat() < chance;
+                StackData.update(tablet, tag -> {
+                    tag.remove("ItemInventory");
+                    tag.remove("PotEnergy");
+                    if (cursed) tag.putBoolean("Cursed", true);
+                });
                 items.set(1, tablet);
                 tablet = ItemStack.EMPTY;
             }

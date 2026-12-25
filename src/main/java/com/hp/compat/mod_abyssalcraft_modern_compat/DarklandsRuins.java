@@ -9,15 +9,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.*;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 final class DarklandsRuins extends Feature<NoneFeatureConfiguration> {
     private static final int[][] POOLS = {{5,6,8,9},{4,7},{0,1},{2,3},{0,1,2,3,4,5,6,7,8,9}};
-    private static ForgeConfigSpec.BooleanValue enabled;
-    private static ForgeConfigSpec.ConfigValue<List<? extends String>> excluded;
+    private static ModConfigSpec.BooleanValue enabled;
+    private static ModConfigSpec.ConfigValue<List<? extends String>> excluded;
     private final BranchingTree tree = new BranchingTree(false);
     DarklandsRuins() { super(NoneFeatureConfiguration.CODEC); }
-    static void configure(ForgeConfigSpec.Builder cfg) {
+    static void configure(ModConfigSpec.Builder cfg) {
         enabled = cfg.define("generateDarklandsStructures", true);
         excluded = cfg.defineListAllowEmpty("structureDimensionBlacklist",List.<String>of(),
                 e -> e instanceof String name && ResourceLocation.tryParse(name) != null);

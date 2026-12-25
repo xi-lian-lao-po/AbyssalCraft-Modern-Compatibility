@@ -12,17 +12,18 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.*;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import net.minecraft.world.level.levelgen.structure.templatesystem.*;
-import net.minecraftforge.common.*;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.common.Tags;
 
 final class ShoggothLair extends Feature<NoneFeatureConfiguration> {
-    private static ForgeConfigSpec.BooleanValue enabled, functional;
-    private static ForgeConfigSpec.IntValue distance, swampRate, riverRate;
-    private static ForgeConfigSpec.ConfigValue<List<? extends String>> blacklist;
+    private static ModConfigSpec.BooleanValue enabled, functional;
+    private static ModConfigSpec.IntValue distance, swampRate, riverRate;
+    private static ModConfigSpec.ConfigValue<List<? extends String>> blacklist;
     private final Map<ServerLevel, LairPlan> plans = new WeakHashMap<>();
 
     ShoggothLair() { super(NoneFeatureConfiguration.CODEC); }
 
-    static void configure(ForgeConfigSpec.Builder config) {
+    static void configure(ModConfigSpec.Builder config) {
         enabled = config.define("generateShoggothLairs", true);
         functional = config.define("generateStatuesInLairs", true);
         distance = config.defineInRange("shoggothLairGenerationDistance", 100, 40, 1000);
@@ -83,7 +84,7 @@ final class ShoggothLair extends Feature<NoneFeatureConfiguration> {
             var end = origin.offset(template.getSize()).offset(-1, -1, -1);
             if (end.getY() >= world.getMaxBuildHeight() || !world.ensureCanWrite(origin) || !world.ensureCanWrite(end))
                 return false;
-            var settings = new StructurePlaceSettings().setKeepLiquids(false).setIgnoreEntities(true)
+            var settings = new StructurePlaceSettings().setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING).setIgnoreEntities(true)
                     .addProcessor(BlockIgnoreProcessor.STRUCTURE_BLOCK);
             if (!template.placeInWorld(world, origin, origin, settings, random, 2)) return false;
             // 保留原模板的数据标记散列顺序，先处理雕像，再用独立的区域随机源设置生物质冷却。

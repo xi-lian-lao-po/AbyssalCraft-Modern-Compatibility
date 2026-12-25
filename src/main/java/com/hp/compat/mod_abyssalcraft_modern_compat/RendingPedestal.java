@@ -7,8 +7,8 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.entity.PartEntity;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.entity.PartEntity;
 import static com.hp.compat.mod_abyssalcraft_modern_compat.RendingStaff.Channel;
 
 final class RendingPedestal {
@@ -35,7 +35,7 @@ final class RendingPedestal {
                     int amount = ORDER[i].energy(stack);
                     if (amount <= 0 || !available(node, i)) continue;
                     gathered[i] += amount;
-                    stack.removeTagKey(ORDER[i].key);
+                    StackData.remove(stack, ORDER[i].key);
                     node.setChanged();
                 }
                 if (node.stored() > 0) drainNearby(level, pos, node, staff.amount(stack));
@@ -54,7 +54,7 @@ final class RendingPedestal {
     private boolean available(EnergyNode node, int index) {
         ItemStack result = node.getItem(index + 2);
         return result.isEmpty() || result.getCount() < result.getMaxStackSize()
-                && result.is(Materials.items.get(ORDER[index].output).get()) && !result.hasTag();
+                && ItemStack.isSameItemSameComponents(result, ORDER[index].reward());
     }
 
     private void drainNearby(Level level, BlockPos pos, EnergyNode node, int amount) {

@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "abyssalcraft:aplate",
+    "abyssalcraft:dplate",
+    "abyssalcraft:corplate",
+    "abyssalcraft:corplatep",
+    "abyssalcraft:dreadiumplate",
+    "abyssalcraft:dreadiumsamuraiplate",
+    "abyssalcraft:ethaxiumplate",
+    "abyssalcraft:depthsplate"
+  ]
+}

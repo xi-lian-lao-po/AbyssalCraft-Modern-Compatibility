@@ -2,19 +2,25 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.*;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 import static net.minecraft.world.effect.MobEffects.*;
 import static net.minecraft.world.item.ArmorItem.Type.*;
 
-enum Outfit implements ArmorMaterial {
+enum Outfit {
     ABYSSALNITE(35, 13, 1.0F, "abyingot", ChatFormatting.DARK_AQUA, 3, 6, 8, 3),
     DREAD(36, 15, 1.0F, "dreadshard", ChatFormatting.DARK_RED, 3, 6, 8, 3),
     CORALIUM(37, 14, 1.0F, "cingot", ChatFormatting.AQUA, 3, 6, 8, 3),
@@ -24,12 +30,15 @@ enum Outfit implements ArmorMaterial {
     DREADIUMS(45, 20, 1.5F, "dreadplate", ChatFormatting.DARK_RED, 3, 6, 8, 3),
     ETHAXIUM(50, 25, 2.0F, "ethaxiumingot", ChatFormatting.AQUA, 3, 6, 8, 3);
 
+    private static final DeferredRegister<ArmorMaterial> MATERIALS = DeferredRegister.create(Registries.ARMOR_MATERIAL, Catalog.NS);
+    private static final EnumMap<Outfit, DeferredHolder<ArmorMaterial, ArmorMaterial>> HOLDERS = new EnumMap<>(Outfit.class);
+    private static final ThreadLocal<Boolean> REFLECTING = new ThreadLocal<>();
+
     private final int durability, enchantment;
     private final int[] defense;
     private final float toughness;
     private final String repair, texture;
     private final ChatFormatting color;
-    private static final ThreadLocal<Boolean> REFLECTING = new ThreadLocal<>();
 
     Outfit(int durability, int enchantment, float toughness, String repair, ChatFormatting color, int... defense) {
         this.durability = durability;
@@ -41,33 +50,43 @@ enum Outfit implements ArmorMaterial {
         this.texture = name().toLowerCase(Locale.ROOT);
     }
 
-    @Override public int getDurabilityForType(ArmorItem.Type slot) {
+    static void register(IEventBus bus) {
+        for (Outfit outfit : values()) {
+            HOLDERS.put(outfit, MATERIALS.register(outfit.texture, outfit::buildMaterial));
+        }
+        MATERIALS.register(bus);
+    }
+
+    private ArmorMaterial buildMaterial() {
+        EnumMap<ArmorItem.Type, Integer> map = new EnumMap<>(ArmorItem.Type.class);
+        map.put(BOOTS, defense[0]);
+        map.put(LEGGINGS, defense[1]);
+        map.put(CHESTPLATE, defense[2]);
+        map.put(HELMET, defense[3]);
+        return new ArmorMaterial(map, enchantment, SoundEvents.ARMOR_EQUIP_IRON,
+                () -> Ingredient.of(Materials.items.get(repair).get()),
+                List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath(Catalog.NS, texture))),
+                toughness, 0.0F);
+    }
+
+    private int durabilityFor(ArmorItem.Type slot) {
         return durability * switch (slot) {
             case HELMET -> 11;
             case CHESTPLATE -> 16;
             case LEGGINGS -> 15;
             case BOOTS -> 13;
+            default -> 11;
         };
     }
-    @Override public int getDefenseForType(ArmorItem.Type slot) { return defense[slot.getSlot().getIndex()]; }
-    @Override public int getEnchantmentValue() { return enchantment; }
-    @Override public SoundEvent getEquipSound() { return SoundEvents.ARMOR_EQUIP_IRON; }
-    @Override public Ingredient getRepairIngredient() { return Ingredient.of(Materials.items.get(repair).get()); }
-    @Override public String getName() { return Catalog.PREFIX + texture; }
-    @Override public float getToughness() { return toughness; }
-    @Override public float getKnockbackResistance() { return 0; }
 
     Item create(ArmorItem.Type piece) {
-        return new ArmorItem(this, piece, new Item.Properties()) {
-            @Override public void initializeClient(java.util.function.Consumer<net.minecraftforge.client.extensions.common.IClientItemExtensions> consumer) {
-                if (Outfit.this == DREADIUMS) consumer.accept(SamuraiArmor.INSTANCE);
-            }
-
+        return new ArmorItem(HOLDERS.get(this), piece, new Item.Properties().durability(durabilityFor(piece))) {
             @Override public Component getName(ItemStack stack) {
                 return super.getName(stack).copy().withStyle(color);
             }
-            @Override public String getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, String layer) {
-                return Catalog.PREFIX + "textures/armor/" + texture + (slot == EquipmentSlot.LEGS ? "_2.png" : "_1.png");
+            @Override public ResourceLocation getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, ArmorMaterial.Layer layer, boolean innerModel) {
+                return ResourceLocation.fromNamespaceAndPath(Catalog.NS,
+                        "textures/armor/" + texture + (slot == EquipmentSlot.LEGS ? "_2.png" : "_1.png"));
             }
             @Override public void inventoryTick(ItemStack stack, Level level, Entity owner, int slot, boolean selected) {
                 super.inventoryTick(stack, level, owner, slot, selected);
@@ -77,13 +96,15 @@ enum Outfit implements ArmorMaterial {
         };
     }
 
-    private static void buff(Player player, MobEffect effect, int amplifier) {
+    private static void buff(Player player, Holder<MobEffect> effect, int amplifier) {
         player.addEffect(new MobEffectInstance(effect, effect == NIGHT_VISION ? 260 : 20, amplifier, false, false));
     }
+
     private static void swim(Player p) {
         buff(p, MOVEMENT_SPEED, p.isInWater() ? 2 : 1);
         if (p.isInWater()) buff(p, WATER_BREATHING, 1);
     }
+
     private void tick(Player p, ArmorItem.Type slot) {
         boolean surface = p.level().dimensionType().natural();
         switch (this) {
@@ -96,7 +117,7 @@ enum Outfit implements ArmorMaterial {
                 if (slot == HELMET) {
                     if (surface || this == CORALIUMP && ModuleOption.enabled("nightVisionEverywhere"))
                         buff(p, NIGHT_VISION, 0);
-                    p.removeEffect(Afflictions.CORAL.get());
+                    p.removeEffect(Afflictions.CORAL);
                 }
                 if (this == DEPTHS) {
                     switch (slot) {
@@ -104,13 +125,14 @@ enum Outfit implements ArmorMaterial {
                         case CHESTPLATE -> buff(p, DAMAGE_RESISTANCE, 0);
                         case LEGGINGS -> buff(p, JUMP, 1);
                         case BOOTS -> buff(p, MOVEMENT_SPEED, 1);
+                        default -> {}
                     }
                 } else if (slot == BOOTS) swim(p);
             }
             case DREAD, DREADIUMS -> {
                 if (slot == HELMET) {
                     if (surface) buff(p, NIGHT_VISION, 0);
-                    p.removeEffect(Afflictions.DREAD.get());
+                    p.removeEffect(Afflictions.DREAD);
                 } else if (this == DREAD) buff(p, FIRE_RESISTANCE, 3);
                 else if (slot == CHESTPLATE) {
                     buff(p, DAMAGE_RESISTANCE, 0);
@@ -131,13 +153,14 @@ enum Outfit implements ArmorMaterial {
                     }
                     case CHESTPLATE -> {
                         if (p.isOnFire() || p.level().dimensionType().ultraWarm()) buff(p, FIRE_RESISTANCE, 2);
-                        p.removeEffect(Afflictions.ANTI.get());
+                        p.removeEffect(Afflictions.ANTI);
                         if (p.getRandom().nextInt(200) == 0) p.addEffect(new MobEffectInstance(DAMAGE_BOOST, 60, 0, false, false));
                     }
                     case LEGGINGS -> {
                         if (p.getRandom().nextInt(200) == 0) p.addEffect(new MobEffectInstance(REGENERATION, 60, 0, false, false));
                     }
                     case BOOTS -> swim(p);
+                    default -> {}
                 }
             }
         }
@@ -145,7 +168,12 @@ enum Outfit implements ArmorMaterial {
 
     static Outfit wearing(LivingEntity entity, EquipmentSlot slot) {
         var item = entity.getItemBySlot(slot).getItem();
-        return item instanceof ArmorItem armor && armor.getEquipmentSlot() == slot && armor.getMaterial() instanceof Outfit set ? set : null;
+        if (!(item instanceof ArmorItem armor) || armor.getEquipmentSlot() != slot) return null;
+        var mat = armor.getMaterial();
+        for (var entry : HOLDERS.entrySet()) {
+            if (mat.is(entry.getValue().getKey())) return entry.getKey();
+        }
+        return null;
     }
 
     private boolean full(LivingEntity entity) {
@@ -153,17 +181,18 @@ enum Outfit implements ArmorMaterial {
                 && wearing(entity, EquipmentSlot.FEET) == this;
     }
 
-    static void onHurt(LivingHurtEvent event) {
+    static void onHurt(LivingDamageEvent.Pre event) {
         LivingEntity wearer = event.getEntity();
         if (wearer.level().isClientSide) return;
         Outfit chest = wearing(wearer, EquipmentSlot.CHEST);
         if (chest == null) return;
         if (chest == DREADIUMS && event.getSource().is(Afflictions.DREAD_DAMAGE) && chest.full(wearer))
-            event.setAmount(event.getAmount() * 0.5F);
-        if (chest == ETHAXIUM && event.getSource().is(Afflictions.ACID) && chest.full(wearer)) event.setAmount(0);
+            event.setNewDamage(event.getNewDamage() * 0.5F);
+        if (chest == ETHAXIUM && event.getSource().is(Afflictions.ACID) && chest.full(wearer))
+            event.setNewDamage(0);
         Entity attacker = event.getSource().getEntity();
         if (attacker == null || attacker == wearer) return;
-        if (chest == DREAD && wearer.getRandom().nextBoolean()) attacker.setSecondsOnFire(5);
+        if (chest == DREAD && wearer.getRandom().nextBoolean()) attacker.igniteForSeconds(5);
         if (chest == CORALIUMP && REFLECTING.get() == null && wearer.getRandom().nextBoolean()) {
             // 只隔离同步反伤调用链，避免双方同时穿着镀层胸甲时反复触发。
             REFLECTING.set(true);

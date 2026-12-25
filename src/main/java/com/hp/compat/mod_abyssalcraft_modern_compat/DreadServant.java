@@ -16,14 +16,14 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 abstract class DreadServant extends Monster {
-    private static ForgeConfigSpec.DoubleValue fistHealth, spawnHealth, fistPower, spawnPower;
+    private static ModConfigSpec.DoubleValue fistHealth, spawnHealth, fistPower, spawnPower;
     private boolean initialized;
     DreadServant(EntityType<? extends DreadServant> type, Level world) { super(type, world); }
 
-    static void configure(ForgeConfigSpec.Builder config) {
+    static void configure(ModConfigSpec.Builder config) {
         config.push("chagarothMinions");
         fistHealth = config.defineInRange("fistHealth", 50.0, 1.0, 512.0);
         spawnHealth = config.defineInRange("spawnHealth", 40.0, 1.0, 512.0);
@@ -49,9 +49,9 @@ abstract class DreadServant extends Monster {
     }
 
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
-            SpawnGroupData group, CompoundTag tag) {
+            SpawnGroupData group) {
         if (initialized) return group;
-        var result = super.finalizeSpawn(world, difficulty, reason, group, tag);
+        var result = super.finalizeSpawn(world, difficulty, reason, group);
         initialized = true;
         double factor = AbyssalMobs.hardcore.get() ? 2 : 1;
         getAttribute(Attributes.MAX_HEALTH).setBaseValue((this instanceof Spawn ? spawnHealth : fistHealth).get() * factor);
@@ -82,13 +82,13 @@ abstract class DreadServant extends Monster {
         Spawn(EntityType<? extends Spawn> type, Level level) { super(type, level); }
         @Override public boolean doHurtTarget(Entity target) {
             boolean hit = super.doHurtTarget(target);
-            if (hit && target instanceof LivingEntity victim) victim.addEffect(new MobEffectInstance(Afflictions.DREAD.get(), 100));
+            if (hit && target instanceof LivingEntity victim) victim.addEffect(new MobEffectInstance(Afflictions.DREAD, 100));
             AbyssalMobs.pierce(this, target, (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * .1875F);
             return hit;
         }
-        @Override protected void defineSynchedData() {
-            super.defineSynchedData();
-            entityData.define(CLIMB, false);
+        @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+            super.defineSynchedData(builder);
+            builder.define(CLIMB, false);
         }
         @Override public void tick() {
             super.tick();
@@ -96,9 +96,7 @@ abstract class DreadServant extends Monster {
         }
         @Override protected PathNavigation createNavigation(Level world) { return new WallClimberNavigation(this, world); }
         @Override public boolean onClimbable() { return entityData.get(CLIMB); }
-        @Override public boolean canBreatheUnderwater() { return true; }
         @Override public boolean causeFallDamage(float distance, float multiplier, DamageSource damage) { return false; }
-        @Override public MobType getMobType() { return MobType.ARTHROPOD; }
         @Override public float getVoicePitch() { return random.nextFloat() - random.nextFloat() * .2F + .6F; }
         @Override protected SoundEvent getAmbientSound() { return AbyssalMobs.SPAWN_IDLE.get(); }
         @Override protected SoundEvent getHurtSound(DamageSource damage) { return AbyssalMobs.SPAWN_HIT.get(); }

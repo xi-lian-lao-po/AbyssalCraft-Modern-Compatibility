@@ -22,8 +22,10 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.*;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.common.IShearable;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 
 class WarpedAnimal extends Monster {
     enum Species {
@@ -48,9 +50,9 @@ class WarpedAnimal extends Monster {
             return createMonsterAttributes().add(Attributes.MAX_HEALTH, health).add(Attributes.ATTACK_DAMAGE, 2);
         }
     }
-    private static ForgeConfigSpec.BooleanValue ignition, mimic, onDeath, newMoon;
-    static ForgeConfigSpec.IntValue evilWeight, demonWeight;
-    private static ForgeConfigSpec.ConfigValue<List<? extends String>> transformations;
+    private static ModConfigSpec.BooleanValue ignition, mimic, onDeath, newMoon;
+    static ModConfigSpec.IntValue evilWeight, demonWeight;
+    private static ModConfigSpec.ConfigValue<List<? extends String>> transformations;
     private static final EntityDataAccessor<String> VICTIM = SynchedEntityData.defineId(WarpedAnimal.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> NAME = SynchedEntityData.defineId(WarpedAnimal.class, EntityDataSerializers.STRING);
     final Species species;
@@ -61,7 +63,7 @@ class WarpedAnimal extends Monster {
     float flap, lastFlap, spread, lastSpread;
     private float speed = 1;
 
-    static void configure(ForgeConfigSpec.Builder config) {
+    static void configure(ModConfigSpec.Builder config) {
         config.push("demonAnimals");
         ignition = config.define("demonAnimalFire", false);
         mimic = config.define("mimicFire", true);
@@ -115,7 +117,7 @@ class WarpedAnimal extends Monster {
     }
     private static boolean transform(ServerLevel world, LivingEntity from, Species species) {
         var type = AbyssalMobs.ANIMALS.get(species.id(true)).get();
-        var demon = type.create(world, null, null, from.blockPosition(), MobSpawnType.CONVERSION, false, false);
+        var demon = type.create(world, null, from.blockPosition(), MobSpawnType.CONVERSION, false, false);
         if (demon == null) return false;
         demon.copyPosition(from);
         return world.addFreshEntity(demon);
@@ -140,10 +142,10 @@ class WarpedAnimal extends Monster {
         targetSelector.addGoal(1, new HurtByTargetGoal(this));
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
-    @Override protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(VICTIM, "");
-        entityData.define(NAME, "");
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(VICTIM, "");
+        builder.define(NAME, "");
     }
     String victimName() { return entityData.get(NAME); }
     String victimId() { return entityData.get(VICTIM); }
@@ -155,9 +157,9 @@ class WarpedAnimal extends Monster {
                 && super.checkSpawnRules(world, reason);
     }
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
-            SpawnGroupData group, CompoundTag tag) {
+            SpawnGroupData group) {
         if (initialized) return group;
-        var result = super.finalizeSpawn(world, difficulty, reason, group, tag);
+        var result = super.finalizeSpawn(world, difficulty, reason, group);
         initialized = true;
         if (AbyssalMobs.hardcore.get()) {
             getAttribute(Attributes.MAX_HEALTH).setBaseValue(species.health * 2);
@@ -205,9 +207,9 @@ class WarpedAnimal extends Monster {
         if (demon && level() instanceof ServerLevel world && isAlive()) spreadFire(world);
     }
     private boolean canIgnite() { return demon && (ignition.get() || AbyssalMobs.hardcore.get()); }
-    @Override public void setSecondsOnFire(int seconds) {
+    @Override public void igniteForTicks(int ticks) {
         if (canIgnite()) burning = true;
-        super.setSecondsOnFire(seconds);
+        super.igniteForTicks(ticks);
     }
     @Override protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
@@ -216,7 +218,7 @@ class WarpedAnimal extends Monster {
         player.swing(hand);
         if (!level().isClientSide) {
             burning = true;
-            stack.hurtAndBreak(1, player, entity -> entity.broadcastBreakEvent(hand));
+            stack.hurtAndBreak(1, player, LivingEntity.getSlotForHand(hand));
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
@@ -253,10 +255,10 @@ class WarpedAnimal extends Monster {
         }
     }
 
-    static final class Evil extends WarpedAnimal implements IForgeShearable {
+    static final class Evil extends WarpedAnimal implements IShearable {
         Evil(EntityType<? extends WarpedAnimal> type, Level world, Species species) { super(type, world, species, false); }
-        @Override public boolean isShearable(ItemStack item, Level world, BlockPos pos) { return isAlive(); }
-        @Override public List<ItemStack> onSheared(Player player, ItemStack tool, Level level, BlockPos pos, int fortune) {
+        @Override public boolean isShearable(Player player, ItemStack item, Level world, BlockPos pos) { return isAlive(); }
+        @Override public List<ItemStack> onSheared(Player player, ItemStack tool, Level level, BlockPos pos) {
             if (!(level instanceof ServerLevel world) || !isAlive()) return List.of();
             int count = 1 + random.nextInt(3);
             var material = species == Species.SHEEP && !victimId().isEmpty() ? Items.ROTTEN_FLESH : species.drop;

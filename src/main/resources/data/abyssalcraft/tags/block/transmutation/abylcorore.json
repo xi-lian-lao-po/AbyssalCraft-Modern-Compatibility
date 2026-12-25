@@ -1,0 +1,33 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#c:ores/abyssalnite",
+      "required": false
+    },
+    {
+      "id": "#c:ores/dreaded_abyssalnite",
+      "required": false
+    },
+    {
+      "id": "#c:ores/aluminum",
+      "required": false
+    },
+    {
+      "id": "#c:ores/aluminium",
+      "required": false
+    },
+    {
+      "id": "#c:ores/brass",
+      "required": false
+    },
+    {
+      "id": "#c:ores/silver",
+      "required": false
+    },
+    {
+      "id": "#c:ores/zinc",
+      "required": false
+    }
+  ]
+}

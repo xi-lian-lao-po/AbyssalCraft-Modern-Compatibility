@@ -1,6 +1,7 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -60,7 +61,7 @@ final class Statue extends DecorativeStatue implements EntityBlock {
             setChanged();
             if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
         }
-        @Override public CompoundTag getUpdateTag() {
+        @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
             var tag = new CompoundTag();
             tag.putString("ActiveAmplifier", boost.name());
             tag.putString("ActiveDeity", activeDeity);
@@ -69,9 +70,9 @@ final class Statue extends DecorativeStatue implements EntityBlock {
         @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
             return ClientboundBlockEntityDataPacket.create(this);
         }
-        @Override protected void saveAdditional(CompoundTag tag) {
-            super.saveAdditional(tag);
-            tag.merge(getUpdateTag());
+        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.saveAdditional(tag, registries);
+            tag.merge(getUpdateTag(registries));
             tag.putInt("Timer", timer);
             tag.putInt("Tolerance", tolerance);
             if (base != null) {
@@ -79,8 +80,8 @@ final class Statue extends DecorativeStatue implements EntityBlock {
                 tag.putInt("SiteRange", range);
             }
         }
-        @Override public void load(CompoundTag tag) {
-            super.load(tag);
+        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.loadAdditional(tag, registries);
             boost = Charm.Boost.EMPTY;
             for (var value : Charm.Boost.values()) if (value.name().equals(tag.getString("ActiveAmplifier"))) boost = value;
             activeDeity = tag.getString("ActiveDeity");

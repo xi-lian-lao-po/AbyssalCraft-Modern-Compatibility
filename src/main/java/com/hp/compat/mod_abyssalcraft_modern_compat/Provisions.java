@@ -16,11 +16,11 @@ final class Provisions extends Item {
     static {
         for (String row : Catalog.lines("foods")) {
             String[] v = row.split(" ");
-            var food = new FoodProperties.Builder().nutrition(Integer.parseInt(v[1])).saturationMod(Float.parseFloat(v[2]));
-            if (Set.of("antibeef", "antichicken", "antipork", "antiflesh").contains(v[0])) food.meat();
+            var food = new FoodProperties.Builder().nutrition(Integer.parseInt(v[1])).saturationModifier(Float.parseFloat(v[2]));
             FOODS.put(v[0], food.build());
         }
     }
+
     private Provisions(String id) {
         super(new Properties().food(FOODS.get(id)).stacksTo(PLATED.contains(id) ? 4 : 64));
         this.id = id;
@@ -28,7 +28,7 @@ final class Provisions extends Item {
 
     static boolean isFood(String name) { return FOODS.containsKey(name); }
     static Item create(String name) {
-        if (name.equals("coralium_antidote") || name.equals("dread_antidote")) return new Antidote();
+        if (name.equals("coralium_antidote") || name.equals("dread_antidote")) return new Antidote(name.equals("dread_antidote"));
         if (name.equals("cloth")) return new Cloth();
         return isFood(name) ? new Provisions(name) : null;
     }
@@ -52,7 +52,7 @@ final class Provisions extends Item {
                     player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 600));
                 } else {
                     player.addEffect(new MobEffectInstance(MobEffects.HUNGER, 600, 1));
-                    if (!Afflictions.coralPlayer(player)) player.addEffect(new MobEffectInstance(Afflictions.CORAL.get(), 600));
+                    if (!Afflictions.coralPlayer(player)) player.addEffect(new MobEffectInstance(Afflictions.CORAL, 600));
                     player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 600));
                 }
                 if (id.endsWith("bone")) {
@@ -84,7 +84,7 @@ final class Provisions extends Item {
             copy.setDamageValue(stack.getDamageValue() + 1);
             return copy;
         }
-        @Override public void appendHoverText(ItemStack stack, Level world, List<Component> lines, TooltipFlag flag) {
+        @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
             lines.add(Component.translatable("tooltip.abyssalcraft.cloth", stack.getDamageValue()));
         }
     }

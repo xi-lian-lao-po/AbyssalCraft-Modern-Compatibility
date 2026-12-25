@@ -6,7 +6,6 @@ import net.minecraft.sounds.*;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.level.Level;
 
 final class Charm extends Item {
     enum Boost { EMPTY, RANGE, DURATION, POWER }
@@ -33,7 +32,7 @@ final class Charm extends Item {
             default -> Character.toUpperCase(id.charAt(0)) + id.substring(1);
         };
     }
-    @Override public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
+    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         var effect = boost == Boost.EMPTY ? "ac.text.none" : "ac.amplifier." + boost.name().toLowerCase(Locale.ROOT);
         lines.add(Component.translatable("ac.text.amplifier").append(": ").append(Component.translatable(effect)));
         lines.add(Component.translatable("ac.text.deity").append(": ").append(

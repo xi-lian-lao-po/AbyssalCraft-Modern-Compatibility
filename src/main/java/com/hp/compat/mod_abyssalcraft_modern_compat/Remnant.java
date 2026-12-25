@@ -2,9 +2,13 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.time.LocalDate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.*;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.*;
 import net.minecraft.world.*;
@@ -22,7 +26,7 @@ import net.minecraft.world.item.trading.*;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.world.level.storage.loot.LootTable;
 
 final class Remnant extends Monster implements Merchant {
     private static final EntityDataAccessor<Integer> JOB = SynchedEntityData.defineId(Remnant.class, EntityDataSerializers.INT);
@@ -43,17 +47,17 @@ final class Remnant extends Monster implements Merchant {
                 .add(Attributes.MAX_HEALTH, 100).add(Attributes.ATTACK_DAMAGE, 10);
     }
 
-    @Override protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(JOB, 0);
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(JOB, 0);
     }
     int profession() { return entityData.get(JOB); }
     void profession(int value) { entityData.set(JOB, value >= 0 && value < RemnantData.NAMES.size() ? value : 0); }
 
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType type,
-            SpawnGroupData group, CompoundTag tag) {
+            SpawnGroupData group) {
         if (initialized) return group;
-        var result = super.finalizeSpawn(world, difficulty, type, group, tag);
+        var result = super.finalizeSpawn(world, difficulty, type, group);
         initialized = true;
         if (AbyssalMobs.hardcore.get()) {
             getAttribute(Attributes.MAX_HEALTH).setBaseValue(200);
@@ -133,7 +137,7 @@ final class Remnant extends Monster implements Merchant {
         if (customer != null && (!customer.isAlive() || customer.level() != level() || distanceToSqr(customer) > 64))
             customer = null;
         if (customer == null && reset > 0 && --reset == 0) {
-            if (offers != null) RemnantTrades.restock(offers, profession(), random);
+            if (offers != null) RemnantTrades.restock(offers, profession(), random, registryAccess());
             addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200, 0));
         }
     }
@@ -170,7 +174,7 @@ final class Remnant extends Monster implements Merchant {
     @Override public MerchantOffers getOffers() {
         if (offers == null) {
             offers = new MerchantOffers();
-            if (!isClientSide()) RemnantTrades.unlock(offers, profession(), random);
+            if (!isClientSide()) RemnantTrades.unlock(offers, profession(), random, registryAccess());
         }
         return offers;
     }
@@ -184,13 +188,13 @@ final class Remnant extends Monster implements Merchant {
     @Override public void notifyTrade(MerchantOffer offer) {
         var result = offer.getResult();
         var first = offer.getBaseCostA();
-        var key = ForgeRegistries.ITEMS.getKey(first.getItem());
+        var key = BuiltInRegistries.ITEM.getKey(first.getItem());
         int cost = result.getItem() instanceof DiggerItem || result.getItem() instanceof ArmorItem ? 4 : 1;
         if (RemnantTrades.shard(result)) cost++;
-        if (first.getItem() instanceof Tome || key != null && key.getNamespace().equals(Catalog.NS)
+        if (first.getItem() instanceof Tome || key.getNamespace().equals(Catalog.NS)
                 && key.getPath().startsWith("drainstaff")) cost--;
         for (int i = 0; i < cost; i++) offer.increaseUses();
-        if (key != null && key.getNamespace().equals(Catalog.NS) && key.getPath().endsWith("coin")) money += first.getCount();
+        if (key.getNamespace().equals(Catalog.NS) && key.getPath().endsWith("coin")) money += first.getCount();
         if (offers != null && !offers.isEmpty() && RemnantTrades.same(offer, offers.get(offers.size()-1))) reset = 40;
         ambientSoundTime = -getAmbientSoundInterval();
         playSound(getNotifyTradeSound(), getSoundVolume(), getVoicePitch());
@@ -209,7 +213,10 @@ final class Remnant extends Monster implements Merchant {
         tag.putInt("AngerTimer", anger);
         tag.putInt("TradeReset", reset);
         tag.putBoolean("AbyssalSpawnApplied", initialized);
-        if (offers != null) tag.put("Offers", offers.createTag());
+        if (offers != null) {
+            MerchantOffers.CODEC.encodeStart(registryAccess().createSerializationContext(NbtOps.INSTANCE), offers)
+                    .result().ifPresent(encoded -> tag.put("Offers", encoded));
+        }
     }
 
     @Override public void readAdditionalSaveData(CompoundTag tag) {
@@ -219,16 +226,19 @@ final class Remnant extends Monster implements Merchant {
         anger = tag.getInt("AngerTimer");
         reset = tag.getInt("TradeReset");
         initialized = tag.getBoolean("AbyssalSpawnApplied");
-        if (tag.contains("Offers", 10)) {
-            offers = new MerchantOffers(tag.getCompound("Offers"));
-            offers.removeIf(offer -> offer.getResult().isEmpty() || offer.getBaseCostA().isEmpty());
+        if (tag.contains("Offers")) {
+            MerchantOffers.CODEC.parse(registryAccess().createSerializationContext(NbtOps.INSTANCE), tag.get("Offers"))
+                    .result().ifPresent(parsed -> {
+                        offers = parsed;
+                        offers.removeIf(offer -> offer.getResult().isEmpty() || offer.getBaseCostA().isEmpty());
+                    });
         }
     }
 
-    @Override protected ResourceLocation getDefaultLootTable() {
-        return ResourceLocation.fromNamespaceAndPath(Catalog.NS, "entities/" + RemnantData.NAMES.get(profession()));
+    @Override protected ResourceKey<LootTable> getDefaultLootTable() {
+        return ResourceKey.create(Registries.LOOT_TABLE,
+                ResourceLocation.fromNamespaceAndPath(Catalog.NS, "entities/" + RemnantData.NAMES.get(profession())));
     }
-    @Override public boolean canBreatheUnderwater() { return true; }
     @Override public boolean removeWhenFarAway(double distance) { return false; }
     @Override public boolean canBeAffected(MobEffectInstance effect) {
         return effect.getEffect() != MobEffects.POISON && super.canBeAffected(effect);
@@ -238,5 +248,8 @@ final class Remnant extends Monster implements Merchant {
     }
     @Override protected SoundEvent getDeathSound() { return AbyssalMobs.SHADOW_DEATH.get(); }
     @Override protected void playStepSound(BlockPos pos, BlockState state) { playSound(SoundEvents.SPIDER_STEP, 0.15F, 1); }
-    @Override protected float getStandingEyeHeight(Pose pose, EntityDimensions size) { return size.height * 0.9F; }
+    @Override protected EntityDimensions getDefaultDimensions(Pose pose) {
+        EntityDimensions size = super.getDefaultDimensions(pose);
+        return size.withEyeHeight(size.height() * 0.9F);
+    }
 }

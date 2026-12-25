@@ -31,7 +31,7 @@ final class SpiritScreen extends AbstractContainerScreen<SpiritMenu> {
         gui.blit(TEXTURE, leftPos, topPos, 0, 0, imageWidth, imageHeight);
     }
     @Override public void render(GuiGraphics gui, int x, int y, float tick) {
-        renderBackground(gui);
+        renderBackground(gui, x, y, tick);
         for (int i = 0; i < 2; i++) switches[i].setMessage(Component.literal(Boolean.toString(menu.flag(i))));
         super.render(gui, x, y, tick);
         renderTooltip(gui, x, y);

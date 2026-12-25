@@ -20,7 +20,7 @@ final class CrystalBagScreen extends AbstractContainerScreen<CrystalBag.Menu> {
         graphics.blit(SKIN, leftPos, topPos + split, 0, 160, imageWidth, 96);
     }
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float tick) {
-        renderBackground(graphics);
+        renderBackground(graphics, mouseX, mouseY, tick);
         super.render(graphics, mouseX, mouseY, tick);
         renderTooltip(graphics, mouseX, mouseY);
     }

@@ -4,11 +4,13 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 // 使用玩家持久数据，按资源名记录首次触发，跨维度和克隆保持同一份研究记录。
 final class Knowledge {
@@ -23,7 +25,7 @@ final class Knowledge {
         }
     }
     static int condition(String id) { return LOCKS.getOrDefault(id, -1); }
-    private static final java.util.Map<ServerPlayer,Integer> pending = new java.util.WeakHashMap<>();
+    private static final java.util.Map<ServerPlayer, Integer> pending = new java.util.WeakHashMap<>();
 
     static void sync(ServerPlayer player) {
         var open = new java.util.BitSet(CONDITIONS.size());
@@ -31,9 +33,10 @@ final class Knowledge {
             if (ModuleOption.enabled("displayItemNames") || known(player, CONDITIONS.get(i))) open.set(i);
         ToolAction.names(player, open);
     }
+
     static void register() {
-        var bus = MinecraftForge.EVENT_BUS;
-        bus.addListener((net.minecraftforge.event.entity.EntityJoinLevelEvent event) -> {
+        var bus = NeoForge.EVENT_BUS;
+        bus.addListener((EntityJoinLevelEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) pending.put(player, 0);
         });
         bus.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
@@ -42,7 +45,7 @@ final class Knowledge {
         bus.addListener((PlayerEvent.PlayerRespawnEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) sync(player);
         });
-        bus.addListener((net.minecraftforge.event.RegisterCommandsEvent event) ->
+        bus.addListener((RegisterCommandsEvent event) ->
                 event.getDispatcher().register(net.minecraft.commands.Commands.literal("acunlockallknowledge")
                         .requires(source -> source.hasPermission(4)).executes(context -> {
                             var player = context.getSource().getPlayerOrException();
@@ -58,8 +61,8 @@ final class Knowledge {
             if (!(event.getEntity() instanceof Player) && event.getSource().getEntity() instanceof ServerPlayer player)
                 unlock(player, "entity", EntityType.getKey(event.getEntity().getType()).toString());
         });
-        bus.addListener((TickEvent.PlayerTickEvent event) -> {
-            if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
+        bus.addListener((PlayerTickEvent.Post event) -> {
+            if (!(event.getEntity() instanceof ServerPlayer player)) return;
             Integer timer = pending.get(player);
             if (timer != null) {
                 if (timer < SurfaceOres.SYNC_DELAY.get()) pending.put(player, timer + 1);
@@ -77,13 +80,16 @@ final class Knowledge {
                 unlock(player, "dimension", event.getTo().location().toString());
         });
     }
+
     private static CompoundTag child(CompoundTag tag, String name) {
         if (!tag.contains(name, 10)) tag.put(name, new CompoundTag());
         return tag.getCompound(name);
     }
+
     private static CompoundTag entries(Player player) {
         return child(child(player.getPersistentData(), Player.PERSISTED_NBT_TAG), KEY);
     }
+
     static void unlock(Player player, String type, String id) {
         var known = child(entries(player), type);
         if (!known.getBoolean(id)) {
@@ -91,6 +97,7 @@ final class Knowledge {
             if (player instanceof ServerPlayer server && (type.equals("misc") || id.startsWith(Catalog.PREFIX))) sync(server);
         }
     }
+
     static boolean known(Player player, String condition) {
         if (condition.equals("-") || entries(player).getBoolean("All")) return true;
         String[] pair = condition.split(":", 2);
@@ -99,6 +106,7 @@ final class Knowledge {
         for (String id : pair[1].split(",")) if (known.getBoolean(prefix + id)) return true;
         return false;
     }
+
     // 催化剂的四首领条件在原版属于类型 11，始终要求真实击杀记录。
     static boolean catalyst(Player player) {
         var kills = entries(player).getCompound("entity");

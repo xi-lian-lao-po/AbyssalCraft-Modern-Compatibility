@@ -1,38 +1,68 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
+import java.util.BitSet;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraftforge.network.*;
-import net.minecraftforge.network.simple.SimpleChannel;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 enum ToolAction {
     STAFF, CAPTURE, TABLET, FILTER, CLEAR;
 
-    record Names(java.util.BitSet open) {}
-    static void names(ServerPlayer player, java.util.BitSet open) {
-        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Names(open));
+    record Names(BitSet open) implements CustomPacketPayload {
+        static final Type<Names> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Compat.MOD_ID, "knowledge_names"));
+        static final StreamCodec<FriendlyByteBuf, Names> STREAM_CODEC = StreamCodec.of(
+                (buf, msg) -> buf.writeBitSet(msg.open()),
+                buf -> new Names(buf.readBitSet()));
+        @Override public Type<Names> type() { return TYPE; }
     }
-    record Display(long[] path) {}
+
+    static void names(ServerPlayer player, BitSet open) {
+        PacketDistributor.sendToPlayer(player, new Names(open));
+    }
+
+    record Display(long[] path) implements CustomPacketPayload {
+        static final Type<Display> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Compat.MOD_ID, "spirit_display"));
+        static final StreamCodec<FriendlyByteBuf, Display> STREAM_CODEC = StreamCodec.of(
+                (buf, msg) -> buf.writeLongArray(msg.path()),
+                buf -> new Display(buf.readLongArray()));
+        @Override public Type<Display> type() { return TYPE; }
+    }
+
     static void display(ServerPlayer player, long[] path) {
-        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Display(path));
+        PacketDistributor.sendToPlayer(player, new Display(path));
     }
 
-    private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            ResourceLocation.fromNamespaceAndPath(Compat.MOD_ID, "tools"), () -> "2", "2"::equals, "2"::equals);
-
-    static void register() {
-        CHANNEL.messageBuilder(Names.class, 2, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((message, buf) -> buf.writeBitSet(message.open())).decoder(buf -> new Names(buf.readBitSet()))
-                .consumerMainThread((message, ctx) -> ClientKnowledge.receive(message.open())).add();
-        CHANNEL.messageBuilder(Display.class, 1, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((message, buf) -> buf.writeLongArray(message.path())).decoder(buf -> new Display(buf.readLongArray()))
-                .consumerMainThread((message, ctx) -> ToolKeys.display(message.path())).add();
-        CHANNEL.messageBuilder(ToolAction.class, 0, NetworkDirection.PLAY_TO_SERVER)
-                .encoder((action, buf) -> buf.writeEnum(action)).decoder(buf -> buf.readEnum(ToolAction.class))
-                .consumerMainThread((action, ctx) -> action.apply(ctx.get().getSender())).add();
+    record Action(ToolAction action) implements CustomPacketPayload {
+        static final Type<Action> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Compat.MOD_ID, "tool_action"));
+        static final StreamCodec<FriendlyByteBuf, Action> STREAM_CODEC = StreamCodec.of(
+                (buf, msg) -> buf.writeEnum(msg.action()),
+                buf -> new Action(buf.readEnum(ToolAction.class)));
+        @Override public Type<Action> type() { return TYPE; }
     }
-    void send() { CHANNEL.sendToServer(this); }
+
+    static void register(IEventBus bus) {
+        bus.addListener((RegisterPayloadHandlersEvent event) -> {
+            var registrar = event.registrar("2");
+            registrar.playToClient(Names.TYPE, Names.STREAM_CODEC,
+                    (message, context) -> context.enqueueWork(() -> ClientKnowledge.receive(message.open())));
+            registrar.playToClient(Display.TYPE, Display.STREAM_CODEC,
+                    (message, context) -> context.enqueueWork(() -> ToolKeys.display(message.path())));
+            registrar.playToServer(Action.TYPE, Action.STREAM_CODEC,
+                    (message, context) -> context.enqueueWork(() -> {
+                        if (context.player() instanceof ServerPlayer player) message.action().apply(player);
+                    }));
+        });
+    }
+
+    void send() {
+        PacketDistributor.sendToServer(new Action(this));
+    }
 
     private void apply(ServerPlayer player) {
         if (player == null || !player.isAlive() || player.isSpectator()) return;

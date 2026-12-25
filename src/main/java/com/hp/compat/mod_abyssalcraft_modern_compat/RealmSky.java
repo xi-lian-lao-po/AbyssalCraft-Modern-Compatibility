@@ -12,7 +12,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.client.event.RegisterDimensionSpecialEffectsEvent;
+import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
 import org.joml.Matrix4f;
 
 final class RealmSky extends DimensionSpecialEffects {
@@ -42,7 +42,7 @@ final class RealmSky extends DimensionSpecialEffects {
 
     @Override public boolean isFoggyAt(int x, int z) { return realm == 2 || realm == 3; }
 
-    @Override public boolean renderSky(ClientLevel level, int ticks, float partialTick, PoseStack stack, Camera camera,
+    @Override public boolean renderSky(ClientLevel level, int ticks, float partialTick, Matrix4f modelViewMatrix, Camera camera,
             Matrix4f projection, boolean foggy, Runnable setupFog) {
         setupFog.run();
         if (foggy || camera.getFluidInCamera() == FogType.LAVA || camera.getFluidInCamera() == FogType.POWDER_SNOW) return true;
@@ -53,22 +53,20 @@ final class RealmSky extends DimensionSpecialEffects {
         try {
             RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
             RenderSystem.setShaderTexture(0, sky);
-            var tessellator = Tesselator.getInstance();
-            var buffer = tessellator.getBuilder();
-            buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+            var buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
             for (int face = 0; face < 6; face++) {
-                var pose = new Matrix4f(stack.last().pose());
+                var pose = new Matrix4f(modelViewMatrix);
                 if (face > 0) {
                     int turn = face == 3 ? 180 : (face == 1 || face == 4 ? 90 : -90);
                     pose.rotate((face < 4 ? Axis.XP : Axis.ZP).rotationDegrees(turn));
                 }
                 for (int corner = 0; corner < 4; corner++) {
                     int u = corner >= 2 ? 1 : 0, v = corner == 1 || corner == 2 ? 1 : 0;
-                    buffer.vertex(pose, 200*u-100, -100, 200*v-100).uv(u*16, v*16)
-                            .color(color >> 16, color >> 8 & 255, color & 255, 255).endVertex();
+                    buffer.addVertex(pose, 200*u-100, -100, 200*v-100).setUv(u*16, v*16)
+                            .setColor(color >> 16, color >> 8 & 255, color & 255, 255);
                 }
             }
-            tessellator.end();
+            BufferUploader.drawWithShader(buffer.buildOrThrow());
         } finally {
             RenderSystem.depthMask(true);
             RenderSystem.disableBlend();

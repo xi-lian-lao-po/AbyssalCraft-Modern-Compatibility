@@ -19,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.*;
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 final class ShadowMob extends Monster {
     enum Form {
@@ -46,7 +46,7 @@ final class ShadowMob extends Monster {
         }
     }
 
-    private static ForgeConfigSpec.DoubleValue beastHealth, beastAttack;
+    private static ModConfigSpec.DoubleValue beastHealth, beastAttack;
     private final Form form;
     private boolean initialized;
     private int breath;
@@ -55,7 +55,7 @@ final class ShadowMob extends Monster {
         super(type, world);
         this.form = form;
     }
-    static void configure(ForgeConfigSpec.Builder cfg) {
+    static void configure(ModConfigSpec.Builder cfg) {
         cfg.push("shadowBeast");
         beastHealth = cfg.defineInRange("health", 100.0, 1.0, 512.0);
         beastAttack = cfg.defineInRange("attackDamage", 10.0, 0.0, 1024.0);
@@ -74,8 +74,6 @@ final class ShadowMob extends Monster {
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
 
-    @Override public boolean canBreatheUnderwater() { return true; }
-    @Override public MobType getMobType() { return EnchantmentsAC.SHADOW; }
     @Override public boolean canBeAffected(MobEffectInstance effect) {
         return effect.getEffect() != MobEffects.POISON && super.canBeAffected(effect);
     }
@@ -100,9 +98,9 @@ final class ShadowMob extends Monster {
     }
 
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
-            SpawnGroupData group, CompoundTag tag) {
+            SpawnGroupData group) {
         if (initialized) return group;
-        var data = super.finalizeSpawn(world, difficulty, reason, group, tag);
+        var data = super.finalizeSpawn(world, difficulty, reason, group);
         initialized = true;
         double multiplier = AbyssalMobs.hardcore.get() ? 2 : 1;
         if (form == Form.BEAST || multiplier > 1) {

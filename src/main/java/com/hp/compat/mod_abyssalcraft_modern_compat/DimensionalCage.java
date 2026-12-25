@@ -15,21 +15,23 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
-import net.minecraftforge.common.ForgeConfigSpec;
-import net.minecraftforge.common.Tags;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.common.Tags;
 
 final class DimensionalCage extends Item implements PotentialItem {
-    static ForgeConfigSpec.ConfigValue<List<? extends String>> blacklist;
+    static ModConfigSpec.ConfigValue<List<? extends String>> blacklist;
     DimensionalCage() { super(new Properties().stacksTo(1)); }
     @Override public int capacity(ItemStack stack) { return 1000; }
     @Override public boolean canDischarge(ItemStack stack) { return false; }
+
     ItemStack full() {
         ItemStack stack = new ItemStack(this);
         store(stack, capacity(stack));
         return stack;
     }
+
     static boolean occupied(ItemStack stack) {
-        return stack.hasTag() && stack.getTag().contains("Entity");
+        return StackData.has(stack, "Entity");
     }
 
     private boolean capture(Player player, ItemStack stack, LivingEntity target) {
@@ -41,9 +43,10 @@ final class DimensionalCage extends Item implements PotentialItem {
         if (!Float.isFinite(cost) || cost < 0 || stored < cost) return false;
         var data = new CompoundTag();
         if (!mob.save(data)) return false;
-        var tag = stack.getOrCreateTag();
-        tag.put("Entity", data);
-        tag.putString("EntityName", mob.getName().getString());
+        StackData.update(stack, tag -> {
+            tag.put("Entity", data);
+            tag.putString("EntityName", mob.getName().getString());
+        });
         store(stack, stored - cost);
         mob.discard();
         return true;
@@ -59,9 +62,11 @@ final class DimensionalCage extends Item implements PotentialItem {
         return trace != null && trace.getEntity() instanceof LivingEntity mob
                 && (expected == null || expected == mob) && capture(player, stack, mob);
     }
+
     @Override public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity entity, InteractionHand hand) {
         return tryCapture(player, stack, entity) ? InteractionResult.CONSUME : InteractionResult.PASS;
     }
+
     @Override public InteractionResultHolder<ItemStack> use(Level world, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!(world instanceof ServerLevel level)) return InteractionResultHolder.pass(stack);
@@ -70,21 +75,24 @@ final class DimensionalCage extends Item implements PotentialItem {
         var pos = hit.getBlockPos();
         if (hit.getType() != HitResult.Type.BLOCK || !world.mayInteract(player, pos)
                 || !player.mayUseItemAt(pos, hit.getDirection(), stack)) return InteractionResultHolder.pass(stack);
-        var entity = EntityType.create(stack.getTag().getCompound("Entity").copy(), level).orElse(null);
+        var entity = EntityType.create(StackData.getCompound(stack, "Entity").copy(), level).orElse(null);
         if (!(entity instanceof Mob mob)) return InteractionResultHolder.fail(stack);
         float yaw = Mth.wrapDegrees(world.random.nextFloat() * 360);
         mob.moveTo(pos.getX() + 0.5, pos.getY() + 1.5, pos.getZ() + 0.5, yaw, 0);
         mob.setYHeadRot(yaw);
         mob.setYBodyRot(yaw);
         if (!level.addFreshEntity(mob)) return InteractionResultHolder.fail(stack);
-        stack.removeTagKey("Entity");
-        stack.removeTagKey("EntityName");
+        StackData.update(stack, tag -> {
+            tag.remove("Entity");
+            tag.remove("EntityName");
+        });
         mob.playAmbientSound();
         return InteractionResultHolder.consume(stack);
     }
-    @Override public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
-        lines.add(Component.literal((int)energy(stack) + " / " + capacity(stack) + " PE"));
-        if (occupied(stack)) lines.add(Component.translatable("tooltip.abyssalcraft.caged", stack.getTag().getString("EntityName")));
+
+    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+        lines.add(Component.literal((int) energy(stack) + " / " + capacity(stack) + " PE"));
+        if (occupied(stack)) lines.add(Component.translatable("tooltip.abyssalcraft.caged", StackData.getString(stack, "EntityName")));
         lines.add(Component.translatable("tooltip.abyssalcraft.capture", Component.keybind("key.use_cage.desc").withStyle(ChatFormatting.GOLD)));
     }
 }

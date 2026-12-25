@@ -80,7 +80,7 @@ final class MatterMenu extends AbstractContainerMenu {
         ItemStack output = recipe.output().copy();
         if (action == ClickType.PICKUP) {
             var carried = getCarried();
-            if (!carried.isEmpty() && (!ItemStack.isSameItemSameTags(carried, output)
+            if (!carried.isEmpty() && (!ItemStack.isSameItemSameComponents(carried, output)
                     || carried.getCount() + output.getCount() > carried.getMaxStackSize())) return;
             var made = tile.craft(index, recipe, 1, false);
             if (made.isEmpty()) return;
@@ -91,7 +91,7 @@ final class MatterMenu extends AbstractContainerMenu {
             for (int i = 20; i < 56; i++) {
                 var dest = getSlot(i);
                 var stack = dest.getItem();
-                if (dest.mayPlace(output) && (stack.isEmpty() || ItemStack.isSameItemSameTags(stack, output)))
+                if (dest.mayPlace(output) && (stack.isEmpty() || ItemStack.isSameItemSameComponents(stack, output)))
                     room += Math.max(0, dest.getMaxStackSize(output) - stack.getCount());
                 if (room >= output.getMaxStackSize()) break;
             }

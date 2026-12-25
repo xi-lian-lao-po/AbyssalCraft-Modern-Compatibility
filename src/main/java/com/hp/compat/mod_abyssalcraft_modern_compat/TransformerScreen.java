@@ -33,7 +33,7 @@ final class TransformerScreen extends AbstractContainerScreen<TransformerMenu> {
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         mode.active = menu.progress() == 0;
         mode.setMessage(menu.mode() == 0 ? insert : extract);
-        renderBackground(graphics);
+        renderBackground(graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);
     }

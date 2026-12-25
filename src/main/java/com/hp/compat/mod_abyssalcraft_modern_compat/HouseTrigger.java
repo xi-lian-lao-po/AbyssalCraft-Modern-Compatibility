@@ -37,10 +37,10 @@ final class HouseTrigger extends Block {
 
     @Override public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext ctx) { return SHAPE; }
 
-    @Override public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
-            InteractionHand hand, BlockHitResult hit) {
+    @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+            BlockHitResult hit) {
         if (!(level instanceof ServerLevel world)) return InteractionResult.SUCCESS;
-        if (!world.mayInteract(player, pos) || !player.mayUseItemAt(pos, hit.getDirection(), player.getItemInHand(hand)))
+        if (!world.mayInteract(player, pos) || !player.mayUseItemAt(pos, hit.getDirection(), player.getMainHandItem()))
             return InteractionResult.FAIL;
         boolean large = Afflictions.coralPlayer(player);
         if (!large && world.random.nextFloat() > 0.1F) {
@@ -55,7 +55,7 @@ final class HouseTrigger extends Block {
         for (var cell : part.positions()) {
             var target = pos.offset(cell.x(), cell.y(), cell.z());
             if (!world.isInWorldBounds(target) || !world.getWorldBorder().isWithinBounds(target) || !world.hasChunkAt(target)
-                    || !world.mayInteract(player, target) || !player.mayUseItemAt(target, hit.getDirection(), player.getItemInHand(hand))
+                    || !world.mayInteract(player, target) || !player.mayUseItemAt(target, hit.getDirection(), player.getMainHandItem())
                     || world.getBlockState(target).hasBlockEntity() || world.getBlockState(target).getDestroySpeed(world, target) < 0) {
                 player.displayClientMessage(Component.translatable("house.abyssalcraft.blocked"), false);
                 return InteractionResult.FAIL;
@@ -65,7 +65,7 @@ final class HouseTrigger extends Block {
         template.load(world.registryAccess().registryOrThrow(Registries.BLOCK).asLookup(), part.data());
         var min = part.min();
         var origin = pos.offset(min.x(), min.y(), min.z());
-        var settings = new StructurePlaceSettings().setIgnoreEntities(true).setKeepLiquids(false);
+        var settings = new StructurePlaceSettings().setIgnoreEntities(true).setLiquidSettings(net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings.IGNORE_WATERLOGGING);
         if (!template.placeInWorld(world, origin, origin, settings, world.random, UPDATE_CLIENTS)) return InteractionResult.FAIL;
         if (!large) {
             world.removeBlock(pos, false);

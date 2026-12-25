@@ -29,7 +29,7 @@ final class SpellMenu extends AbstractContainerMenu {
         addSlot(new Slot(output, 0, 134, 91) {
             @Override public boolean mayPlace(ItemStack stack) { return false; }
             @Override public boolean mayPickup(Player player) {
-                return stillValid(player) && hasItem() && ItemStack.isSameItemSameTags(getItem(), preview());
+                return stillValid(player) && hasItem() && ItemStack.isSameItemSameComponents(getItem(), preview());
             }
             @Override public void onTake(Player player, ItemStack stack) {
                 crafting = true;

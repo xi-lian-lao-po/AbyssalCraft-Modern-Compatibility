@@ -10,25 +10,27 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.EntityTeleportEvent;
-import net.minecraftforge.event.entity.living.*;
-import net.minecraftforge.eventbus.api.IEventBus;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
+import net.neoforged.neoforge.event.entity.living.*;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 final class RealmEvents {
     private static final ResourceKey<Level> OMOTHOL = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(GatewayRoute.WORLDS.get(3)));
     private static final ResourceKey<Level> DARK = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(GatewayRoute.WORLDS.get(4)));
 
     static void register(IEventBus bus) {
-        bus.addListener((TickEvent.PlayerTickEvent event) -> {
-            if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
-                    || player.level().dimension() != OMOTHOL || player.getY() > 0 || !player.isAlive()
-                    || !player.canChangeDimensions() || player.serverLevel().getServer().getLevel(DARK) == null) return;
+        bus.addListener((PlayerTickEvent.Post event) -> {
+            if (!(event.getEntity() instanceof ServerPlayer player)
+                    || player.level().dimension() != OMOTHOL || player.getY() > 0 || !player.isAlive()) return;
+            var target = player.serverLevel().getServer().getLevel(DARK);
+            if (target == null || !player.canChangeDimensions(player.serverLevel(), target)) return;
             player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 20));
             GatekeeperForce.transfer(player, player.serverLevel(), false);
         });
-        bus.addListener((LivingEvent.LivingTickEvent event) -> {
-            var entity = event.getEntity();
+        bus.addListener((EntityTickEvent.Post event) -> {
+            if (!(event.getEntity() instanceof LivingEntity entity)) return;
             if (entity.level().isClientSide && entity.level().dimension() == DARK && !(entity instanceof Player)
                     && SurfaceOres.ENTITY_PARTICLES.get() && !Afflictions.listed(entity, "shadow_entities"))
                 entity.level().addParticle(ParticleTypes.LARGE_SMOKE, entity.getRandomX(.5), entity.getRandomY(),
@@ -63,7 +65,7 @@ final class RealmEvents {
         if (!player && (Afflictions.listed(victim, "shadow_entities") || !world.random.nextBoolean())) return;
         var form = player ? ShadowMob.Form.MONSTER : victim.getBbHeight() >= 2.2F ? ShadowMob.Form.BEAST
                 : victim.getBbHeight() >= 1.2F ? ShadowMob.Form.MONSTER : ShadowMob.Form.CREATURE;
-        var shadow = AbyssalMobs.SHADOWS.get(form).get().create(world, null, null, victim.blockPosition(),
+        var shadow = AbyssalMobs.SHADOWS.get(form).get().create(world, null, victim.blockPosition(),
                 MobSpawnType.CONVERSION, false, false);
         if (shadow == null) return;
         shadow.copyPosition(victim);

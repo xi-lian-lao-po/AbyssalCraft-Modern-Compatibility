@@ -11,15 +11,15 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.*;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 import net.minecraft.world.level.levelgen.structure.templatesystem.*;
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import static com.hp.compat.mod_abyssalcraft_modern_compat.CityPlan.Group.*;
 
 final class OmotholCity extends Feature<NoneFeatureConfiguration> {
-    private static ForgeConfigSpec.BooleanValue enabled;
+    private static ModConfigSpec.BooleanValue enabled;
     private final Map<ServerLevel, CityPlan> cities = new WeakHashMap<>();
     OmotholCity() { super(NoneFeatureConfiguration.CODEC); }
 
-    static void configure(ForgeConfigSpec.Builder config) {
+    static void configure(ModConfigSpec.Builder config) {
         enabled = config.define("generateOmotholStructures", true);
     }
 
@@ -112,7 +112,7 @@ final class OmotholCity extends Feature<NoneFeatureConfiguration> {
         }
 
         private boolean place(CityPlan.Group group, BlockPos probe, BlockPos pos, String name, Rotation turn) {
-            var settings = new StructurePlaceSettings().setRotation(turn).setKeepLiquids(false).setIgnoreEntities(true)
+            var settings = new StructurePlaceSettings().setRotation(turn).setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING).setIgnoreEntities(true)
                     .addProcessor(BlockIgnoreProcessor.STRUCTURE_BLOCK);
             var main = template(name);
             if (!fits(main, pos, settings)) return false;

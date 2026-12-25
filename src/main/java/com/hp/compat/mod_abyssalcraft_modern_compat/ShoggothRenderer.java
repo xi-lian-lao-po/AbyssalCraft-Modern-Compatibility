@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.entity.*;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 
 final class ShoggothRenderer extends MobRenderer<Shoggoth, ShoggothRenderer.Body> {
@@ -24,7 +25,7 @@ final class ShoggothRenderer extends MobRenderer<Shoggoth, ShoggothRenderer.Body
             @Override public void render(PoseStack pose, MultiBufferSource buffers, int light, Shoggoth mob, float step, float amount,
                     float partial, float age, float yaw, float pitch) {
                 if (Shoggoth.glowing.get()) getParentModel().renderToBuffer(pose, buffers.getBuffer(EYES.get(mob.variant())),
-                        15728640, OverlayTexture.NO_OVERLAY, 1, 1, 1, 1);
+                        15728640, OverlayTexture.NO_OVERLAY, -1);
             }
         });
     }
@@ -57,13 +58,14 @@ final class ShoggothRenderer extends MobRenderer<Shoggoth, ShoggothRenderer.Body
             return parts;
         }
         @Override public ModelPart root() { return root; }
-        @Override public void renderToBuffer(PoseStack pose, VertexConsumer vertices, int light, int overlay,
-                float r, float g, float b, float alpha) {
+        @Override public void renderToBuffer(PoseStack pose, VertexConsumer vertices, int light, int overlay, int color) {
             pose.pushPose();
             float scale = young ? .75F : 1.5F;
             pose.scale(scale, scale, scale);
             pose.translate(0, young ? .5F : -.5F, .5F);
-            super.renderToBuffer(pose, vertices, light, overlay, r, g, b, alpha * brightness);
+            int alpha = Mth.clamp(Math.round(FastColor.ARGB32.alpha(color) * brightness), 0, 255);
+            super.renderToBuffer(pose, vertices, light, overlay,
+                    FastColor.ARGB32.color(alpha, FastColor.ARGB32.red(color), FastColor.ARGB32.green(color), FastColor.ARGB32.blue(color)));
             pose.popPose();
         }
         @Override public void setupAnim(Shoggoth mob, float walk, float weight, float age, float yaw, float pitch) {

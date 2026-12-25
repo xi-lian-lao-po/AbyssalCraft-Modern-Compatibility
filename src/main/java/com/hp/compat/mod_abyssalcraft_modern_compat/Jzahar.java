@@ -8,6 +8,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.*;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.*;
 import net.minecraft.sounds.*;
 import net.minecraft.tags.DamageTypeTags;
@@ -25,19 +26,20 @@ import net.minecraft.world.entity.projectile.WitherSkull;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.*;
-import net.minecraftforge.entity.PartEntity;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.entity.PartEntity;
 
 final class Jzahar extends Monster implements RangedAttackMob {
     private static final String[] KEYS = {"EarthquakeTime", "BlackHoleTime", "ImplosionTime", "ShoutTime", "CooldownTime"};
-    private static final AttributeModifier HOLIDAY = new AttributeModifier(UUID.fromString("648d7064-6a60-4f59-8abe-c2c23a6dd7a9"),
-            "Halloween attack boost", 10, AttributeModifier.Operation.ADDITION);
+    private static final AttributeModifier HOLIDAY = new AttributeModifier(ResourceLocation.fromNamespaceAndPath(Catalog.NS, "halloween_attack_boost"),
+            10, AttributeModifier.Operation.ADD_VALUE);
     private static final Set<UUID> AUTHORS = Set.of(UUID.fromString("a5d8abca-0979-4bb0-825a-f1ccda0b350b"),
             UUID.fromString("08f3211c-d425-47fd-afd8-f0e7f94152c4"));
     private static final EntityDataAccessor<Integer> DEATH = SynchedEntityData.defineId(Jzahar.class, EntityDataSerializers.INT);
-    private static ForgeConfigSpec.DoubleValue health, attack;
-    private static ForgeConfigSpec.IntValue pace, healing;
-    private static ForgeConfigSpec.BooleanValue noHoles, fourthWall;
+    private static ModConfigSpec.DoubleValue health, attack;
+    private static ModConfigSpec.IntValue pace, healing;
+    private static ModConfigSpec.BooleanValue noHoles, fourthWall;
     private final ServerBossEvent bar = new ServerBossEvent(getDisplayName(), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.PROGRESS);
     private final int[] timers = new int[KEYS.length];
     private final Goal melee = new MeleeAttackGoal(this, .35, true);
@@ -46,7 +48,7 @@ final class Jzahar extends Monster implements RangedAttackMob {
     private int invulnerability, speechDelay, windup;
     private boolean initialized;
 
-    static void configure(ForgeConfigSpec.Builder config) {
+    static void configure(ModConfigSpec.Builder config) {
         config.push("jzahar");
         health = config.defineInRange("health", 500.0, 1.0, 512.0);
         attack = config.defineInRange("attackDamage", 30.0, 0.0, 1024.0);
@@ -65,9 +67,9 @@ final class Jzahar extends Monster implements RangedAttackMob {
         return createMonsterAttributes().add(Attributes.FOLLOW_RANGE, 32).add(Attributes.MAX_HEALTH, 500)
                 .add(Attributes.ATTACK_DAMAGE, 30).add(Attributes.ARMOR, 10).add(Attributes.MOVEMENT_SPEED, .7);
     }
-    @Override protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(DEATH, 0);
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DEATH, 0);
     }
     @Override protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
@@ -79,9 +81,9 @@ final class Jzahar extends Monster implements RangedAttackMob {
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType reason,
-            SpawnGroupData group, CompoundTag tag) {
+            SpawnGroupData group) {
         if (initialized) return group;
-        var result = super.finalizeSpawn(level, difficulty, reason, group, tag);
+        var result = super.finalizeSpawn(level, difficulty, reason, group);
         initialized = true;
         int factor = AbyssalMobs.hardcore.get() ? 2 : 1;
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(health.get() * factor);
@@ -89,13 +91,16 @@ final class Jzahar extends Monster implements RangedAttackMob {
         setHealth(getMaxHealth());
         var now = LocalDate.now();
         var strength = getAttribute(Attributes.ATTACK_DAMAGE);
-        if (now.getMonthValue() == 10 && now.getDayOfMonth() == 31 && !strength.hasModifier(HOLIDAY))
+        if (now.getMonthValue() == 10 && now.getDayOfMonth() == 31 && !strength.hasModifier(HOLIDAY.id()))
             strength.addPermanentModifier(HOLIDAY);
         return result;
     }
     @Override public Component getName() { return super.getName().copy().withStyle(ChatFormatting.BLUE); }
     @Override public void checkDespawn() {}
-    @Override protected float getStandingEyeHeight(Pose pose, EntityDimensions dimensions) { return dimensions.height * .9F; }
+    @Override protected EntityDimensions getDefaultDimensions(Pose pose) {
+        EntityDimensions dimensions = super.getDefaultDimensions(pose);
+        return dimensions.withEyeHeight(dimensions.height() * .9F);
+    }
     @Override public boolean canBeAffected(MobEffectInstance effect) { return false; }
     @Override public boolean causeFallDamage(float distance, float multiplier, DamageSource source) { return false; }
     @Override protected float getSoundVolume() { return 5; }
@@ -128,7 +133,7 @@ final class Jzahar extends Monster implements RangedAttackMob {
         level().levelEvent(1014, blockPosition(), 0);
         var start = position().add(0, 3, 0);
         var delta = enemy.position().add(0, enemy.getEyeHeight() * .35, 0).subtract(start);
-        var skull = new WitherSkull(level(), this, delta.x, delta.y, delta.z);
+        var skull = new WitherSkull(level(), this, delta);
         skull.setDangerous(random.nextFloat() < .001F);
         skull.setPos(start);
         level().addFreshEntity(skull);
@@ -197,7 +202,7 @@ final class Jzahar extends Monster implements RangedAttackMob {
                     var next = AbyssalMobs.JZAHAR.get().create(world);
                     if (next != null) {
                         next.moveTo(getX(), getY(), getZ(), getYRot(), getXRot());
-                        next.finalizeSpawn(world, world.getCurrentDifficultyAt(blockPosition()), MobSpawnType.TRIGGERED, null, null);
+                        next.finalizeSpawn(world, world.getCurrentDifficultyAt(blockPosition()), MobSpawnType.TRIGGERED, null);
                         world.addFreshEntity(next);
                     }
                 }
@@ -347,7 +352,7 @@ final class Jzahar extends Monster implements RangedAttackMob {
         }
         if (deathTime % 20 == 0 || deathTime == 1) entityData.set(DEATH, deathTime);
         if (deathTime == 410) playSound(AbyssalMobs.JZ_CHARGE.get(), 1, 1);
-        if (deathTime >= 790) playSound(SoundEvents.GENERIC_EXPLODE, 4, (1 + (random.nextFloat() - random.nextFloat()) * .2F) * .7F);
+        if (deathTime >= 790) playSound(SoundEvents.GENERIC_EXPLODE.value(), 4, (1 + (random.nextFloat() - random.nextFloat()) * .2F) * .7F);
         if (deathTime > 400 && deathTime < 800) {
             double speed = .05 + (deathTime - 401) * .0001;
             for (var e : world.getEntities(this, getBoundingBox().inflate(32), e -> !(e instanceof PartEntity<?>))) {

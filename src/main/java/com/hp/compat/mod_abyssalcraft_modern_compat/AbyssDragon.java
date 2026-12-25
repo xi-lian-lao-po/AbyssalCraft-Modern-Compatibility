@@ -23,13 +23,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeConfigSpec;
-import net.minecraftforge.entity.PartEntity;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.entity.PartEntity;
 
 abstract class AbyssDragon extends Monster {
     private static final EntityDataAccessor<Integer> LINK = SynchedEntityData.defineId(AbyssDragon.class, EntityDataSerializers.INT);
-    static ForgeConfigSpec.BooleanValue disableSpectral;
-    private static ForgeConfigSpec.DoubleValue bossHealth, minionHealth, bite;
+    static ModConfigSpec.BooleanValue disableSpectral;
+    private static ModConfigSpec.DoubleValue bossHealth, minionHealth, bite;
     private final Segment[] parts;
     private final double[] yawHistory = new double[64], heights = new double[64];
     private int pointer = -1;
@@ -41,7 +41,7 @@ abstract class AbyssDragon extends Monster {
     final boolean boss;
     float previousFlap, flap;
 
-    static void configure(ForgeConfigSpec.Builder cfg) {
+    static void configure(ModConfigSpec.Builder cfg) {
         cfg.push("dragons");
         disableSpectral = cfg.define("no_spectral_dragons", false);
         bossHealth = cfg.defineInRange("asorahHealth", 400D, 1D, 1024D);
@@ -65,16 +65,19 @@ abstract class AbyssDragon extends Monster {
         setId(ENTITY_COUNTER.getAndAdd(parts.length + 1) + 1);
     }
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty,
-            MobSpawnType reason, SpawnGroupData group, CompoundTag tag) {
+            MobSpawnType reason, SpawnGroupData group) {
         if (initialized) return group;
         initialized = true;
-        var data = super.finalizeSpawn(world, difficulty, reason, group, tag);
+        var data = super.finalizeSpawn(world, difficulty, reason, group);
         getAttribute(Attributes.MAX_HEALTH).setBaseValue((boss ? bossHealth : minionHealth).get() * (AbyssalMobs.hardcore.get() ? 2 : 1));
         if (boss) getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(bite.get());
         setHealth(getMaxHealth());
         return data;
     }
-    @Override protected void defineSynchedData() { super.defineSynchedData(); entityData.define(LINK, -1); }
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(LINK, -1);
+    }
     @Override public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putBoolean("AbyssalSpawnApplied", initialized);
@@ -93,7 +96,6 @@ abstract class AbyssDragon extends Monster {
     }
     @Override public boolean isPickable() { return false; }
     @Override public boolean isPushable() { return false; }
-    @Override public MobType getMobType() { return MobType.UNDEAD; }
     @Override protected SoundEvent getAmbientSound() { return SoundEvents.ENDER_DRAGON_AMBIENT; }
     @Override protected SoundEvent getHurtSound(DamageSource source) { return SoundEvents.ENDER_DRAGON_HURT; }
     @Override public boolean hurt(DamageSource source, float amount) {
@@ -121,7 +123,7 @@ abstract class AbyssDragon extends Monster {
             refreshDimensions();
         }
         @Override public EntityDimensions getDimensions(Pose pose) { return size; }
-        @Override protected void defineSynchedData() {}
+        @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {}
         @Override protected void readAdditionalSaveData(CompoundTag tag) {}
         @Override protected void addAdditionalSaveData(CompoundTag tag) {}
         @Override public boolean isPickable() { return getParent().isAlive(); }
@@ -305,7 +307,7 @@ abstract class AbyssDragon extends Monster {
                 target.hurt(damageSources().mobAttack(this), power);
                 AbyssalMobs.pierce(this, target, power * .1F);
             } else {
-                if (!Afflictions.CORAL.get().immune(target)) target.addEffect(new MobEffectInstance(Afflictions.CORAL.get(), 200), this);
+                if (!Afflictions.CORAL.get().immune(target)) target.addEffect(new MobEffectInstance(Afflictions.CORAL, 200), this);
                 if (target instanceof Player && AbyssalMobs.hardcore.get()) {
                     var type = level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(AbyssalMobs.PIERCING);
                     target.hurt(new DamageSource(type, this), power);

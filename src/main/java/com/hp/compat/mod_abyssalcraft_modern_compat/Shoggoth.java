@@ -2,9 +2,13 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.*;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
@@ -25,30 +29,31 @@ import net.minecraft.world.entity.monster.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.ForgeConfigSpec;
-import net.minecraftforge.entity.PartEntity;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.entity.PartEntity;
+import net.neoforged.neoforge.event.EventHooks;
 
 final class Shoggoth extends Monster {
     private static final EntityDataAccessor<Boolean> CHILD = SynchedEntityData.defineId(Shoggoth.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> CLIMB = SynchedEntityData.defineId(Shoggoth.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> FORM = SynchedEntityData.defineId(Shoggoth.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> FOOD = SynchedEntityData.defineId(Shoggoth.class, EntityDataSerializers.INT);
-    private static final AttributeModifier SPEED = new AttributeModifier(UUID.fromString("b9766b59-9566-4402-bc1f-2ee2a276d836"),
-            "Baby speed boost", .3, AttributeModifier.Operation.MULTIPLY_BASE);
+    private static final AttributeModifier SPEED = new AttributeModifier(ResourceLocation.fromNamespaceAndPath(Catalog.NS, "baby_speed_boost"),
+            .3, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
     private static final List<String> LOOT = List.of("lessershoggoth", "lesser_abyssal_shoggoth", "lesser_dreaded_shoggoth",
             "lesser_omothol_shoggoth", "lesser_shadow_shoggoth");
     private record Family(boolean baby) implements SpawnGroupData {}
-    static ForgeConfigSpec.IntValue cooldown, frequency;
-    static ForgeConfigSpec.BooleanValue glowing, consume, spread, shields, protect, vulnerable;
-    static ForgeConfigSpec.DoubleValue hardness, health, damage;
+    static ModConfigSpec.IntValue cooldown, frequency;
+    static ModConfigSpec.BooleanValue glowing, consume, spread, shields, protect, vulnerable;
+    static ModConfigSpec.DoubleValue hardness, health, damage;
     int timer;
     boolean building, assisting;
     private boolean initialized;
     private MonolithGoal monolith;
     private final Segment[] segments = {new Segment(this, 1.6F, 1.2F), new Segment(this, 1.8F, 2.2F)};
 
-    static void configure(ForgeConfigSpec.Builder cfg) {
+    static void configure(ModConfigSpec.Builder cfg) {
         cfg.push("shoggoth");
         health = cfg.defineInRange("health", 100D, 1D, 1024D);
         damage = cfg.defineInRange("damage", 8D, 0D, 1024D);
@@ -85,7 +90,7 @@ final class Shoggoth extends Monster {
             refreshDimensions();
         }
         @Override public EntityDimensions getDimensions(Pose pose) { return size.scale(getParent().getScale()); }
-        @Override protected void defineSynchedData() {}
+        @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {}
         @Override protected void readAdditionalSaveData(CompoundTag tag) {}
         @Override protected void addAdditionalSaveData(CompoundTag tag) {}
         @Override public boolean isPickable() { return getParent().isAlive(); }
@@ -101,22 +106,22 @@ final class Shoggoth extends Monster {
     }
     @Override protected PathNavigation createNavigation(Level world) { return new WallClimberNavigation(this, world); }
     @Override public boolean onClimbable() { return entityData.get(CLIMB); }
-    @Override public boolean canBreatheUnderwater() { return true; }
     @Override public boolean isPushedByFluid() { return false; }
     @Override public boolean causeFallDamage(float dist, float factor, DamageSource source) { return false; }
     @Override public boolean canBeAffected(MobEffectInstance effect) {
         return effect.getEffect() != MobEffects.POISON && super.canBeAffected(effect);
     }
-    @Override protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(CHILD, false);
-        entityData.define(CLIMB, false);
-        entityData.define(FORM, 0);
-        entityData.define(FOOD, 0);
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(CHILD, false);
+        builder.define(CLIMB, false);
+        builder.define(FORM, 0);
+        builder.define(FOOD, 0);
     }
     int variant() { return entityData.get(FORM); }
-    @Override protected ResourceLocation getDefaultLootTable() {
-        return ResourceLocation.fromNamespaceAndPath(Catalog.NS, "entities/" + LOOT.get(variant()));
+    @Override protected ResourceKey<LootTable> getDefaultLootTable() {
+        return ResourceKey.create(Registries.LOOT_TABLE,
+                ResourceLocation.fromNamespaceAndPath(Catalog.NS, "entities/" + LOOT.get(variant())));
     }
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
@@ -129,7 +134,7 @@ final class Shoggoth extends Monster {
     private void updateSpeed() {
         if (level().isClientSide) return;
         var speed = getAttribute(Attributes.MOVEMENT_SPEED);
-        speed.removeModifier(SPEED);
+        speed.removeModifier(SPEED.id());
         if (isBaby()) speed.addTransientModifier(SPEED);
     }
     @Override public void setBaby(boolean baby) {
@@ -145,9 +150,9 @@ final class Shoggoth extends Monster {
         setHealth(getMaxHealth());
     }
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
-            SpawnGroupData group, CompoundTag tag) {
+            SpawnGroupData group) {
         if (initialized) return group;
-        group = super.finalizeSpawn(world, difficulty, reason, group, tag);
+        group = super.finalizeSpawn(world, difficulty, reason, group);
         initialized = true;
         int factor = AbyssalMobs.hardcore.get() ? 2 : 1;
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(health.get() * factor);
@@ -211,17 +216,15 @@ final class Shoggoth extends Monster {
     private final class Hunt extends MeleeAttackGoal {
         private int melee, ranged;
         Hunt() { super(Shoggoth.this, .35, true); }
-        @Override protected double getAttackReachSqr(LivingEntity target) {
+        @Override protected void checkAndPerformAttack(LivingEntity target) {
+            double distance = mob.distanceToSqr(target);
             float reach = getBbWidth() * 1.5F;
-            return reach * reach + target.getBbWidth();
-        }
-        @Override protected void checkAndPerformAttack(LivingEntity target, double distance) {
             if (--melee <= 0) {
                 melee = 20;
-                if (distance <= getAttackReachSqr(target)) {
+                if (distance <= reach * reach + target.getBbWidth()) {
                     swing(InteractionHand.MAIN_HAND);
                     doHurtTarget(target);
-                } else if (getDeltaMovement().horizontalDistanceSqr() == 0 && ForgeEventFactory.getMobGriefingEvent(level(), Shoggoth.this))
+                } else if (getDeltaMovement().horizontalDistanceSqr() == 0 && EventHooks.canEntityGrief(level(), Shoggoth.this))
                     AcidSpit.spray(Shoggoth.this, target.getY() >= getY());
             }
             if ((!isBaby() || AbyssalMobs.hardcore.get()) && frequency.get() > 0 && --ranged <= 0 && distanceToSqr(target) > 32) {
@@ -233,9 +236,9 @@ final class Shoggoth extends Monster {
     @Override public boolean doHurtTarget(Entity target) {
         boolean hit = super.doHurtTarget(target);
         if (hit && target instanceof LivingEntity living) {
-            MobEffect effect = switch (variant()) {
-                case 1 -> Afflictions.CORAL.get().immune(living) ? null : Afflictions.CORAL.get();
-                case 2 -> Afflictions.DREAD.get().immune(living) ? null : Afflictions.DREAD.get();
+            Holder<MobEffect> effect = switch (variant()) {
+                case 1 -> Afflictions.CORAL.get().immune(living) ? null : Afflictions.CORAL;
+                case 2 -> Afflictions.DREAD.get().immune(living) ? null : Afflictions.DREAD;
                 case 3 -> MobEffects.MOVEMENT_SLOWDOWN;
                 case 4 -> MobEffects.BLINDNESS;
                 default -> null;
@@ -252,7 +255,7 @@ final class Shoggoth extends Monster {
         }
         if (source.is(DamageTypes.IN_WALL)) {
             if (level().getBlockState(blockPosition()).is(Vegetation.block("monolithstone"))
-                    || !ForgeEventFactory.getMobGriefingEvent(level(), this)) return false;
+                    || !EventHooks.canEntityGrief(level(), this)) return false;
             AcidSpit.spray(this, true);
         }
         if (source.is(DamageTypes.CACTUS)) return false;
@@ -277,7 +280,7 @@ final class Shoggoth extends Monster {
         var child = AbyssalMobs.SHOGGOTH.get().create(world);
         if (child == null) return;
         child.copyPosition(this);
-        child.finalizeSpawn(world, world.getCurrentDifficultyAt(blockPosition()), MobSpawnType.BREEDING, null, null);
+        child.finalizeSpawn(world, world.getCurrentDifficultyAt(blockPosition()), MobSpawnType.BREEDING, null);
         child.setBaby(true);
         child.entityData.set(FORM, variant());
         if (!world.addFreshEntity(child)) return;
@@ -316,7 +319,7 @@ final class Shoggoth extends Monster {
         entityData.set(CLIMB, horizontalCollision);
         if (!isBaby() && timer < Integer.MAX_VALUE) timer++;
         if (tickCount % 20 == 0 && entityData.get(FOOD) >= 8) grow(world);
-        if (spread.get() && ForgeEventFactory.getMobGriefingEvent(world, this)) {
+        if (spread.get() && EventHooks.canEntityGrief(world, this)) {
             var origin = BlockPos.containing(getX() - .25, getY(), getZ() - .25);
             ooze(origin);
             if (!isBaby()) {
@@ -329,7 +332,7 @@ final class Shoggoth extends Monster {
             for (var item : world.getEntitiesOfClass(ItemEntity.class, getBoundingBox())) {
                 if (!item.isAlive()) continue;
                 var stack = item.getItem();
-                if (stack.isEdible()) eat(stack.getCount());
+                if (stack.has(DataComponents.FOOD)) eat(stack.getCount());
                 else playSound(SoundEvents.ITEM_BREAK, getSoundVolume(), 1);
                 item.discard();
             }

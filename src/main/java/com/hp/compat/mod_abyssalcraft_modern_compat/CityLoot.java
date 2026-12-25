@@ -8,10 +8,16 @@ import java.util.regex.Pattern;
 final class CityLoot {
     static final List<String> TABLES = List.of("blacksmith", "farmhouse", "house", "library", "storage_junk", "storage_treasure");
     private static final String DIRECTORY = "chests/omothol/";
-    private static final Pattern COLOR = Pattern.compile("(Color|Base):\\s*(\\d+)");
     private static final List<String> FISH = List.of("cod", "salmon", "tropical_fish", "pufferfish");
+    private static final List<String> DYES = List.of("white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
+            "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black");
+    private static final Pattern LAYER = Pattern.compile("\\{Pattern:\\s*\"([a-z]+)\",\\s*Color:\\s*(\\d+)\\}");
+    private static final Pattern BASE_COLOR = Pattern.compile("Base:\\s*(\\d+)");
+    private static final Pattern REPAIR_COST = Pattern.compile("RepairCost:\\s*(\\d+)");
+    private static final Pattern DISPLAY_NAME = Pattern.compile("display:\\s*\\{Name:\\s*\"([^\"]+)\"\\}");
 
     static String path(String name) { return "loot_tables/" + DIRECTORY + name + ".json"; }
+    static String modernPath(String name) { return "loot_table/" + DIRECTORY + name + ".json"; }
     static String key(String name) { return Catalog.PREFIX + DIRECTORY + name; }
 
     static byte[] convert(JsonObject root) {
@@ -59,18 +65,48 @@ final class CityLoot {
                         uniform(op, "count");
                     }
                     case "set_nbt" -> {
-                        op.addProperty("function", "minecraft:set_nbt");
-                        String tag = COLOR.matcher(op.get("tag").getAsString()).replaceAll(match ->
-                                match.group(1) + ": " + (15 - Integer.parseInt(match.group(2))));
-                        op.addProperty("tag", tag.replace("Name: \"Abyssalshield\"", "Name: '\"Abyssalshield\"'"));
+                        // 1.21.1 移除 set_nbt，将旗帜/盾牌图案、底色、名称与铁砧惩罚转换为 set_components。
+                        String rawTag = op.remove("tag").getAsString();
+                        var components = new JsonObject();
+                        var patterns = new JsonArray();
+                        var matcher = LAYER.matcher(rawTag);
+                        while (matcher.find()) {
+                            var layer = new JsonObject();
+                            layer.addProperty("pattern", bannerPattern(matcher.group(1)));
+                            layer.addProperty("color", DYES.get(15 - Integer.parseInt(matcher.group(2))));
+                            patterns.add(layer);
+                        }
+                        if (!patterns.isEmpty()) components.add("minecraft:banner_patterns", patterns);
+                        var baseMatch = BASE_COLOR.matcher(rawTag);
+                        if (baseMatch.find())
+                            components.addProperty("minecraft:base_color", DYES.get(15 - Integer.parseInt(baseMatch.group(1))));
+                        var repairMatch = REPAIR_COST.matcher(rawTag);
+                        if (repairMatch.find())
+                            components.addProperty("minecraft:repair_cost", Integer.parseInt(repairMatch.group(1)));
+                        var nameMatch = DISPLAY_NAME.matcher(rawTag);
+                        if (nameMatch.find())
+                            components.addProperty("minecraft:custom_name", "\"" + nameMatch.group(1) + "\"");
+                        op.addProperty("function", "minecraft:set_components");
+                        op.add("components", components);
                     }
-                    case "minecraft:enchant_randomly" -> {}
+                    case "minecraft:enchant_randomly" -> {
+                        if (op.has("enchantments")) op.add("options", op.remove("enchantments"));
+                    }
                     default -> throw new IllegalArgumentException("Unknown city loot function " + op);
                 }
             }
             if (entry.getAsJsonArray("functions").isEmpty()) entry.remove("functions");
         }
         entry.addProperty("name", item(old, min));
+    }
+
+    private static String bannerPattern(String code) {
+        return switch (code) {
+            case "flo" -> "minecraft:flower";
+            case "ts" -> "minecraft:stripe_top";
+            case "bs" -> "minecraft:stripe_bottom";
+            default -> throw new IllegalArgumentException("Unknown legacy banner pattern: " + code);
+        };
     }
 
     private static String item(String old, int meta) {

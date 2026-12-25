@@ -2,7 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.hp.compat.mod_abyssalcraft_modern_compat.mixin",
-  "compatibilityLevel": "JAVA_17",
+  "compatibilityLevel": "JAVA_21",
   "mixins": [
     "OverworldClimateMixin",
     "VillagePoolMixin",

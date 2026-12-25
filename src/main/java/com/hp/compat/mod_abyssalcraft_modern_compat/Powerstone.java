@@ -72,14 +72,15 @@ final class Powerstone extends Block {
     private static final class History extends SavedData {
         private final Set<Long> visited = new HashSet<>();
         static History get(ServerLevel world) {
-            return world.getDataStorage().computeIfAbsent(History::read, History::new, "abyssalcraft_explored_strongholds");
+            return world.getDataStorage().computeIfAbsent(new SavedData.Factory<>(History::new, History::read),
+                    "abyssalcraft_explored_strongholds");
         }
-        static History read(CompoundTag tag) {
+        static History read(CompoundTag tag, HolderLookup.Provider registries) {
             var data = new History();
             for (long chunk : tag.getLongArray("Explored")) data.visited.add(chunk);
             return data;
         }
-        @Override public CompoundTag save(CompoundTag tag) {
+        @Override public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
             tag.putLongArray("Explored", visited.stream().mapToLong(Long::longValue).toArray());
             return tag;
         }

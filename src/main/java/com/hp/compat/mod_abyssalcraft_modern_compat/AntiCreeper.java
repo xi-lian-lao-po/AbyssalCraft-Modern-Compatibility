@@ -26,11 +26,11 @@ final class AntiCreeper extends AntiBeast {
             Items.MUSIC_DISC_WARD, Items.MUSIC_DISC_11, Items.MUSIC_DISC_WAIT};
     private int previous, ticks, fuse = 30, radius = 10;
     AntiCreeper(EntityType<? extends AntiCreeper> type, Level world) { super(type, world); }
-    @Override protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(SWELL, false);
-        entityData.define(CHARGED, false);
-        entityData.define(LIT, false);
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(SWELL, false);
+        builder.define(CHARGED, false);
+        builder.define(LIT, false);
     }
     @Override protected void registerGoals() {
         goalSelector.addGoal(1, new FloatGoal(this));
@@ -77,7 +77,7 @@ final class AntiCreeper extends AntiBeast {
         level().playSound(player, getX(), getY(), getZ(), SoundEvents.FLINTANDSTEEL_USE, getSoundSource(), 1, .8F + random.nextFloat() * .4F);
         if (!level().isClientSide) {
             entityData.set(LIT, true);
-            stack.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(hand));
+            stack.hurtAndBreak(1, player, LivingEntity.getSlotForHand(hand));
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
@@ -96,8 +96,8 @@ final class AntiCreeper extends AntiBeast {
         super.tick();
     }
     float flash(float partial) { return Mth.lerp(partial, (float)previous, (float)ticks) / Math.max(1, fuse - 2); }
-    @Override protected void dropCustomDeathLoot(DamageSource source, int looting, boolean player) {
-        super.dropCustomDeathLoot(source, looting, player);
+    @Override protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean player) {
+        super.dropCustomDeathLoot(level, source, player);
         if (source.getEntity() instanceof AntiFighter.Archer) spawnAtLocation(DISCS[random.nextInt(DISCS.length)]);
     }
     @Override protected SoundEvent getHurtSound(DamageSource source) { return SoundEvents.CREEPER_HURT; }

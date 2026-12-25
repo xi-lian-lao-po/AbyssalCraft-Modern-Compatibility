@@ -1,7 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
-import java.util.function.Function;
 import net.minecraft.core.*;
 import net.minecraft.server.level.*;
 import net.minecraft.util.Mth;
@@ -10,19 +9,13 @@ import net.minecraft.world.entity.ai.village.poi.*;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.portal.PortalInfo;
+import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.util.ITeleporter;
 
-final class GatewayExit implements ITeleporter {
-    private final Vec3 landing;
-    private final boolean rotate;
-    private GatewayExit(Vec3 landing, boolean rotate) {
-        this.landing = landing;
-        this.rotate = rotate;
-    }
+final class GatewayExit {
+    private GatewayExit() {}
 
-    static GatewayExit find(ServerLevel world, Entity entity, Gateway portal, Direction.Axis axis) {
+    static DimensionTransition find(ServerLevel world, Entity entity, Gateway portal, Direction.Axis axis) {
         double scale = DimensionType.getTeleportationScale(entity.level().dimensionType(), world.dimensionType());
         BlockPos origin = world.getWorldBorder().clampToBounds(entity.getX() * scale, entity.getY(), entity.getZ() * scale);
         var poi = world.getPoiManager();
@@ -39,7 +32,7 @@ final class GatewayExit implements ITeleporter {
             if (world.getBlockState(pos.relative(side)).is(portal)) point = point.relative(side, 0.5);
             else point = point.relative(side.getOpposite(), 0.5);
             if (world.noCollision(entity.getDimensions(entity.getPose()).makeBoundingBox(point)))
-                return keep(world, pos, point, facing != axis);
+                return keep(world, entity, pos, point, facing != axis);
         }
 
         // 在半径十六格内按距离找落脚处。只检查返回门涉及的区块，不扫描整片世界高度。
@@ -50,7 +43,7 @@ final class GatewayExit implements ITeleporter {
             if (y <= world.getMinBuildHeight() || y + 5 > world.getMaxBuildHeight()) continue;
             var base = new BlockPos(cursor.getX(), y, cursor.getZ());
             if (!supported(world, base, side)) continue;
-            GatewayExit placed = create(world, entity, portal, base, side, false);
+            DimensionTransition placed = create(world, entity, portal, base, side, false);
             if (placed != null) return placed;
         }
         // 虚空中仅在有净空时建门和两侧踏板，避免清空已有建筑。
@@ -58,7 +51,7 @@ final class GatewayExit implements ITeleporter {
         for (int y = floor; y + 5 <= world.getMaxBuildHeight(); y++) {
             var base = new BlockPos(origin.getX(), y, origin.getZ());
             if (!world.getBlockState(base).isAir()) continue;
-            GatewayExit placed = create(world, entity, portal, base, side, true);
+            DimensionTransition placed = create(world, entity, portal, base, side, true);
             if (placed != null) return placed;
         }
         return null;
@@ -71,7 +64,7 @@ final class GatewayExit implements ITeleporter {
         }
         return true;
     }
-    private static GatewayExit create(ServerLevel world, Entity entity, Gateway portal, BlockPos base, Direction side, boolean platform) {
+    private static DimensionTransition create(ServerLevel world, Entity entity, Gateway portal, BlockPos base, Direction side, boolean platform) {
         if (entity.getBbWidth() > 2 || entity.getBbHeight() > 3) return null;
         Direction outward = side.getClockWise();
         List<BlockPos> ledges = new ArrayList<>();
@@ -89,18 +82,13 @@ final class GatewayExit implements ITeleporter {
         }
         if (!portal.build(world, base, side, null)) return null;
         for (BlockPos pos : ledges) world.setBlockAndUpdate(pos, portal.frame().defaultBlockState());
-        return keep(world, base.above(), Vec3.atBottomCenterOf(base.above()).relative(side, 0.5), false);
+        return keep(world, entity, base.above(), Vec3.atBottomCenterOf(base.above()).relative(side, 0.5), false);
     }
-    private static GatewayExit keep(ServerLevel world, BlockPos pos, Vec3 point, boolean rotate) {
+    private static DimensionTransition keep(ServerLevel world, Entity entity, BlockPos pos, Vec3 point, boolean rotate) {
         world.getChunkSource().addRegionTicket(TicketType.PORTAL, new ChunkPos(pos), 3, pos);
-        return new GatewayExit(point, rotate);
-    }
-    @Override public PortalInfo getPortalInfo(Entity entity, ServerLevel world, Function<ServerLevel, PortalInfo> vanilla) {
         Vec3 speed = entity.getDeltaMovement();
         if (rotate) speed = new Vec3(-speed.z, speed.y, speed.x);
-        return new PortalInfo(landing, speed, entity.getYRot() + (rotate ? 90 : 0), entity.getXRot());
-    }
-    @Override public Entity placeEntity(Entity entity, ServerLevel from, ServerLevel to, float yaw, Function<Boolean, Entity> place) {
-        return place.apply(false);
+        return new DimensionTransition(world, point, speed, entity.getYRot() + (rotate ? 90 : 0), entity.getXRot(),
+                DimensionTransition.DO_NOTHING);
     }
 }

@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.*;
 import net.minecraft.client.renderer.entity.layers.CustomHeadLayer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 
 final class ShadowRenderer extends MobRenderer<ShadowMob, ShadowRenderer.Model> {
@@ -49,9 +50,10 @@ final class ShadowRenderer extends MobRenderer<ShadowMob, ShadowRenderer.Model> 
         @Override public ModelPart getHead() { return head; }
         @Override public ModelPart root() { return root; }
 
-        @Override public void renderToBuffer(PoseStack pose, VertexConsumer vertices, int light, int overlay,
-                float red, float green, float blue, float alpha) {
-            super.renderToBuffer(pose, vertices, light, overlay, red, green, blue, alpha * brightness);
+        @Override public void renderToBuffer(PoseStack pose, VertexConsumer vertices, int light, int overlay, int color) {
+            int alpha = Mth.clamp(Math.round(FastColor.ARGB32.alpha(color) * brightness), 0, 255);
+            super.renderToBuffer(pose, vertices, light, overlay,
+                    FastColor.ARGB32.color(alpha, FastColor.ARGB32.red(color), FastColor.ARGB32.green(color), FastColor.ARGB32.blue(color)));
         }
 
         @Override public void setupAnim(ShadowMob mob, float stride, float amount, float age, float yaw, float pitch) {

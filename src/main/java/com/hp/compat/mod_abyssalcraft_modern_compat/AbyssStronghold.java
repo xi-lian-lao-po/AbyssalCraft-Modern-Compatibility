@@ -1,10 +1,13 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.*;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.*;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.*;
@@ -15,13 +18,15 @@ import net.minecraft.world.level.block.state.properties.*;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.*;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.world.level.storage.loot.LootTable;
 import static com.hp.compat.mod_abyssalcraft_modern_compat.StrongholdPlan.*;
 
 final class AbyssStronghold extends Structure {
-    static final Codec<AbyssStronghold> CODEC = simpleCodec(AbyssStronghold::new);
-    private static final ResourceLocation CORRIDOR = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "chests/stronghold_corridor");
-    private static final ResourceLocation CROSSING = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "chests/stronghold_crossing");
+    static final MapCodec<AbyssStronghold> CODEC = simpleCodec(AbyssStronghold::new);
+    private static final ResourceKey<LootTable> CORRIDOR = ResourceKey.create(Registries.LOOT_TABLE,
+            ResourceLocation.fromNamespaceAndPath(Catalog.NS, "chests/stronghold_corridor"));
+    private static final ResourceKey<LootTable> CROSSING = ResourceKey.create(Registries.LOOT_TABLE,
+            ResourceLocation.fromNamespaceAndPath(Catalog.NS, "chests/stronghold_crossing"));
     AbyssStronghold(StructureSettings settings) { super(settings); }
     @Override public StructureType<?> type() { return OmotholTemple.STRONGHOLD.get(); }
     @Override protected Optional<GenerationStub> findGenerationPoint(GenerationContext ctx) {
@@ -63,7 +68,7 @@ final class AbyssStronghold extends Structure {
 
     private record PaletteKey(String id, String facing, String half, Direction orientation) {
         BlockState resolve() {
-            Block block = Objects.requireNonNull(ForgeRegistries.BLOCKS.getValue(ResourceLocation.parse(id)), id);
+            Block block = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse(id)).orElseThrow(() -> new NoSuchElementException(id));
             BlockState state = block.defaultBlockState();
             if (!facing.isEmpty()) state = state.setValue(BlockStateProperties.HORIZONTAL_FACING, Objects.requireNonNull(Direction.byName(facing)));
             if (half.equals("double")) state = state.setValue(BlockStateProperties.SLAB_TYPE, SlabType.DOUBLE);

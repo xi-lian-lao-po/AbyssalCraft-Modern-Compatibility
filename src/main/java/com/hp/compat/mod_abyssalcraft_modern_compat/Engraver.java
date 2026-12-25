@@ -1,26 +1,18 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
+import com.mojang.serialization.MapCodec;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.*;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.*;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.*;
-import net.minecraft.world.level.block.state.properties.*;
 import net.minecraft.world.level.material.MapColor;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraftforge.common.capabilities.*;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.wrapper.SidedInvWrapper;
 
 final class Engraver extends WorkshopBlock {
     private static final Map<Item, Relics.Engraving> DIES = new IdentityHashMap<>();
@@ -41,6 +33,7 @@ final class Engraver extends WorkshopBlock {
     static boolean coin(ItemStack stack) { return COINS.containsKey(stack.getItem()); }
     static float experience(ItemStack stack) { return COINS.getOrDefault(stack.getItem(), 0F); }
 
+    @Override protected MapCodec<? extends BaseEntityBlock> codec() { return MapCodec.unit(this); }
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(FACING); }
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new Machine(pos, state); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
@@ -58,12 +51,12 @@ final class Engraver extends WorkshopBlock {
         @Override protected AbstractContainerMenu createMenu(int window, Inventory inventory) {
             return new EngraverMenu(window, inventory, this, synced);
         }
-        @Override protected void saveAdditional(CompoundTag tag) {
-            super.saveAdditional(tag);
+        @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.saveAdditional(tag, registries);
             tag.putInt("ProcessTime", progress);
         }
-        @Override public void load(CompoundTag tag) {
-            super.load(tag);
+        @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+            super.loadAdditional(tag, registries);
             progress = Math.max(0, Math.min(199, tag.getInt("ProcessTime")));
         }
         private Item result() {
@@ -76,7 +69,7 @@ final class Engraver extends WorkshopBlock {
             if (blank == die.coin().equals("coin")) return null;
             Item target = Materials.items.get(die.coin()).get();
             ItemStack output = items.get(2);
-            return output.isEmpty() || output.is(target) && !output.hasTag() && output.getCount() < output.getMaxStackSize() ? target : null;
+            return output.isEmpty() || ItemStack.isSameItemSameComponents(output, new ItemStack(target)) && output.getCount() < output.getMaxStackSize() ? target : null;
         }
 
         private static void process(Level level, BlockPos pos, BlockState state, Machine machine) {

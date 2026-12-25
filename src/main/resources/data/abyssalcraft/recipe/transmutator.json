@@ -1,0 +1,26 @@
+{
+  "type": "abyssalcraft:fluid_crafting",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "#%#",
+    "&$&"
+  ],
+  "key": {
+    "#": {
+      "item": "abyssalcraft:cbrick"
+    },
+    "%": {
+      "item": "abyssalcraft:transmutationgem"
+    },
+    "&": {
+      "item": "abyssalcraft:corblock"
+    },
+    "$": {
+      "item": "abyssalcraft:cwater"
+    }
+  },
+  "result": {
+    "id": "abyssalcraft:transmutator"
+  }
+}

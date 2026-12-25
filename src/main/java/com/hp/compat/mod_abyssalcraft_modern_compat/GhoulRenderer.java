@@ -13,9 +13,12 @@ import net.minecraft.client.renderer.entity.*;
 import net.minecraft.client.renderer.entity.layers.*;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.DyedItemColor;
 
 final class GhoulRenderer extends MobRenderer<ArmedUndead, GhoulRenderer.Model> {
     private static final ResourceLocation SKIN = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "textures/model/omothol_ghoul.png");
@@ -90,20 +93,19 @@ final class GhoulRenderer extends MobRenderer<ArmedUndead, GhoulRenderer.Model> 
             if (crouching) stack.translate(0, 0.2F, 0);
         }
 
-        @Override public void renderToBuffer(PoseStack pose, VertexConsumer buffer, int light, int overlay,
-                float red, float green, float blue, float alpha) {
+        @Override public void renderToBuffer(PoseStack pose, VertexConsumer buffer, int light, int overlay, int color) {
             if (!young) {
-                root.render(pose, buffer, light, overlay, red, green, blue, alpha);
+                root.render(pose, buffer, light, overlay, color);
                 return;
             }
             pose.pushPose();
             childScale(pose, true);
-            head.render(pose, buffer, light, overlay, red, green, blue, alpha);
+            head.render(pose, buffer, light, overlay, color);
             pose.popPose();
             pose.pushPose();
             childScale(pose, false);
             head.visible = false;
-            root.render(pose, buffer, light, overlay, red, green, blue, alpha);
+            root.render(pose, buffer, light, overlay, color);
             head.visible = true;
             pose.popPose();
         }
@@ -145,11 +147,14 @@ final class GhoulRenderer extends MobRenderer<ArmedUndead, GhoulRenderer.Model> 
 
         private static String material(ArmorItem item) {
             var type = item.getMaterial();
-            if (type instanceof Outfit local) return local.name().toLowerCase(Locale.ROOT);
-            if (type instanceof ArmorMaterials vanilla) return switch (vanilla) {
-                case CHAIN, DIAMOND, GOLD, IRON, LEATHER -> vanilla.getName();
-                default -> "missing";
-            };
+            var key = type.unwrapKey();
+            if (key.isPresent() && Catalog.NS.equals(key.get().location().getNamespace()))
+                return key.get().location().getPath();
+            if (type.is(ArmorMaterials.CHAIN)) return "chainmail";
+            if (type.is(ArmorMaterials.DIAMOND)) return "diamond";
+            if (type.is(ArmorMaterials.GOLD)) return "gold";
+            if (type.is(ArmorMaterials.IRON)) return "iron";
+            if (type.is(ArmorMaterials.LEATHER)) return "leather";
             return "missing";
         }
 
@@ -168,16 +173,15 @@ final class GhoulRenderer extends MobRenderer<ArmedUndead, GhoulRenderer.Model> 
                 String texture = material(item) + (inner ? "_2" : "_1");
                 var custom = CompatMessages.armor.get(item);
                 var selected = custom == null ? layer(texture) : RenderType.armorCutoutNoCull(custom);
-                boolean dyed = custom == null && item instanceof DyeableLeatherItem;
-                int color = dyed && item instanceof DyeableLeatherItem leather ? leather.getColor(stack) : 0xffffff;
+                boolean dyed = custom == null && stack.is(ItemTags.DYEABLE);
+                int color = dyed ? FastColor.ARGB32.opaque(DyedItemColor.getOrDefault(stack, DyedItemColor.LEATHER_COLOR)) : -1;
                 pose.pushPose();
                 if (entity.isBaby()) childScale(pose, slot == EquipmentSlot.HEAD);
                 for (String name : PARTS.get(slot)) {
                     var part = armor.getChild(name);
                     // 胸甲为护甲独有部件，头部和前臂子节点跟随各自的父部件。
                     if (!name.equals("chestplate")) part.copyFrom(getParentModel().root.getChild(name));
-                    part.render(pose, buffers.getBuffer(selected), light, OverlayTexture.NO_OVERLAY,
-                            (color >> 16 & 255) / 255F, (color >> 8 & 255) / 255F, (color & 255) / 255F, 1);
+                    part.render(pose, buffers.getBuffer(selected), light, OverlayTexture.NO_OVERLAY, color);
                     if (dyed) part.render(pose, buffers.getBuffer(layer(texture.startsWith("leather_") ?
                             texture + "_overlay" : texture)), light, OverlayTexture.NO_OVERLAY);
                     if (stack.hasFoil()) part.render(pose, buffers.getBuffer(RenderType.armorEntityGlint()),

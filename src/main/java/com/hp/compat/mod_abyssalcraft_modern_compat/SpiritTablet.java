@@ -12,16 +12,15 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.NetworkHooks;
 
 final class SpiritTablet extends Item {
     SpiritTablet() { super(new Properties()); }
 
     @Override public int getMaxStackSize(ItemStack stack) {
-        return stack.hasTag() && stack.getTag().contains("Items") ? 1 : super.getMaxStackSize(stack);
+        return StackData.has(stack, "Items") ? 1 : super.getMaxStackSize(stack);
     }
     static int mode(ItemStack stack) {
-        return stack.hasTag() ? Math.floorMod(stack.getTag().getInt("Mode"), 3) : 0;
+        return Math.floorMod(StackData.getInt(stack, "Mode"), 3);
     }
     private static Component label(ItemStack stack) {
         return Component.translatable("tooltip.staff.mode.1").append(": ")
@@ -31,11 +30,11 @@ final class SpiritTablet extends Item {
         var stack = player.getItemInHand(hand);
         switch (action) {
             case TABLET -> {
-                stack.getOrCreateTag().putInt("Mode", (mode(stack) + 1) % 3);
+                StackData.putInt(stack, "Mode", (mode(stack) + 1) % 3);
                 player.displayClientMessage(label(stack), false);
             }
             case CLEAR -> {
-                stack.removeTagKey("Path");
+                StackData.remove(stack, "Path");
                 player.displayClientMessage(Component.translatable("message.configurator.5"), false);
             }
             case FILTER -> {
@@ -45,7 +44,7 @@ final class SpiritTablet extends Item {
                     if (free < 0) return;
                     player.getInventory().setItem(free, stack.split(stack.getCount() - 1));
                 }
-                NetworkHooks.openScreen(player, new SimpleMenuProvider((id, inv, target) -> new SpiritMenu(id, inv, hand),
+                player.openMenu(new SimpleMenuProvider((id, inv, target) -> new SpiritMenu(id, inv, hand),
                         stack.getHoverName()), buf -> buf.writeEnum(hand));
             }
             default -> {}
@@ -70,8 +69,8 @@ final class SpiritTablet extends Item {
         }
     }
     @Override public void inventoryTick(ItemStack stack, Level level, Entity holder, int slot, boolean selected) {
-        if (!selected || !level.isClientSide || mode(stack) != 0 || !stack.hasTag()) return;
-        var path = stack.getTag().getLongArray("Path");
+        if (!selected || !level.isClientSide || mode(stack) != 0) return;
+        var path = StackData.read(stack).getLongArray("Path");
         if (path.length == 0) return;
         var end = BlockPos.of(path[path.length - 1]);
         level.addParticle(ParticleTypes.HAPPY_VILLAGER, end.getX() + .5, end.getY() + 1.5, end.getZ() + .5, 0, 0, 0);
@@ -89,7 +88,7 @@ final class SpiritTablet extends Item {
         var pos = context.getClickedPos();
         var side = context.getClickedFace();
         var stack = context.getItemInHand();
-        var tag = stack.getOrCreateTag();
+        var tag = StackData.read(stack);
         var tile = level.getBlockEntity(pos);
         int mode = mode(stack);
         if (tile instanceof SpiritAltar.Controller altar) {
@@ -99,10 +98,12 @@ final class SpiritTablet extends Item {
         long[] path = tag.getLongArray("Path");
         if (mode == 0) {
             boolean inventory = SpiritRoute.items(tile, Direction.DOWN) != null;
-            if (inventory) tag.putInt("EntryFacing", side.get3DDataValue());
             var next = Arrays.copyOf(path, path.length + 1);
             next[path.length] = (inventory ? pos : pos.above()).asLong();
-            tag.putLongArray("Path", next);
+            StackData.update(stack, data -> {
+                if (inventory) data.putInt("EntryFacing", side.get3DDataValue());
+                data.putLongArray("Path", next);
+            });
             return reply(player, inventory ? "1" : "2");
         }
         if (!player.mayUseItemAt(pos.relative(side), side, stack) || !level.mayInteract(player, pos)) return reply(player, "error.4");
@@ -118,7 +119,7 @@ final class SpiritTablet extends Item {
         SpiritRoute.add(tile, side, tag);
         return reply(player, "3");
     }
-    @Override public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
+    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         lines.add(label(stack));
         lines.add(binding("tooltip.staff.mode.2", "mode"));
         lines.add(binding("tooltip.configurator.1", "filter"));

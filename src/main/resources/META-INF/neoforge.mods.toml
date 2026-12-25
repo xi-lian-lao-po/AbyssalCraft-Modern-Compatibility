@@ -1,0 +1,28 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="LGPL-3.0-only"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="AbyssalCraft Modern Compatibility (Unofficial)"
+authors="HP"
+credits="Shinoow and AbyssalCraft contributors"
+description="Requires the original AbyssalCraft-1.12.2-1.11.3.jar in mods on both sides."
+
+[[dependencies.${mod_id}]]
+modId="neoforge"
+type="required"
+versionRange="${neo_version_range}"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="minecraft"
+type="required"
+versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="BOTH"
+
+[[mixins]]
+config="abyssalcraft_modern_compat.mixins.json"

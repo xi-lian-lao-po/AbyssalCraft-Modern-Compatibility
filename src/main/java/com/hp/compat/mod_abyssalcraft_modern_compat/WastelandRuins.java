@@ -3,6 +3,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.WorldGenLevel;
@@ -10,13 +11,15 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.templatesystem.*;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
+import net.minecraft.world.level.storage.loot.LootTable;
 import org.objectweb.asm.tree.*;
 import static org.objectweb.asm.Opcodes.*;
 import static com.hp.compat.mod_abyssalcraft_modern_compat.StructureData.*;
 
 final class WastelandRuins {
     private static volatile Template ruin, link, last;
-    private static final ResourceLocation CORRIDOR = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "chests/stronghold_corridor");
+    private static final ResourceKey<LootTable> CORRIDOR = ResourceKey.create(Registries.LOOT_TABLE,
+            ResourceLocation.fromNamespaceAndPath(Catalog.NS, "chests/stronghold_corridor"));
 
     static void initialize(Map<String, byte[]> data) {
         var building = new StructureData();
@@ -96,7 +99,7 @@ final class WastelandRuins {
     private static boolean place(WorldGenLevel world, BlockPos center, Template part, StructureTemplate template, RandomSource rng) {
         var min = part.min();
         var at = center.offset(min.x(), min.y(), min.z());
-        var settings = new StructurePlaceSettings().setIgnoreEntities(true).setKeepLiquids(false);
+        var settings = new StructurePlaceSettings().setIgnoreEntities(true).setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING);
         return template.placeInWorld(world, at, at, settings, rng, 2);
     }
 

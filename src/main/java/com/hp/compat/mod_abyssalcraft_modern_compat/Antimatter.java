@@ -16,13 +16,13 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.event.ForgeEventFactory;
+import net.neoforged.neoforge.event.EventHooks;
 
 final class Antimatter {
     static boolean collide(Mob source, Entity other, Class<? extends LivingEntity> opposite) {
         if (!(source.level() instanceof ServerLevel world) || !opposite.isInstance(other)
                 || !source.isAlive() || !other.isAlive() || Afflictions.listed((LivingEntity)other, "anti_entities")) return false;
-        boolean terrain = ForgeEventFactory.getMobGriefingEvent(world, source);
+        boolean terrain = EventHooks.canEntityGrief(world, source);
         if (SurfaceOres.NUCLEAR_ANTI.get()) DeathbombQueue.annihilate(world, source, terrain);
         else world.explode(source, source.getX(), source.getY(), source.getZ(), 5,
                 terrain ? Level.ExplosionInteraction.MOB : Level.ExplosionInteraction.NONE);
@@ -48,7 +48,7 @@ final class Antimatter {
         else if (victim instanceof Player) name = "player";
         else return;
         var type = EntityType.byString(Catalog.PREFIX + "anti" + name).orElse(null);
-        if (type == null || !(type.create(world, null, null, victim.blockPosition(), MobSpawnType.CONVERSION, false, false) instanceof Mob mob)) return;
+        if (type == null || !(type.create(world, null, victim.blockPosition(), MobSpawnType.CONVERSION, false, false) instanceof Mob mob)) return;
         mob.copyPosition(victim);
         if (victim instanceof Player player) {
             var text = player.getName().getString();

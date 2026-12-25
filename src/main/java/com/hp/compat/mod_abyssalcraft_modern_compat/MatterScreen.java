@@ -33,7 +33,7 @@ final class MatterScreen extends AbstractContainerScreen<MatterMenu> {
         if (menu.quote() > 0) g.blit(TEXTURE, leftPos - 17, topPos + 2, 176, 29, 15, 22);
     }
     @Override public void render(GuiGraphics graphics, int x, int y, float partial) {
-        renderBackground(graphics);
+        renderBackground(graphics, x, y, partial);
         super.render(graphics, x, y, partial);
         renderTooltip(graphics, x, y);
     }
@@ -46,9 +46,9 @@ final class MatterScreen extends AbstractContainerScreen<MatterMenu> {
         }
     }
     private void drag(double y) { scroll((int)Math.round((y - topPos - 22.5) * menu.maxOffset() / 39)); }
-    @Override public boolean mouseScrolled(double x, double y, double delta) {
-        if (menu.maxOffset() == 0) return super.mouseScrolled(x, y, delta);
-        scroll(menu.offset() - (int)Math.signum(delta));
+    @Override public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+        if (menu.maxOffset() == 0) return super.mouseScrolled(x, y, scrollX, scrollY);
+        scroll(menu.offset() - (int)Math.signum(scrollY));
         return true;
     }
     @Override public boolean mouseClicked(double x, double y, int button) {

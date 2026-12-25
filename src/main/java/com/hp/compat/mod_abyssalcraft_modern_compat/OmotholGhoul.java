@@ -1,6 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import java.util.UUID;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.sounds.*;
@@ -14,17 +14,17 @@ import net.minecraft.world.entity.ai.goal.target.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 final class OmotholGhoul extends ArmedUndead {
-    private static final AttributeModifier HOLIDAY = new AttributeModifier(UUID.fromString("648d7064-6a60-4f59-8abe-c2c23a6dd7a9"),
-            "Halloween attack boost", 5, AttributeModifier.Operation.ADDITION);
-    private static ForgeConfigSpec.DoubleValue health, damage;
+    private static final AttributeModifier HOLIDAY = new AttributeModifier(ResourceLocation.fromNamespaceAndPath(Catalog.NS, "halloween_attack_boost"),
+            5, AttributeModifier.Operation.ADD_VALUE);
+    private static ModConfigSpec.DoubleValue health, damage;
     private boolean initialized;
 
     OmotholGhoul(EntityType<? extends OmotholGhoul> type, Level level) { super(type, level); }
 
-    static void configure(ForgeConfigSpec.Builder config) {
+    static void configure(ModConfigSpec.Builder config) {
         config.push("omotholGhoul");
         health = config.defineInRange("health", 150.0, 1.0, 512.0);
         damage = config.defineInRange("attackDamage", 15.0, 0.0, 1024.0);
@@ -48,15 +48,15 @@ final class OmotholGhoul extends ArmedUndead {
     }
 
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType type,
-            SpawnGroupData group, CompoundTag tag) {
+            SpawnGroupData group) {
         if (initialized) return group;
-        var result = super.finalizeSpawn(world, difficulty, type, group, tag);
+        var result = super.finalizeSpawn(world, difficulty, type, group);
         initialized = true;
         double factor = AbyssalMobs.hardcore.get() ? 2 : 1;
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(health.get() * factor);
         getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(damage.get() * factor);
         setHealth(getMaxHealth());
-        outfit(difficulty, HOLIDAY);
+        outfit(world, difficulty, HOLIDAY);
         return result;
     }
 

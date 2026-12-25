@@ -1,32 +1,35 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import com.google.gson.JsonObject;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.*;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.common.ForgeConfigSpec;
-import net.minecraftforge.common.crafting.CraftingHelper;
-import net.minecraftforge.common.crafting.conditions.ICondition;
-import net.minecraftforge.common.crafting.conditions.IConditionSerializer;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegisterEvent;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.common.conditions.ICondition;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 // 关闭模块时保留已有存档的注册名，停止显示和配方加载。
 record ModuleOption(String option) implements ICondition {
-    private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "module");
-    private static final Map<String, ForgeConfigSpec.BooleanValue> FLAGS = new HashMap<>();
+    static final MapCodec<ModuleOption> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+            Codec.STRING.fieldOf("option").forGetter(ModuleOption::option)
+    ).apply(instance, ModuleOption::new));
+    private static final DeferredRegister<MapCodec<? extends ICondition>> CONDITIONS =
+            DeferredRegister.create(NeoForgeRegistries.Keys.CONDITION_CODECS, Catalog.NS);
+    private static final Map<String, ModConfigSpec.BooleanValue> FLAGS = new HashMap<>();
     private static final Set<String> PLATES = Set.of("ironp", "dirtyplate", "cloth", "mre", "beefp",
             "porkp", "chickenp", "fishp", "friedegg", "eggp");
-    private static final Map<String,String> BUILDINGS = new LinkedHashMap<>();
+    private static final Map<String, String> BUILDINGS = new LinkedHashMap<>();
     static {
         for (String row : Catalog.lines("building_options")) {
             String[] pair = row.split(" ");
             BUILDINGS.put(pair[0], pair[1]);
         }
     }
-    static ForgeConfigSpec.DoubleValue overlay;
+    static ModConfigSpec.DoubleValue overlay;
 
-    static void configure(ForgeConfigSpec.Builder builder) {
+    static void configure(ModConfigSpec.Builder builder) {
         for (String name : List.of("foodstuff", "upgradeKits", "crystalRework", "smeltingRecipes", "armorPotionEffects", "nightVisionEverywhere", "plagueEnchantments", "lootTableContent"))
             FLAGS.put(name, builder.define(name, true));
         for (String key : BUILDINGS.values()) FLAGS.put(key, builder.define(key, true));
@@ -49,18 +52,10 @@ record ModuleOption(String option) implements ICondition {
     }
 
     static void register(IEventBus bus) {
-        bus.addListener((RegisterEvent event) -> {
-            if (event.getRegistryKey().equals(ForgeRegistries.Keys.RECIPE_SERIALIZERS))
-                CraftingHelper.register(new Serializer());
-        });
+        CONDITIONS.register("module", () -> CODEC);
+        CONDITIONS.register(bus);
     }
 
-    @Override public ResourceLocation getID() { return ID; }
     @Override public boolean test(IContext context) { return enabled(option); }
-
-    private static final class Serializer implements IConditionSerializer<ModuleOption> {
-        @Override public ResourceLocation getID() { return ID; }
-        @Override public ModuleOption read(JsonObject json) { return new ModuleOption(json.get("option").getAsString()); }
-        @Override public void write(JsonObject json, ModuleOption value) { json.addProperty("option", value.option); }
-    }
+    @Override public MapCodec<? extends ICondition> codec() { return CODEC; }
 }

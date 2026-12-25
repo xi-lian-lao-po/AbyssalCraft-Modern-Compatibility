@@ -18,14 +18,14 @@ import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 final class DreadSpawn extends Monster implements RangedAttackMob {
     private static final EntityDataAccessor<Boolean> CLIMB = SynchedEntityData.defineId(DreadSpawn.class, EntityDataSerializers.BOOLEAN);
     enum Rank {
         SMALL(20, 6, .3), GREATER(100, 12, .4), BEAST(300, 18, .35);
         final double life, power, speed;
-        ForgeConfigSpec.DoubleValue health, damage;
+        ModConfigSpec.DoubleValue health, damage;
         Rank(double life, double power, double speed) {
             this.life = life;
             this.power = power;
@@ -45,7 +45,7 @@ final class DreadSpawn extends Monster implements RangedAttackMob {
         return getType() == AbyssalMobs.BEAST.get() ? Rank.BEAST :
                 getType() == AbyssalMobs.GREATER.get() ? Rank.GREATER : Rank.SMALL;
     }
-    static void configure(ForgeConfigSpec.Builder config) {
+    static void configure(ModConfigSpec.Builder config) {
         config.push("dreadSpawn");
         for (Rank rank : Rank.values()) {
             config.push(rank.name().toLowerCase(java.util.Locale.ROOT));
@@ -69,9 +69,9 @@ final class DreadSpawn extends Monster implements RangedAttackMob {
     }
 
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
-            SpawnGroupData group, CompoundTag tag) {
+            SpawnGroupData group) {
         if (initialized) return group;
-        var result = super.finalizeSpawn(world, difficulty, reason, group, tag);
+        var result = super.finalizeSpawn(world, difficulty, reason, group);
         initialized = true;
         double factor = AbyssalMobs.hardcore.get() ? 2 : 1;
         getAttribute(Attributes.MAX_HEALTH).setBaseValue(rank().health.get() * factor);
@@ -94,7 +94,7 @@ final class DreadSpawn extends Monster implements RangedAttackMob {
         return source.level().getEntities(type, source.getBoundingBox().inflate(32), Entity::isAlive).size() < limit;
     }
     static boolean create(ServerLevel level, Mob source, EntityType<? extends Mob> type, double impulse) {
-        var mob = type.create(level, null, null, source.blockPosition(), MobSpawnType.MOB_SUMMONED, false, false);
+        var mob = type.create(level, null, source.blockPosition(), MobSpawnType.MOB_SUMMONED, false, false);
         if (mob == null) return false;
         mob.copyPosition(source);
         if (impulse != 0) mob.push(impulse, 0, 0);
@@ -141,7 +141,7 @@ final class DreadSpawn extends Monster implements RangedAttackMob {
     @Override public boolean doHurtTarget(Entity target) {
         boolean hit = super.doHurtTarget(target);
         if (hit && target instanceof LivingEntity victim && !Afflictions.DREAD.get().immune(victim))
-            victim.addEffect(new MobEffectInstance(Afflictions.DREAD.get(), 100));
+            victim.addEffect(new MobEffectInstance(Afflictions.DREAD, 100));
         AbyssalMobs.pierce(this, target, (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() / (rank() == Rank.BEAST ? 12 : 8));
         return hit;
     }
@@ -152,9 +152,9 @@ final class DreadSpawn extends Monster implements RangedAttackMob {
         playSound(SoundEvents.SKELETON_SHOOT, 1, 1 / (random.nextFloat() * .4F + .8F));
         level().addFreshEntity(slug);
     }
-    @Override protected void defineSynchedData() {
-        super.defineSynchedData();
-        entityData.define(CLIMB, false);
+    @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(CLIMB, false);
     }
     @Override public void tick() {
         super.tick();
@@ -162,9 +162,7 @@ final class DreadSpawn extends Monster implements RangedAttackMob {
     }
     @Override protected PathNavigation createNavigation(Level world) { return new WallClimberNavigation(this, world); }
     @Override public boolean onClimbable() { return entityData.get(CLIMB); }
-    @Override public boolean canBreatheUnderwater() { return true; }
     @Override public boolean causeFallDamage(float distance, float multiplier, DamageSource damage) { return false; }
-    @Override public MobType getMobType() { return rank() == Rank.BEAST ? MobType.ARTHROPOD : super.getMobType(); }
     @Override public float getVoicePitch() { return rank() == Rank.SMALL ? super.getVoicePitch() : random.nextFloat() - random.nextFloat() * .2F + (rank() == Rank.BEAST ? .3F : .6F); }
     @Override protected SoundEvent getAmbientSound() { return AbyssalMobs.SPAWN_IDLE.get(); }
     @Override protected SoundEvent getHurtSound(DamageSource damage) { return AbyssalMobs.SPAWN_HIT.get(); }

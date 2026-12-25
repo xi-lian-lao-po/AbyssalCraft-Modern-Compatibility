@@ -27,12 +27,12 @@ final class DreadAltar extends Block {
     }
     @Override public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         if (!level.isClientSide && entity instanceof LivingEntity living && !Afflictions.DREAD.get().immune(living))
-            living.addEffect(new MobEffectInstance(Afflictions.DREAD.get(), 100));
+            living.addEffect(new MobEffectInstance(Afflictions.DREAD, 100));
     }
     @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         if (placer instanceof ServerPlayer player) check(player, pos, false);
     }
-    @Override public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!top) return InteractionResult.PASS;
         if (player instanceof ServerPlayer server) check(server, pos, true);
         return InteractionResult.sidedSuccess(level.isClientSide);

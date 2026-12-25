@@ -23,7 +23,7 @@ final class DepositionScreen extends AbstractContainerScreen<DepositionMenu> {
         graphics.drawString(font, label, (imageWidth - font.width(label)) / 2, 20, 0x404040, false);
     }
     @Override public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics);
+        renderBackground(graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);
     }

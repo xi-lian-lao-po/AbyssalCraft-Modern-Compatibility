@@ -34,18 +34,18 @@ final class RitualNode extends BlockEntity {
         center = ((RitualBlock)state.getBlock()).center;
     }
 
-    private void visible(CompoundTag tag) {
-        if (!item.isEmpty()) tag.put("Item", item.save(new CompoundTag()));
-        if (!offering.isEmpty()) tag.put("Offering", offering.save(new CompoundTag()));
+    private void visible(HolderLookup.Provider registries, CompoundTag tag) {
+        if (!item.isEmpty()) tag.put("Item", StackData.save(registries, item));
+        if (!offering.isEmpty()) tag.put("Offering", StackData.save(registries, offering));
         if (altar != null) tag.putLong("AltarPos", altar.asLong());
         if (rite != null) {
             tag.putString("Rite", rite.id());
             tag.putInt("Cooldown", timer);
         }
     }
-    @Override protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
-        visible(tag);
+    @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        visible(registries, tag);
         if (!running()) return;
         if (caster != null) tag.putUUID("Caster", caster);
         if (victim != null) tag.putUUID("Victim", victim);
@@ -53,13 +53,13 @@ final class RitualNode extends BlockEntity {
         tag.putFloat("Paid", paid);
         tag.put("Context", context.copy());
         var stacks = new ListTag();
-        for (var stack : inputs) stacks.add(stack.save(new CompoundTag()));
+        for (var stack : inputs) stacks.add(StackData.save(registries, stack));
         tag.put("Inputs", stacks);
     }
-    @Override public void load(CompoundTag tag) {
-        super.load(tag);
-        item = ItemStack.of(tag.getCompound("Item"));
-        offering = ItemStack.of(tag.getCompound("Offering"));
+    @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        item = StackData.load(registries, tag.getCompound("Item"));
+        offering = StackData.load(registries, tag.getCompound("Offering"));
         altar = tag.contains("AltarPos") ? BlockPos.of(tag.getLong("AltarPos")) : null;
         rite = tag.contains("Rite") ? Rite.named(tag.getString("Rite")) : null;
         timer = tag.getInt("Cooldown");
@@ -68,11 +68,11 @@ final class RitualNode extends BlockEntity {
         sacrificed = tag.getBoolean("Sacrificed");
         paid = tag.getFloat("Paid");
         context = tag.getCompound("Context");
-        inputs = tag.getList("Inputs", Tag.TAG_COMPOUND).stream().map(t -> ItemStack.of((CompoundTag)t)).toList();
+        inputs = tag.getList("Inputs", Tag.TAG_COMPOUND).stream().map(t -> StackData.load(registries, (CompoundTag)t)).toList();
     }
-    @Override public CompoundTag getUpdateTag() {
+    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         var tag = new CompoundTag();
-        visible(tag);
+        visible(registries, tag);
         return tag;
     }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
@@ -108,7 +108,7 @@ final class RitualNode extends BlockEntity {
         Mob sacrifice = null;
         if (recipe.living()) {
             for (Mob mob : world.getEntitiesOfClass(Mob.class, new AABB(worldPosition).inflate(4))) {
-                if ((Shoggoth.edible(mob) || mob instanceof Villager) && mob.getMobType() != MobType.UNDEAD
+                if ((Shoggoth.edible(mob) || mob instanceof Villager) && !EnchantmentsAC.isUndead(mob)
                         && mob.isAlive() && !mob.isBaby()) {
                     sacrifice = mob;
                     break;

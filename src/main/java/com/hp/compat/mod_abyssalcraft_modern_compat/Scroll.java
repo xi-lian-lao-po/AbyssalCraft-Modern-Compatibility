@@ -35,12 +35,12 @@ final class Scroll extends Item {
         }
         ItemStack write(ItemStack source) {
             var copy = source.copyWithCount(1);
-            copy.getOrCreateTag().putString("Spell", key());
+            StackData.putString(copy, "Spell", key());
             return copy;
         }
         static Spell match(int tier, SimpleContainer grid) {
             var paper = grid.getItem(0);
-            if (!(paper.getItem() instanceof Scroll scroll) || paper.hasTag() && paper.getTag().contains("Spell")) return null;
+            if (!(paper.getItem() instanceof Scroll scroll) || StackData.has(paper, "Spell")) return null;
             outer: for (var spell : ALL) {
                 if (!spell.enabled() || spell.tier > tier || scroll.quality < spell.quality) continue;
                 var needed = new ArrayList<>(spell.materials());
@@ -58,8 +58,8 @@ final class Scroll extends Item {
         }
     }
     static Spell read(ItemStack scroll) {
-        if (!scroll.hasTag()) return null;
-        String key = scroll.getTag().getString("Spell");
+        String key = StackData.getString(scroll, "Spell");
+        if (key.isEmpty()) return null;
         for (var spell : Spell.ALL) if (spell.key().equals(key) && spell.enabled()) return spell;
         return null;
     }
@@ -67,14 +67,14 @@ final class Scroll extends Item {
         var spell = read(stack);
         return spell == null ? 0xffffff : spell.color();
     }
-    @Override public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
+    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         var spell = read(stack);
         if (spell == null) return;
         lines.add(Component.translatable(spell.key()).withStyle(net.minecraft.ChatFormatting.AQUA));
         lines.add(spell.expense());
         lines.add(spell.type().copy().withStyle(net.minecraft.ChatFormatting.GOLD));
     }
-    @Override public int getUseDuration(ItemStack stack) {
+    @Override public int getUseDuration(ItemStack stack, LivingEntity entity) {
         var spell = read(stack);
         return spell != null && spell.charged() ? 50 : 0;
     }

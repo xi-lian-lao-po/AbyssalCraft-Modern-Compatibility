@@ -32,7 +32,7 @@ final class Sacrifice {
     }
     private static boolean eligible(LivingEntity mob) {
         return !(mob instanceof Player || mob instanceof ArmorStand) && mob.isAlive() && !mob.isBaby()
-                && mob.getMobType() != MobType.UNDEAD && !RendingStaff.Channel.SHADOW.matches(mob);
+                && !EnchantmentsAC.isUndead(mob) && !RendingStaff.Channel.SHADOW.matches(mob);
     }
     void tick(Level world, BlockPos pos, EnergyNode node) {
         if (cooldown > 0) {

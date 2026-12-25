@@ -1,13 +1,14 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.enchantment.*;
 import net.minecraft.world.item.trading.*;
-import net.minecraftforge.registries.ForgeRegistries;
 
 final class RemnantTrades {
     private static final String COIN = "eldercoin";
@@ -47,8 +48,8 @@ final class RemnantTrades {
     }
 
     private static ItemStack stack(String id, int count) {
-        Item item = id.startsWith("minecraft:") ? ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(id)) : Materials.items.get(id).get();
-        if (item == null || item == Items.AIR || count < 1) throw new IllegalArgumentException("Invalid trade " + id);
+        Item item = id.startsWith("minecraft:") ? BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)) : Materials.items.get(id).get();
+        if (item == Items.AIR || count < 1) throw new IllegalArgumentException("Invalid trade " + id);
         return new ItemStack(item, count);
     }
 
@@ -58,10 +59,12 @@ final class RemnantTrades {
     }
 
     private void add(ItemStack buy, ItemStack extra, ItemStack sell) {
-        candidates.add(new MerchantOffer(buy, extra, sell, shard(sell) ? 1 : 7, 0, 0));
+        ItemCost costA = new ItemCost(buy.getItem(), buy.getCount());
+        Optional<ItemCost> costB = extra.isEmpty() ? Optional.empty() : Optional.of(new ItemCost(extra.getItem(), extra.getCount()));
+        candidates.add(new MerchantOffer(costA, costB, sell, shard(sell) ? 1 : 7, 0, 0));
     }
 
-    private void specials(int job) {
+    private void specials(int job, RegistryAccess registries) {
         if (job == 0 && roll(0.5F))
             add(new ItemStack(Items.GRAVEL, 10), stack(COIN, 1), new ItemStack(Items.FLINT, 4 + random.nextInt(2)));
         if (job == 1) {
@@ -70,8 +73,8 @@ final class RemnantTrades {
                 add(stack(SCROLLS.get(i), 1), stack(COIN, price), stack(SCROLLS.get(i+1), 1));
             }
             if (roll(0.07F)) {
-                var magic = BuiltInRegistries.ENCHANTMENT.getRandom(random).orElseThrow().value();
-                int level = Mth.nextInt(random, magic.getMinLevel(), magic.getMaxLevel());
+                var magic = registries.registryOrThrow(Registries.ENCHANTMENT).getRandom(random).orElseThrow();
+                int level = Mth.nextInt(random, magic.value().getMinLevel(), magic.value().getMaxLevel());
                 int cost = 2 + random.nextInt(5 + level * 10) + 3 * level;
                 add(new ItemStack(Items.BOOK), stack(COIN, cost),
                         EnchantedBookItem.createForEnchantment(new EnchantmentInstance(magic, level)));
@@ -82,15 +85,15 @@ final class RemnantTrades {
             if (roll(0.1F)) add(stack("scroll_greater", 1), stack("oc", 1), stack("scroll_unique_oblivion", 1));
             for (String id : ENCHANT) if (roll(0.05F))
                 add(stack(id, 1), stack(COIN, 2 + random.nextInt(3)),
-                        EnchantmentHelper.enchantItem(random, stack(id, 1), 5 + random.nextInt(15), true));
+                        EnchantmentHelper.enchantItem(random, stack(id, 1), 5 + random.nextInt(15), registries, Optional.empty()));
         }
     }
 
-    static void unlock(MerchantOffers list, int job, RandomSource random) {
+    static void unlock(MerchantOffers list, int job, RandomSource random, RegistryAccess registries) {
         var generator = new RemnantTrades(random, list.size());
         boolean food = ModuleOption.enabled("foodstuff");
         for (var rule : RULES) if (rule.profession == job) rule.add(generator, food);
-        generator.specials(job);
+        generator.specials(job, registries);
         if (generator.candidates.isEmpty()) {
             random.nextFloat();
             generator.add(new ItemStack(Items.GOLD_INGOT), ItemStack.EMPTY, stack(COIN, 1));
@@ -108,8 +111,8 @@ final class RemnantTrades {
     }
 
     static boolean shard(ItemStack stack) {
-        var key = ForgeRegistries.ITEMS.getKey(stack.getItem());
-        return key != null && key.getNamespace().equals(Catalog.NS) && key.getPath().startsWith("configurator_shard_");
+        var key = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        return key.getNamespace().equals(Catalog.NS) && key.getPath().startsWith("configurator_shard_");
     }
 
     private static boolean sameItem(ItemStack first, ItemStack second) {
@@ -132,16 +135,17 @@ final class RemnantTrades {
                 && sameItem(a.getResult(), b.getResult());
     }
 
-    static void restock(MerchantOffers list, int job, RandomSource random) {
+    static void restock(MerchantOffers list, int job, RandomSource random, RegistryAccess registries) {
         if (list.size() > 1) {
             for (int i = 0; i < list.size(); i++) {
                 var offer = list.get(i);
                 if (!offer.isOutOfStock() || shard(offer.getResult())) continue;
-                var tag = offer.createTag();
-                tag.putInt("maxUses", offer.getMaxUses() + random.nextInt(6) + random.nextInt(6) + 2);
-                list.set(i, new MerchantOffer(tag));
+                int extraUses = random.nextInt(6) + random.nextInt(6) + 2;
+                list.set(i, new MerchantOffer(offer.getItemCostA(), offer.getItemCostB(), offer.getResult(),
+                        offer.getUses(), offer.getMaxUses() + extraUses, offer.getXp(),
+                        offer.getPriceMultiplier(), offer.getDemand()));
             }
         }
-        unlock(list, job, random);
+        unlock(list, job, random, registries);
     }
 }

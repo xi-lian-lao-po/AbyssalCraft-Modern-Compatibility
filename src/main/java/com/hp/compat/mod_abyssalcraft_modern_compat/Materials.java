@@ -16,23 +16,22 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.common.ForgeTier;
-import net.minecraftforge.common.TierSortingRegistry;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.registries.*;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.SimpleTier;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 final class Materials {
-    private static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, Catalog.NS);
-    private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, Catalog.NS);
+    private static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(Registries.BLOCK, Catalog.NS);
+    private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, Catalog.NS);
     private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, Catalog.NS);
-    static final Map<String, RegistryObject<Block>> blocks = new LinkedHashMap<>();
-    static final Map<String, RegistryObject<Item>> items = new LinkedHashMap<>();
+    static final Map<String, DeferredHolder<Block, Block>> blocks = new LinkedHashMap<>();
+    static final Map<String, DeferredHolder<Item, Item>> items = new LinkedHashMap<>();
     private static final Map<String, Tier> tiers = new LinkedHashMap<>();
     private static final TagKey<Block> FAST = tag("ethaxium_fast_mining");
 
@@ -41,12 +40,12 @@ final class Materials {
     }
 
     static void register(IEventBus bus) {
-        // 同级工具共享采掘门槛，避免将原 4 级材料排在下界合金之后。
-        Tier dark = tier("darkstone", "darkstone_cobble", 1, 180, 5, 1, 5, Tiers.STONE, Tiers.IRON);
-        Tier abyss = tier("abyssalnite", "abyingot", 4, 1261, 10, 4, 12, Tiers.NETHERITE, null);
-        Tier coral = tier("coralium", "cingot", 5, 1800, 12, 5, 13, abyss, null);
-        Tier dread = tier("dreadium", "dreadiumingot", 6, 2300, 14, 6, 14, coral, null);
-        Tier eth = tier("ethaxium", "ethaxiumingot", 8, 2800, 16, 8, 20, dread, null);
+        // 1.21.1 使用 incorrect_for_*_tool 块标签表达分级采掘门槛，保持与 1.20.1 完全一致的挖掘梯度。
+        Tier dark = tier("darkstone", "darkstone_cobble", 180, 5, 1, 5);
+        Tier abyss = tier("abyssalnite", "abyingot", 1261, 10, 4, 12);
+        Tier coral = tier("coralium", "cingot", 1800, 12, 5, 13);
+        Tier dread = tier("dreadium", "dreadiumingot", 2300, 14, 6, 14);
+        Tier eth = tier("ethaxium", "ethaxiumingot", 2800, 16, 8, 20);
         tiers.put("dpick", dark);
         tiers.put("apick", abyss);
         tiers.put("corpick", coral);
@@ -68,12 +67,9 @@ final class Materials {
         TABS.register(bus);
     }
 
-    private static Tier tier(String name, String repair, int level, int uses, float speed, float damage,
-                             int enchant, Tier after, Tier before) {
-        var tool = new ForgeTier(level, uses, speed, damage, enchant, tag("needs_" + name + "_tool"),
+    private static Tier tier(String name, String repair, int uses, float speed, float damage, int enchant) {
+        return new SimpleTier(tag("incorrect_for_" + name + "_tool"), uses, speed, damage, enchant,
                 () -> Ingredient.of(items.get(repair).get()));
-        return TierSortingRegistry.registerTier(tool, ResourceLocation.fromNamespaceAndPath(Catalog.NS, name),
-                List.of(after), before == null ? List.of() : List.of(before));
     }
 
     private static String group(String id) {
@@ -85,6 +81,7 @@ final class Materials {
         if (GatewayRoute.KEYS.contains(id) || tiers.containsKey(id)) return "actools";
         return Equipment.group(id);
     }
+
     private static void tab(String tab, String icon) {
         TABS.register(tab, () -> CreativeModeTab.builder().title(Component.translatable("itemGroup." + tab))
                 .icon(() -> items.get(icon).get().getDefaultInstance()).displayItems((parameters, out) ->
@@ -121,7 +118,7 @@ final class Materials {
         if (id.startsWith("dreadaltar")) return new DreadAltar(id.equals("dreadaltartop"));
         if (id.equals("spirit_altar")) return new SpiritAltar();
         if (id.equals("materializer")) return new Materializer();
-        if (id.equals("abyssalsandglass")) return new GlassBlock(Block.Properties.copy(Blocks.GLASS));
+        if (id.equals("abyssalsandglass")) return new TransparentBlock(Block.Properties.ofFullCopy(Blocks.GLASS));
         if (id.equals("calcifiedstone")) return new Block(Block.Properties.of().mapColor(MapColor.COLOR_GRAY)
                 .strength(12, 30).requiresCorrectToolForDrops());
         if (id.equals("odbcore") || id.equals("odb")) return new OblivionCore(id.equals("odb"));
@@ -150,9 +147,9 @@ final class Materials {
         var props = Block.Properties.of().mapColor(color).strength(data.strength(), data.resistance())
                 .sound(data.metal() ? SoundType.METAL : SoundType.STONE).requiresCorrectToolForDrops();
         return switch (id) {
-            case "coraliumore", "abycorore", "nitreore", "abynitore" -> new DropExperienceBlock(props, UniformInt.of(0, 2));
-            case "coraliumstone", "abypcorore" -> new DropExperienceBlock(props, UniformInt.of(2, 5));
-            case "abydiaore" -> new DropExperienceBlock(props, UniformInt.of(3, 7));
+            case "coraliumore", "abycorore", "nitreore", "abynitore" -> new DropExperienceBlock(UniformInt.of(0, 2), props);
+            case "coraliumstone", "abypcorore" -> new DropExperienceBlock(UniformInt.of(2, 5), props);
+            case "abydiaore" -> new DropExperienceBlock(UniformInt.of(3, 7), props);
             case "ethaxium", "ethaxiumblock", "omotholstone" -> new Block(props) {
                 @Override public boolean canEntityDestroy(BlockState state, BlockGetter world, BlockPos pos, Entity entity) {
                     if (entity instanceof EnderDragon) return false;
@@ -184,6 +181,7 @@ final class Materials {
         };
         return color == null ? original : original.copy().withStyle(color);
     }
+
     private static void details(String id, List<Component> lines) {
         if (id.equals("odb")) lines.add(Component.translatable("tooltip.odb"));
         if (Catalog.decorativeStatue(id)) lines.add(Component.translatable("tooltip.decorativestatue"));
@@ -191,10 +189,11 @@ final class Materials {
         if (crystal != null) lines.add(Component.translatable("tooltip.abyssalcraft.crystal").append(": " + crystal.formula()));
         if (id.startsWith("ccluster")) lines.add(Component.translatable("tooltip.abyssalcraft.gems", id.substring(8)));
     }
+
     private static Item item(String id) {
         if (AbyssalFluids.family(id) != null) return AbyssalFluids.family(id).bucket();
         if (id.contains("charm_")) return new Charm(id);
-        if (Catalog.POWER.containsKey(id)) return new EnergyBlock.Portable((EnergyBlock)blocks.get(id).get());
+        if (Catalog.POWER.containsKey(id)) return new EnergyBlock.Portable((EnergyBlock) blocks.get(id).get());
         if (GatewayRoute.KEYS.contains(id)) return new GatewayKey(GatewayRoute.KEYS.indexOf(id));
         if (id.equals("powerstonetracker")) return new PowerstoneTracker();
         if (Scroll.TYPES.contains(id)) return new Scroll(id);
@@ -214,18 +213,21 @@ final class Materials {
             return new DoubleHighBlockItem(blocks.get(id).get(), new Item.Properties());
         if (blocks.containsKey(id)) return new BlockItem(blocks.get(id).get(), new Item.Properties()) {
             @Override public Component getName(ItemStack stack) { return title(id, super.getName(stack)); }
-            @Override public void appendHoverText(ItemStack stack, Level world, List<Component> lines, TooltipFlag flag) {
-                super.appendHoverText(stack, world, lines, flag);
+            @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
+                super.appendHoverText(stack, context, lines, flag);
                 details(id, lines);
             }
         };
-        if (tiers.containsKey(id)) return new PickaxeItem(tiers.get(id), 1, -2.8F, new Item.Properties()) {
-            @Override public Component getName(ItemStack stack) { return title(id, super.getName(stack)); }
-            @Override public float getDestroySpeed(ItemStack stack, BlockState state) {
-                if (id.equals("ethaxiumpickaxe") && state.is(FAST)) return 10 * getTier().getSpeed();
-                return super.getDestroySpeed(stack, state);
-            }
-        };
+        if (tiers.containsKey(id)) {
+            Tier tier = tiers.get(id);
+            return new PickaxeItem(tier, new Item.Properties().attributes(PickaxeItem.createAttributes(tier, 1, -2.8F))) {
+                @Override public Component getName(ItemStack stack) { return title(id, super.getName(stack)); }
+                @Override public float getDestroySpeed(ItemStack stack, BlockState state) {
+                    if (id.equals("ethaxiumpickaxe") && state.is(FAST)) return 10 * getTier().getSpeed();
+                    return super.getDestroySpeed(stack, state);
+                }
+            };
+        }
         return new Item(new Item.Properties().stacksTo(id.startsWith("ccluster") ? 16 : 64)) {
             @Override public Component getName(ItemStack stack) { return title(id, super.getName(stack)); }
             @Override public int getBurnTime(ItemStack stack, RecipeType<?> type) {
@@ -235,7 +237,7 @@ final class Materials {
                     default -> super.getBurnTime(stack, type);
                 };
             }
-            @Override public void appendHoverText(ItemStack stack, Level world, List<Component> lines, TooltipFlag flag) {
+            @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
                 details(id, lines);
             }
         };

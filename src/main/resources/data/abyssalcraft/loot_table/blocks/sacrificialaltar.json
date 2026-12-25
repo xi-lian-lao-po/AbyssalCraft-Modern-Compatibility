@@ -1,0 +1,40 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "abyssalcraft:sacrificialaltar",
+          "functions": [
+            {
+              "function": "minecraft:explosion_decay"
+            },
+            {
+              "function": "minecraft:copy_custom_data",
+              "source": "block_entity",
+              "ops": [
+                {
+                  "source": "PotEnergy",
+                  "target": "PotEnergy",
+                  "op": "replace"
+                },
+                {
+                  "source": "CoolDown",
+                  "target": "CoolDown",
+                  "op": "replace"
+                },
+                {
+                  "source": "CollectionLimit",
+                  "target": "CollectionLimit",
+                  "op": "replace"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -57,24 +57,24 @@ final class EnergyNode extends MachineInventory {
         return rending != null ? face == Direction.DOWN && slot > 1 : spec.kind().equals("container");
     }
     @Override public int getMaxStackSize() { return rending == null ? 1 : 64; }
-    @Override protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
+    @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
         if (rending != null) rending.write(tag);
         if (sacrifice != null) sacrifice.write(tag);
         if (energy > 0) tag.putFloat("PotEnergy", energy);
     }
-    @Override public void load(CompoundTag tag) {
-        super.load(tag);
+    @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
         if (rending != null) rending.read(tag);
         if (sacrifice != null) sacrifice.read(tag);
         float value = tag.getFloat("PotEnergy");
         energy = Float.isFinite(value) ? Math.max(0, Math.min(value, spec.capacity())) : 0;
     }
     boolean displayItem() { return sacrifice != null || spec.kind().equals("pedestal"); }
-    @Override public CompoundTag getUpdateTag() {
+    @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         var tag = new CompoundTag();
         if (sacrifice != null) sacrifice.write(tag);
-        if (displayItem()) net.minecraft.world.ContainerHelper.saveAllItems(tag, items, true);
+        if (displayItem()) net.minecraft.world.ContainerHelper.saveAllItems(tag, items, true, registries);
         return tag;
     }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }

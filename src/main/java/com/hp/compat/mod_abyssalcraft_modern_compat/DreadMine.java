@@ -1,9 +1,11 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import java.util.*;
 import net.minecraft.core.*;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.*;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.vehicle.MinecartChest;
@@ -14,11 +16,13 @@ import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.*;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
+import net.minecraft.world.level.storage.loot.LootTable;
 import static com.hp.compat.mod_abyssalcraft_modern_compat.MinePlan.*;
 
 final class DreadMine extends Structure {
-    static final Codec<DreadMine> CODEC = simpleCodec(DreadMine::new);
-    private static final ResourceLocation LOOT = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "chests/mineshaft");
+    static final MapCodec<DreadMine> CODEC = simpleCodec(DreadMine::new);
+    private static final ResourceKey<LootTable> LOOT = ResourceKey.create(Registries.LOOT_TABLE,
+            ResourceLocation.fromNamespaceAndPath(Catalog.NS, "chests/mineshaft"));
     DreadMine(StructureSettings settings) { super(settings); }
     @Override public StructureType<?> type() { return OmotholTemple.MINE.get(); }
     @Override protected Optional<GenerationStub> findGenerationPoint(GenerationContext ctx) {

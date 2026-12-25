@@ -2,6 +2,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.*;
 import net.minecraft.world.*;
 import net.minecraft.world.damagesource.DamageSource;
@@ -15,7 +16,6 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.ForgeConfig;
 
 abstract class AntiUndead extends JuvenileUndead {
     AntiUndead(EntityType<? extends AntiUndead> type, Level world) { super(type, world); }
@@ -59,10 +59,10 @@ abstract class AntiUndead extends JuvenileUndead {
     @Override protected void playStepSound(BlockPos pos, BlockState state) { playSound(SoundEvents.ZOMBIE_STEP, .15F, 1); }
 
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
-            SpawnGroupData group, CompoundTag tag) {
+            SpawnGroupData group) {
         if (initialized) return group;
         initialized = true;
-        group = super.finalizeSpawn(world, difficulty, reason, group, tag);
+        group = super.finalizeSpawn(world, difficulty, reason, group);
         if (AbyssalMobs.hardcore.get()) {
             var attr = getAttribute(this instanceof Husk ? Attributes.FOLLOW_RANGE : Attributes.MAX_HEALTH);
             attr.setBaseValue(attr.getBaseValue() * 2);
@@ -70,7 +70,7 @@ abstract class AntiUndead extends JuvenileUndead {
             attack.setBaseValue(attack.getBaseValue() * 2);
             setHealth(getMaxHealth());
         }
-        if (this instanceof Husk) outfit(difficulty, HOLIDAY);
+        if (this instanceof Husk) outfit(world, difficulty, HOLIDAY);
         if (!(this instanceof Ghoul)) {
             if (group == null) {
                 group = new Group(Zombie.getSpawnAsBabyOdds(world.getRandom()));
@@ -81,7 +81,7 @@ abstract class AntiUndead extends JuvenileUndead {
         }
         if (this instanceof Husk husk) {
             husk.bonuses(difficulty.getSpecialMultiplier());
-        } else outfit(difficulty, HOLIDAY);
+        } else outfit(world, difficulty, HOLIDAY);
         return group;
     }
 
@@ -104,25 +104,26 @@ abstract class AntiUndead extends JuvenileUndead {
         }
         private void bonuses(float factor) {
             var reinforcements = getAttribute(Attributes.SPAWN_REINFORCEMENTS_CHANCE);
-            reinforcements.setBaseValue(random.nextDouble() * ForgeConfig.SERVER.zombieBaseSummonChance.get());
+            reinforcements.setBaseValue(random.nextDouble() * 0.1F);
             doors(random.nextFloat() < factor * .1F);
             getAttribute(Attributes.KNOCKBACK_RESISTANCE).addPermanentModifier(new AttributeModifier(
-                    "Random spawn bonus", random.nextDouble() * .05F, AttributeModifier.Operation.ADDITION));
+                    ResourceLocation.fromNamespaceAndPath(Catalog.NS, "random_spawn_bonus"), random.nextDouble() * .05F, AttributeModifier.Operation.ADD_VALUE));
             double range = random.nextDouble() * 1.5 * factor;
             if (range > 1) getAttribute(Attributes.FOLLOW_RANGE).addPermanentModifier(new AttributeModifier(
-                    "Random zombie-spawn bonus", range, AttributeModifier.Operation.MULTIPLY_TOTAL));
+                    ResourceLocation.fromNamespaceAndPath(Catalog.NS, "random_zombie_spawn_bonus"), range, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
             if (random.nextFloat() < factor * .05F) {
-                reinforcements.addPermanentModifier(new AttributeModifier("Leader zombie bonus",
-                        random.nextDouble() * .25 + .5, AttributeModifier.Operation.ADDITION));
-                getAttribute(Attributes.MAX_HEALTH).addPermanentModifier(new AttributeModifier("Leader zombie bonus",
-                        random.nextDouble() * 3 + 1, AttributeModifier.Operation.MULTIPLY_TOTAL));
+                var leaderBonus = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "leader_zombie_bonus");
+                reinforcements.addPermanentModifier(new AttributeModifier(leaderBonus,
+                        random.nextDouble() * .25 + .5, AttributeModifier.Operation.ADD_VALUE));
+                getAttribute(Attributes.MAX_HEALTH).addPermanentModifier(new AttributeModifier(leaderBonus,
+                        random.nextDouble() * 3 + 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                 doors(true);
             }
         }
         @Override public void addAdditionalSaveData(CompoundTag tag) { super.addAdditionalSaveData(tag); tag.putBoolean("CanBreakDoors", doors); }
         @Override public void readAdditionalSaveData(CompoundTag tag) { super.readAdditionalSaveData(tag); doors(tag.getBoolean("CanBreakDoors")); }
-        @Override public int getExperienceReward() {
-            return super.getExperienceReward() + (isBaby() ? (int)(xpReward * 2.5F) - xpReward : 0);
+        @Override protected int getBaseExperienceReward() {
+            return super.getBaseExperienceReward() + (isBaby() ? (int)(xpReward * 2.5F) - xpReward : 0);
         }
         @Override public void handleEntityEvent(byte id) {
             if (id == 16) level().playLocalSound(getX() + .5, getY() + .5, getZ() + .5, SoundEvents.ZOMBIE_VILLAGER_CURE,
@@ -133,7 +134,7 @@ abstract class AntiUndead extends JuvenileUndead {
             boolean hit = super.doHurtTarget(target);
             int difficulty = level().getDifficulty().getId();
             if (hit && getMainHandItem().isEmpty() && isOnFire() && random.nextFloat() < difficulty * .3F)
-                target.setSecondsOnFire(2 * difficulty);
+                target.igniteForSeconds(2 * difficulty);
             AbyssalMobs.pierce(this, target, (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * .25F);
             return hit;
         }

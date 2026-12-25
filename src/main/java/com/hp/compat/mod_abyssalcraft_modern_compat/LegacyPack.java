@@ -102,6 +102,10 @@ final class LegacyPack {
             var advancement = parse(input.get(path));
             var display = advancement.getAsJsonObject("display");
             if (display.has("background")) display.addProperty("background", modern(display.get("background").getAsString()));
+            if (display.has("icon")) {
+                var icon = display.getAsJsonObject("icon");
+                if (icon.has("item")) icon.add("id", icon.remove("item"));
+            }
             for (var criterion : advancement.getAsJsonObject("criteria").entrySet()) {
                 var conditions = criterion.getValue().getAsJsonObject().getAsJsonObject("conditions");
                 for (var predicate : conditions.getAsJsonArray("items")) {
@@ -111,7 +115,7 @@ final class LegacyPack {
                     item.add("items", alternatives);
                 }
             }
-            output.put(path, encode(advancement));
+            output.put("advancement/" + path.substring("advancements/".length()), encode(advancement));
         }
         for (String id : RECIPES) {
             String path = "recipes/" + id + ".json";
@@ -126,8 +130,13 @@ final class LegacyPack {
                     throw new IllegalArgumentException("Unexpected boss egg");
                 outputEgg.remove("nbt");
                 outputEgg.remove("type");
-                outputEgg.addProperty("item", PREFIX + "shadowboss_spawn_egg");
-            } else convert(recipe.get("result"));
+                outputEgg.remove("item");
+                outputEgg.addProperty("id", PREFIX + "shadowboss_spawn_egg");
+            } else {
+                convert(recipe.get("result"));
+                var resultObj = recipe.getAsJsonObject("result");
+                if (resultObj.has("item")) resultObj.add("id", resultObj.remove("item"));
+            }
             if (id.startsWith("crystalbag_") && !id.equals("crystalbag_small"))
                 recipe.addProperty("type", PREFIX + "bag_upgrade");
             if (id.startsWith("necronomicon_") || id.equals("abyssalnomicon"))
@@ -138,34 +147,34 @@ final class LegacyPack {
                 condition.addProperty("option", OPTIONS.get(id));
                 var conditions = new JsonArray();
                 conditions.add(condition);
-                recipe.add("conditions", conditions);
+                recipe.add("neoforge:conditions", conditions);
             }
-            output.put(path, encode(recipe));
+            output.put("recipe/" + id + ".json", encode(recipe));
         }
-        MOB_LOOT.forEach((mob, source) -> output.put("loot_tables/entities/" + mob + ".json",
+        MOB_LOOT.forEach((mob, source) -> output.put("loot_table/entities/" + mob + ".json",
                 LegacyLoot.entity(parse(input.get("loot_tables/entities/" + source + ".json")))));
         String zombieLoot = "loot_tables/entities/abyssal_zombie.json";
-        output.put("loot_tables/entities/abyssalzombie.json", LegacyLoot.entity(parse(input.get(zombieLoot))));
+        output.put("loot_table/entities/abyssalzombie.json", LegacyLoot.entity(parse(input.get(zombieLoot))));
         for (String chest : List.of("mineshaft", "stronghold_corridor", "stronghold_crossing")) {
             String path = "loot_tables/chests/" + chest + ".json";
-            output.put(path, CityLoot.convert(parse(input.get(path))));
+            output.put("loot_table/chests/" + chest + ".json", CityLoot.convert(parse(input.get(path))));
         }
         for (String name : CityLoot.TABLES) {
             String path = CityLoot.path(name);
-            output.put(path, CityLoot.convert(parse(input.get(path))));
+            output.put(CityLoot.modernPath(name), CityLoot.convert(parse(input.get(path))));
         }
         for (String name : RemnantData.NAMES) {
             String path = "loot_tables/entities/" + name + ".json";
-            output.put(path, LegacyLoot.entity(parse(input.get(path))));
+            output.put("loot_table/entities/" + name + ".json", LegacyLoot.entity(parse(input.get(path))));
         }
         for (String name : GHOUL_VARIANTS) {
             String path = "loot_tables/entities/" + name + ".json";
-            output.put(path, LegacyLoot.entity(parse(input.get(path))));
+            output.put("loot_table/entities/" + name + ".json", LegacyLoot.entity(parse(input.get(path))));
         }
-        output.put("loot_tables/entities/coraliumsquid.json",
+        output.put("loot_table/entities/coraliumsquid.json",
                 LegacyLoot.squid(parse(input.get("loot_tables/entities/coralium_infested_squid.json"))));
         for (String name : List.of("creature", "monster", "beast"))
-            output.put("loot_tables/entities/shadow" + name + ".json",
+            output.put("loot_table/entities/shadow" + name + ".json",
                     LegacyLoot.entity(parse(input.get("loot_tables/entities/shadow_" + name + ".json"))));
         return Map.of(NS, Map.copyOf(output));
     }
@@ -177,8 +186,20 @@ final class LegacyPack {
         }
         var item = node.getAsJsonObject();
         String raw = item.get("item").getAsString();
-        if (item.has("type") && item.get("type").getAsString().equals("minecraft:item_nbt"))
-            item.addProperty("type", "forge:nbt");
+        if (item.has("type") && item.get("type").getAsString().equals("minecraft:item_nbt")) {
+            String nbt = item.remove("nbt").getAsString();
+            if (!raw.equals("minecraft:potion") || !nbt.contains("minecraft:water"))
+                throw new IllegalArgumentException("Unsupported legacy item_nbt ingredient: " + raw + " " + nbt);
+            item.remove("item");
+            item.addProperty("type", "neoforge:components");
+            item.addProperty("items", "minecraft:potion");
+            var components = new JsonObject();
+            var potion = new JsonObject();
+            potion.addProperty("potion", "minecraft:water");
+            components.add("minecraft:potion_contents", potion);
+            item.add("components", components);
+            return;
+        }
         int meta = item.has("data") ? item.remove("data").getAsInt() : 0;
         if (raw.equals("#PLANKWOOD")) {
             item.remove("item");
@@ -197,7 +218,7 @@ final class LegacyPack {
                 default -> throw new IllegalArgumentException("Unmapped dictionary key " + raw);
             };
             item.remove("item");
-            item.addProperty("tag", "forge:" + tag);
+            item.addProperty("tag", "c:" + tag);
         } else if (raw.startsWith(PREFIX)) {
             String old = raw.substring(PREFIX.length());
             String mapped = LEGACY.get(old + "/" + meta);
@@ -232,7 +253,7 @@ final class LegacyPack {
     private static byte[] weaponModel(byte[] source, String name, String particle) {
         var root = parse(source);
         var model = new JsonObject();
-        model.addProperty("loader", "forge:obj");
+        model.addProperty("loader", "neoforge:obj");
         model.addProperty("model", PREFIX + "models/item/" + name + ".obj");
         model.addProperty("flip_v", root.getAsJsonObject("defaults").getAsJsonObject("custom").get("flip-v").getAsBoolean());
         var textures = new JsonObject();
@@ -373,8 +394,8 @@ final class LegacyPack {
                 state.add("variants", variants);
                 files.put("blockstates/" + id + ".json", encode(state));
                 var bucket = new JsonObject();
-                bucket.addProperty("parent", "forge:item/bucket");
-                bucket.addProperty("loader", "forge:fluid_container");
+                bucket.addProperty("parent", "neoforge:item/bucket");
+                bucket.addProperty("loader", "neoforge:fluid_container");
                 bucket.addProperty("fluid", PREFIX + (id.equals("cwater") ? "liquidcoralium" : "liquidantimatter"));
                 files.put("models/item/" + id + ".json", encode(bucket));
                 continue;
@@ -516,7 +537,7 @@ final class LegacyPack {
                 String mesh = decorativeStatue(id) ? id.substring("decorative".length()) : id;
                 var model = new JsonObject();
                 model.addProperty("parent", "minecraft:block/block");
-                model.addProperty("loader", "forge:obj");
+                model.addProperty("loader", "neoforge:obj");
                 model.addProperty("model", PREFIX + "models/block/" + mesh + ".obj");
                 model.addProperty("flip_v", true);
                 var textures = new JsonObject();

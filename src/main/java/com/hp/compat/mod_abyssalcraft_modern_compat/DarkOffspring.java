@@ -33,9 +33,9 @@ final class DarkOffspring extends Monster {
         return (moon == 0 || random.nextFloat() + .01F > moon) && super.checkSpawnRules(world, reason);
     }
     @Override public SpawnGroupData finalizeSpawn(ServerLevelAccessor world, DifficultyInstance difficulty, MobSpawnType reason,
-            SpawnGroupData group, CompoundTag tag) {
+            SpawnGroupData group) {
         if (initialized) return group;
-        var data = super.finalizeSpawn(world, difficulty, reason, group, tag);
+        var data = super.finalizeSpawn(world, difficulty, reason, group);
         initialized = true;
         if (AbyssalMobs.hardcore.get()) {
             getAttribute(Attributes.MAX_HEALTH).setBaseValue(80);
@@ -56,7 +56,10 @@ final class DarkOffspring extends Monster {
         AbyssalMobs.pierce(this, target, (float)getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() * .1875F);
         return super.doHurtTarget(target);
     }
-    @Override protected float getStandingEyeHeight(Pose pose, EntityDimensions dimensions) { return dimensions.height * .7F; }
+    @Override protected EntityDimensions getDefaultDimensions(Pose pose) {
+        EntityDimensions dimensions = super.getDefaultDimensions(pose);
+        return dimensions.withEyeHeight(dimensions.height() * .7F);
+    }
     @Override protected float getSoundVolume() { return 3; }
     @Override public float getVoicePitch() {
         float base = random.nextBoolean() ? 1.5F : .5F;

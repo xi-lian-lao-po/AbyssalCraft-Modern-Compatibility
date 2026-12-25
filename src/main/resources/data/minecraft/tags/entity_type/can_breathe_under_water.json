@@ -1,0 +1,26 @@
+{
+  "replace": false,
+  "values": [
+    "abyssalcraft:abyssalzombie",
+    "abyssalcraft:depthsghoul",
+    "abyssalcraft:omotholghoul",
+    "abyssalcraft:dreadguard",
+    "abyssalcraft:gskeleton",
+    "abyssalcraft:antizombie",
+    "abyssalcraft:antiabyssalzombie",
+    "abyssalcraft:antighoul",
+    "abyssalcraft:antiskeleton",
+    "abyssalcraft:jzaharminion",
+    "abyssalcraft:lessershoggoth",
+    "abyssalcraft:dreadspawn",
+    "abyssalcraft:greaterdreadspawn",
+    "abyssalcraft:lesserdreadbeast",
+    "abyssalcraft:chagarothspawn",
+    "abyssalcraft:chagaroth",
+    "abyssalcraft:shadowboss",
+    "abyssalcraft:remnant",
+    "abyssalcraft:shadowcreature",
+    "abyssalcraft:shadowmonster",
+    "abyssalcraft:shadowbeast"
+  ]
+}

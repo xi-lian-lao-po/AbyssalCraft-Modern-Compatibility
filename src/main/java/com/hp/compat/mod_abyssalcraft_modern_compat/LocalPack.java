@@ -2,23 +2,26 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.*;
 import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackCompatibility;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.resources.IoSupplier;
 import net.minecraft.world.flag.FeatureFlagSet;
-import net.minecraftforge.event.AddPackFindersEvent;
+import net.neoforged.neoforge.event.AddPackFindersEvent;
 
 final class LocalPack extends AbstractPackResources {
     private final PackType type;
     private final Map<String, Map<String, byte[]>> files;
 
-    private LocalPack(String info, PackType type, Map<String, Map<String, byte[]>> files) {
-        super(info, true);
+    private LocalPack(PackLocationInfo info, PackType type, Map<String, Map<String, byte[]>> files) {
+        super(info);
         this.type = type;
         this.files = files;
     }
@@ -26,10 +29,19 @@ final class LocalPack extends AbstractPackResources {
     static void install(AddPackFindersEvent event, Map<String, Map<String, byte[]>> files) {
         PackType type = event.getPackType();
         var title = Component.literal("AbyssalCraft Modern Compatibility (Unofficial) (local resources)");
-        var id = Compat.MOD_ID + "_local_" + type.getDirectory();
-        var metadata = new Pack.Info(title, 15, 15, FeatureFlagSet.of(), true);
-        event.addRepositorySource(out -> out.accept(Pack.create(id, title, true,
-                name -> new LocalPack(name, type, files), metadata, type, Pack.Position.BOTTOM, true, PackSource.BUILT_IN)));
+        var info = new PackLocationInfo(Compat.MOD_ID + "_local_" + type.getDirectory(),
+                title, PackSource.BUILT_IN, Optional.empty());
+        var supplier = new Pack.ResourcesSupplier() {
+            @Override public PackResources openPrimary(PackLocationInfo location) {
+                return new LocalPack(location, type, files);
+            }
+            @Override public PackResources openFull(PackLocationInfo location, Pack.Metadata metadata) {
+                return openPrimary(location);
+            }
+        };
+        var metadata = new Pack.Metadata(title, PackCompatibility.COMPATIBLE, FeatureFlagSet.of(), List.of());
+        event.addRepositorySource(out -> out.accept(new Pack(info, supplier, metadata,
+                new PackSelectionConfig(true, Pack.Position.BOTTOM, true))));
     }
 
     @Override

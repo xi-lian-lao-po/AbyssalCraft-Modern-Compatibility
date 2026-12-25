@@ -1,21 +1,51 @@
 plugins {
-    id 'java'
-    id 'net.minecraftforge.gradle' version '[6.0,6.2)'
+    id 'java-library'
+    id 'eclipse'
+    id 'idea'
+    id 'net.neoforged.moddev' version '2.0.140'
 }
 
-group = 'com.hp.compat.mod_abyssalcraft_modern_compat'
+group = project.mod_group_id
 version = project.mod_version
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
-minecraft { mappings channel: 'official', version: project.minecraft_version }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
 repositories {
+    mavenLocal()
+    maven { url = 'https://maven.neoforged.net/releases' }
     maven {
         url = 'https://maven.blamejared.com/'
         content { includeGroup 'mezz.jei' }
     }
 }
+
+neoForge {
+    version = project.neo_version
+
+    runs {
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.DEBUG
+        }
+        client {
+            client()
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+
+    mods {
+        "${project.mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
 dependencies {
-    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
-    compileOnly "mezz.jei:jei-1.20.1-common-api:15.74.0.234"
+    compileOnly "mezz.jei:jei-${project.minecraft_version}-common-api:${project.jei_version}"
+    compileOnly "mezz.jei:jei-${project.minecraft_version}-neoforge-api:${project.jei_version}"
 }
 
 // 定位器由服务层加载。游戏层只编译引用它，不打包第二份相同的类。
@@ -24,24 +54,37 @@ sourceSets {
     main { compileClasspath += sourceSets.bootstrap.output }
 }
 
-tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+
 tasks.named('processResources') {
     from(project.files('COPYING', 'COPYING.LESSER', 'NOTICE.txt')) { into 'META-INF' }
-    inputs.property('mod_version', project.mod_version)
-    filesMatching('META-INF/mods.toml') { expand(mod_version: project.mod_version) }
+    def replaceProperties = [
+            minecraft_version      : project.minecraft_version,
+            minecraft_version_range: project.minecraft_version_range,
+            neo_version            : project.neo_version,
+            neo_version_range      : project.neo_version_range,
+            loader_version_range   : project.loader_version_range,
+            mod_id                 : project.mod_id,
+            mod_version            : project.mod_version
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/neoforge.mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties
+    }
 }
 
 tasks.named('jar', Jar) {
     archiveBaseName = 'game'
-    manifest { attributes('MixinConfigs': 'abyssalcraft_modern_compat.mixins.json') }
     destinationDirectory = layout.buildDirectory.dir('internal')
-    finalizedBy 'reobfJar'
 }
 
 // 必须通过实际服务发现入口加载。仅把内层模组加入开发类路径无法测试旧包排除。
 tasks.register('compatJar', Jar) {
-    dependsOn 'reobfJar', 'bootstrapClasses'
-    archiveBaseName = "${mod_id}-${minecraft_version}-forge"
+    dependsOn 'jar', 'bootstrapClasses'
+    archiveBaseName = "${mod_id}-${minecraft_version}-neoforge"
     manifest { attributes('Automatic-Module-Name': 'com.hp.compat.mod_abyssalcraft_modern_compat.loader') }
     from(project.files('COPYING', 'COPYING.LESSER', 'NOTICE.txt')) { into 'META-INF' }
     from sourceSets.bootstrap.output
@@ -50,4 +93,5 @@ tasks.register('compatJar', Jar) {
         rename { 'game.jar' }
     }
 }
+
 tasks.named('assemble') { dependsOn 'compatJar' }

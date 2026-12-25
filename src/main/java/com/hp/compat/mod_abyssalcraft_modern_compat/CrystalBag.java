@@ -9,11 +9,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.*;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.*;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.network.NetworkHooks;
 
 final class CrystalBag extends Item {
     static final TagKey<Item> ACCEPTED = TagKey.create(Registries.ITEM,
@@ -30,16 +30,19 @@ final class CrystalBag extends Item {
             default -> throw new IllegalArgumentException(name);
         };
     }
-    @Override public int getUseDuration(ItemStack stack) { return 1; }
-    @Override public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
+
+    @Override public int getUseDuration(ItemStack stack, LivingEntity entity) { return 1; }
+
+    @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         lines.add(Component.translatable("tooltip.crystalbag"));
     }
+
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack bag = player.getItemInHand(hand);
         if (player.isShiftKeyDown()) return InteractionResultHolder.pass(bag);
         if (player instanceof ServerPlayer server) {
-            bag.getOrCreateTag().putInt("InvSize", capacity);
-            NetworkHooks.openScreen(server, new SimpleMenuProvider((id, inv, target) -> new Menu(id, inv, hand, capacity),
+            StackData.putInt(bag, "InvSize", capacity);
+            server.openMenu(new SimpleMenuProvider((id, inv, target) -> new Menu(id, inv, hand, capacity),
                     bag.getHoverName()), buf -> {
                 buf.writeEnum(hand);
                 buf.writeVarInt(capacity);
@@ -53,6 +56,7 @@ final class CrystalBag extends Item {
         private final ItemStack original;
         private final InteractionHand hand;
         private final SimpleContainer contents;
+        private final Player owner;
         private final int locked;
 
         Menu(int window, Inventory inv, FriendlyByteBuf buf) {
@@ -64,15 +68,16 @@ final class CrystalBag extends Item {
             if (capacity < 18 || capacity > 72 || capacity % 18 != 0) throw new IllegalArgumentException("Invalid bag capacity");
             this.capacity = capacity;
             this.hand = hand;
+            this.owner = inventory.player;
             locked = hand == InteractionHand.MAIN_HAND ? inventory.selected : 40;
             original = inventory.player.getItemInHand(hand);
             contents = new SimpleContainer(capacity);
             if (!inventory.player.level().isClientSide) {
-                var entries = original.getOrCreateTag().getList("ItemInventory", 10);
+                var entries = StackData.getList(original, "ItemInventory", 10);
                 for (int i = 0; i < entries.size(); i++) {
                     var entry = entries.getCompound(i);
                     int slot = entry.getInt("Slot");
-                    if (slot >= 0 && slot < capacity) contents.setItem(slot, ItemStack.of(entry));
+                    if (slot >= 0 && slot < capacity) contents.setItem(slot, StackData.load(owner.level(), entry));
                 }
                 contents.addListener(changed -> save());
             }
@@ -100,22 +105,24 @@ final class CrystalBag extends Item {
             for (int i = 0; i < capacity; i++) {
                 var item = contents.getItem(i);
                 if (item.isEmpty()) continue;
-                var entry = item.save(new net.minecraft.nbt.CompoundTag());
+                var entry = StackData.save(owner.level(), item);
                 entry.putInt("Slot", i);
                 entries.add(entry);
             }
-            original.getOrCreateTag().put("ItemInventory", entries);
+            StackData.putTag(original, "ItemInventory", entries);
         }
 
         @Override public boolean stillValid(Player player) {
             return player.isAlive() && (player.level().isClientSide || player.getItemInHand(hand) == original
                     && original.getItem() instanceof CrystalBag bag && bag.capacity == capacity);
         }
+
         @Override public void clicked(int index, int button, ClickType mode, Player player) {
             if (!stillValid(player) || mode == ClickType.SWAP && button == locked) return;
             if (index >= 0 && index < slots.size() && getSlot(index).getItem().getItem() instanceof CrystalBag) return;
             super.clicked(index, button, mode, player);
         }
+
         @Override public ItemStack quickMoveStack(Player player, int index) {
             if (!stillValid(player) || index < 0 || index >= slots.size()) return ItemStack.EMPTY;
             Slot source = getSlot(index);

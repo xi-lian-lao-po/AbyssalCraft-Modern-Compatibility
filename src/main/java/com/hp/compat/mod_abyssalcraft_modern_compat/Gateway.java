@@ -15,8 +15,9 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.registries.*;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 final class Gateway extends NetherPortalBlock {
     private record Cell(int x, int y, boolean frame) {
@@ -27,12 +28,12 @@ final class Gateway extends NetherPortalBlock {
     }
     private static final List<Cell> LAYOUT = Catalog.lines("gateway_frame").stream().map(Cell::decode).toList();
     private static final List<String> MOBS = List.of("abyssalzombie", "dreadling", "jzaharminion");
-    private static final DeferredRegister<PoiType> POINTS = DeferredRegister.create(ForgeRegistries.POI_TYPES, Catalog.NS);
+    private static final DeferredRegister<PoiType> POINTS = DeferredRegister.create(Registries.POINT_OF_INTEREST_TYPE, Catalog.NS);
     static void register(IEventBus bus) {
         for (String id : GatewayRoute.PORTALS) POINTS.register(id, () -> new PoiType(
                 Set.copyOf(Vegetation.block(id).getStateDefinition().getPossibleStates()), 0, 1));
         POINTS.register(bus);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(GatewayFlame::extinguish);
+        NeoForge.EVENT_BUS.addListener(GatewayFlame::extinguish);
     }
 
     final int type;
@@ -141,15 +142,15 @@ final class Gateway extends NetherPortalBlock {
     }
     @Override public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         if (!(level instanceof ServerLevel world) || !entity.isAlive() || entity.isPassenger() || entity.isVehicle()
-                || !entity.canChangeDimensions() || entity.getType() == EntityType.WITHER || entity.getType() == EntityType.ENDER_DRAGON) return;
+                || entity.getType() == EntityType.WITHER || entity.getType() == EntityType.ENDER_DRAGON) return;
+        String destination = GatewayRoute.destination(type, world.dimension().location().toString());
+        var target = world.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(destination)));
+        if (target == null || !entity.canChangeDimensions(world, target)) return;
         int cooldown = entity instanceof ServerPlayer ? SurfaceOres.PORTAL_COOLDOWN.get() : entity.getDimensionChangingDelay();
         if (entity.isOnPortalCooldown()) {
             entity.setPortalCooldown(cooldown);
             return;
         }
-        String destination = GatewayRoute.destination(type, world.dimension().location().toString());
-        var target = world.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(destination)));
-        if (target == null) return;
         if (entity.getBbWidth() > 2 || entity.getBbHeight() > 3) return;
         var exit = GatewayExit.find(target, entity, this, state.getValue(AXIS));
         if (exit == null) {
@@ -157,7 +158,7 @@ final class Gateway extends NetherPortalBlock {
             return;
         }
         entity.setPortalCooldown(cooldown);
-        var moved = entity.changeDimension(target, exit);
+        var moved = entity.changeDimension(exit);
         if (moved != null) moved.setPortalCooldown(cooldown);
         com.mojang.logging.LogUtils.getLogger().debug("Gateway {} transferred {} from {} to {} at {} with cooldown {}",
                 type, entity.getUUID(), world.dimension().location(), destination, moved == null ? null : moved.blockPosition(), cooldown);

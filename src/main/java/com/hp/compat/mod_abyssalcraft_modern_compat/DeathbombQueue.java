@@ -2,6 +2,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.*;
@@ -15,8 +16,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.ForgeEventFactory;
-import net.minecraftforge.event.TickEvent;
+import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 final class DeathbombQueue extends SavedData {
     private static final TicketType<ChunkPos> LOAD = TicketType.create("abyssalcraft_odb", Comparator.comparingLong(ChunkPos::toLong), 40);
@@ -24,9 +25,9 @@ final class DeathbombQueue extends SavedData {
     private final Deque<Job> jobs = new ArrayDeque<>();
 
     private static DeathbombQueue get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(DeathbombQueue::load, DeathbombQueue::new, "abyssalcraft_odb");
+        return level.getDataStorage().computeIfAbsent(new SavedData.Factory<>(DeathbombQueue::new, DeathbombQueue::load), "abyssalcraft_odb");
     }
-    private static DeathbombQueue load(CompoundTag data) {
+    private static DeathbombQueue load(CompoundTag data, HolderLookup.Provider registries) {
         var queue = new DeathbombQueue();
         for (var tag : data.getList("Blasts", Tag.TAG_COMPOUND)) {
             var row = (CompoundTag)tag;
@@ -41,7 +42,7 @@ final class DeathbombQueue extends SavedData {
         }
         return queue;
     }
-    @Override public CompoundTag save(CompoundTag data) {
+    @Override public CompoundTag save(CompoundTag data, HolderLookup.Provider registries) {
         var entries = new ListTag();
         for (Job job : jobs) {
             var row = new CompoundTag();
@@ -69,10 +70,10 @@ final class DeathbombQueue extends SavedData {
         Vec3 center = source.position();
         var blast = new Explosion(world, source, center.x, center.y, center.z, size, false,
                 terrain ? Explosion.BlockInteraction.DESTROY : Explosion.BlockInteraction.KEEP);
-        if (ForgeEventFactory.onExplosionStart(world, blast)) return;
+        if (EventHooks.onExplosionStart(world, blast)) return;
         world.gameEvent(source, GameEvent.EXPLODE, center);
         CoreExplosion.damage(world, source, blast, size);
-        world.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 4,
+        world.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 4,
                 .7F * (1 + (world.random.nextFloat() - world.random.nextFloat()) * .2F));
         world.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.x, center.y, center.z, 1, 0, 0, 0, 0);
         if (!terrain) return;
@@ -82,8 +83,8 @@ final class DeathbombQueue extends SavedData {
         queue.jobs.add(job);
         queue.setDirty();
     }
-    static void tick(TickEvent.LevelTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel world)) return;
+    static void tick(LevelTickEvent.Post event) {
+        if (!(event.getLevel() instanceof ServerLevel world)) return;
         var queue = get(world);
         var job = queue.jobs.peek();
         if (job == null) return;
@@ -168,7 +169,7 @@ final class DeathbombQueue extends SavedData {
                 if (state.getExplosionResistance(world, cursor, blast) < 600000) list.add(cursor.immutable());
             }
             if (list.isEmpty()) return;
-            ForgeEventFactory.onExplosionDetonate(world, blast, new ArrayList<>(), size * 2);
+            EventHooks.onExplosionDetonate(world, blast, new ArrayList<>(), size * 2);
             for (var point : List.copyOf(list)) {
                 if (point.getX() >> 4 != pos.x || point.getZ() >> 4 != pos.z || point.getY() >> 4 != bottom >> 4) continue;
                 var state = current.getBlockState(point);
@@ -193,14 +194,14 @@ final class DeathbombQueue extends SavedData {
                 var pos = origin.offset(x, 0, z);
                 if (world.getBlockState(pos).getExplosionResistance(world, pos, blast) < 600000) floor.add(pos);
             }
-            ForgeEventFactory.onExplosionDetonate(world, blast, new ArrayList<>(), size * 2);
+            EventHooks.onExplosionDetonate(world, blast, new ArrayList<>(), size * 2);
             for (var pos : floor) if (pos.getY() == origin.getY() && Math.abs(pos.getX() - origin.getX()) <= 8
                     && Math.abs(pos.getZ() - origin.getZ()) <= 8 && world.getBlockState(pos).getExplosionResistance(world, pos, blast) < 600000)
                 world.setBlock(pos, Blocks.OBSIDIAN.defaultBlockState(), Block.UPDATE_ALL);
             var boss = AbyssalMobs.SACTHOTH.get().create(world);
             if (boss != null) {
                 boss.moveTo(center.x, center.y + 1, center.z);
-                boss.finalizeSpawn(world, world.getCurrentDifficultyAt(origin.above()), MobSpawnType.TRIGGERED, null, null);
+                boss.finalizeSpawn(world, world.getCurrentDifficultyAt(origin.above()), MobSpawnType.TRIGGERED, null);
                 if (world.addFreshEntity(boss)) Sacthoth.announce(world);
             }
             world.getChunkSource().removeRegionTicket(LOAD, mid, 0, mid);

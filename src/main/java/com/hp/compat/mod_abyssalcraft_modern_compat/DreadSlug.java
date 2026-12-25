@@ -45,7 +45,7 @@ final class DreadSlug extends ThrowableItemProjectile {
             victim.hurt(new DamageSource(holder, this, getOwner()), damage / 12);
         }
         if (!Afflictions.DREAD.get().immune(victim)) {
-            victim.addEffect(new MobEffectInstance(Afflictions.DREAD.get(), 100));
+            victim.addEffect(new MobEffectInstance(Afflictions.DREAD, 100));
             victim.hurt(damageSources().thrown(this, getOwner()), damage);
             discard();
         }

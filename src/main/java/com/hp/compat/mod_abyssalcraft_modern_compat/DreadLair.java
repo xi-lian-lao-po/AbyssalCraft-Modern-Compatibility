@@ -1,9 +1,10 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import java.util.*;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -45,7 +46,7 @@ final class DreadLair {
             var cracks = new HashSet<BlockPos>();
             for (var pos : LegacyParts.bricks(part.path()))
                 if (world.random.nextInt(10) <= 3) cracks.add(pos);
-            var settings = new StructurePlaceSettings().setIgnoreEntities(true).setKeepLiquids(false)
+            var settings = new StructurePlaceSettings().setIgnoreEntities(true).setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING)
                     .addProcessor(BlockIgnoreProcessor.STRUCTURE_BLOCK).addProcessor(new Cracks(cracks));
             if (!template.placeInWorld(world, start, start, settings, RandomSource.create(start.asLong()), 2)) {
                 com.mojang.logging.LogUtils.getLogger().error("Failed to place {} at {}", part.path(), start);
@@ -62,7 +63,8 @@ final class DreadLair {
     private static void treasure(ChestBlockEntity chest, RandomSource random) {
         boolean egg = random.nextInt(10) == 0 && ModuleOption.enabled("foodstuff");
         var item = new ItemStack(egg ? Materials.items.get("friedegg").get() : Items.DIRT);
-        chest.setItem(13, item.setHoverName(Component.literal("The Legendary Treasure of The Dreadlands").withStyle(ChatFormatting.GOLD)));
+        item.set(DataComponents.CUSTOM_NAME, Component.literal("The Legendary Treasure of The Dreadlands").withStyle(ChatFormatting.GOLD));
+        chest.setItem(13, item);
         if (random.nextInt(100) != 0) return;
         for (int i = 0; i < GEMS.length; i++) {
             String crystal = Catalog.LEGACY.get("crystal/" + GEMS[i]);
@@ -73,7 +75,7 @@ final class DreadLair {
     private static final class Cracks extends StructureProcessor {
         private final Set<BlockPos> cracked;
         Cracks(Set<BlockPos> cracked) { this.cracked = cracked; }
-        @Override protected StructureProcessorType<Cracks> getType() { return () -> Codec.unit(this); }
+        @Override protected StructureProcessorType<Cracks> getType() { return () -> MapCodec.unit(this); }
         @Override public StructureBlockInfo process(LevelReader level, BlockPos pos, BlockPos pivot, StructureBlockInfo original,
                 StructureBlockInfo current, StructurePlaceSettings settings, StructureTemplate template) {
             if (!cracked.contains(original.pos()) || !current.state().is(Vegetation.block("dreadbrick"))) return current;

@@ -1,6 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -12,24 +12,24 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.levelgen.structure.*;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.*;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 final class OmotholTemple extends Structure {
-    private static final Codec<OmotholTemple> CODEC = simpleCodec(OmotholTemple::new);
+    private static final MapCodec<OmotholTemple> CODEC = simpleCodec(OmotholTemple::new);
     private static final DeferredRegister<StructureType<?>> TYPES = DeferredRegister.create(Registries.STRUCTURE_TYPE, Catalog.NS);
     private static final DeferredRegister<StructurePieceType> PIECES = DeferredRegister.create(Registries.STRUCTURE_PIECE, Catalog.NS);
-    private static final RegistryObject<StructureType<OmotholTemple>> TYPE = TYPES.register("jzahar_temple", () -> () -> CODEC);
-    private static final RegistryObject<StructurePieceType> PIECE = PIECES.register("temple_part",
+    private static final DeferredHolder<StructureType<?>, StructureType<OmotholTemple>> TYPE = TYPES.register("jzahar_temple", () -> () -> CODEC);
+    private static final DeferredHolder<StructurePieceType, StructurePieceType> PIECE = PIECES.register("temple_part",
             () -> (StructurePieceType.StructureTemplateType) Part::new);
 
-    static final RegistryObject<StructureType<DreadMine>> MINE = TYPES.register("dreadlands_mineshaft", () -> () -> DreadMine.CODEC);
-    static final RegistryObject<StructurePieceType> MINE_PART = PIECES.register("dreadlands_mine_network",
+    static final DeferredHolder<StructureType<?>, StructureType<DreadMine>> MINE = TYPES.register("dreadlands_mineshaft", () -> () -> DreadMine.CODEC);
+    static final DeferredHolder<StructurePieceType, StructurePieceType> MINE_PART = PIECES.register("dreadlands_mine_network",
             () -> (StructurePieceType.ContextlessType) DreadMine.Network::new);
 
-    static final RegistryObject<StructureType<AbyssStronghold>> STRONGHOLD = TYPES.register("abyssal_stronghold", () -> () -> AbyssStronghold.CODEC);
-    static final RegistryObject<StructurePieceType> STRONGHOLD_PART = PIECES.register("abyssal_stronghold_network",
+    static final DeferredHolder<StructureType<?>, StructureType<AbyssStronghold>> STRONGHOLD = TYPES.register("abyssal_stronghold", () -> () -> AbyssStronghold.CODEC);
+    static final DeferredHolder<StructurePieceType, StructurePieceType> STRONGHOLD_PART = PIECES.register("abyssal_stronghold_network",
             () -> (StructurePieceType.ContextlessType) AbyssStronghold.Network::new);
 
     static void register(IEventBus bus) {
@@ -86,7 +86,7 @@ final class OmotholTemple extends Structure {
 
     private static final class Part extends TemplateStructurePiece {
         private static StructurePlaceSettings settings() {
-            return new StructurePlaceSettings().setIgnoreEntities(true).setKeepLiquids(false)
+            return new StructurePlaceSettings().setIgnoreEntities(true).setLiquidSettings(LiquidSettings.IGNORE_WATERLOGGING)
                     .addProcessor(BlockIgnoreProcessor.STRUCTURE_BLOCK);
         }
         Part(StructureTemplateManager manager, ResourceLocation key, BlockPos origin) {

@@ -1,7 +1,6 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import com.mojang.authlib.GameProfile;
-import com.mojang.authlib.minecraft.MinecraftProfileTexture;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.*;
 import net.minecraft.client.Minecraft;
@@ -13,6 +12,7 @@ import net.minecraft.client.renderer.entity.*;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.animal.Sheep;
 import net.minecraft.world.item.DyeColor;
@@ -106,30 +106,27 @@ final class WarpedAnimalRenderer extends MobRenderer<WarpedAnimal, EntityModel<W
                 wool = player;
                 skin = cached.skin;
             }
-            float red = 1, green = 1, blue = 1;
+            int color = -1;
             if (mob.hasCustomName() && "jeb_".equals(mob.getCustomName().getString())) {
                 int index = mob.tickCount / 25 + mob.getId();
                 float phase = (mob.tickCount % 25 + partial) / 25;
-                float[] a = Sheep.getColorArray(DyeColor.byId(index & 15));
-                float[] b = Sheep.getColorArray(DyeColor.byId((index + 1) & 15));
-                red = Mth.lerp(phase, a[0], b[0]);
-                green = Mth.lerp(phase, a[1], b[1]);
-                blue = Mth.lerp(phase, a[2], b[2]);
+                int a = FastColor.ARGB32.opaque(Sheep.getColor(DyeColor.byId(index & 15)));
+                int b = FastColor.ARGB32.opaque(Sheep.getColor(DyeColor.byId((index + 1) & 15)));
+                color = FastColor.ARGB32.lerp(phase, a, b);
             }
             coloredCutoutModelCopyLayerRender(getParentModel(), wool, skin, pose, buffers, light, mob, step, weight,
-                    age, yaw, pitch, partial, red, green, blue);
+                    age, yaw, pitch, partial, color);
         }
     }
     private static final class VictimSkin {
         final String id;
-        ResourceLocation skin;
+        volatile ResourceLocation skin;
         VictimSkin(String id, String name) {
             this.id = id;
             UUID uuid = UUID.fromString(id);
-            skin = DefaultPlayerSkin.getDefaultSkin(uuid);
-            Minecraft.getInstance().getSkinManager().registerSkins(new GameProfile(uuid, name), (kind, path, data) -> {
-                if (kind == MinecraftProfileTexture.Type.SKIN) skin = path;
-            }, true);
+            skin = DefaultPlayerSkin.get(uuid).texture();
+            Minecraft.getInstance().getSkinManager().getOrLoad(new GameProfile(uuid, name))
+                    .thenAccept(playerSkin -> skin = playerSkin.texture());
         }
     }
 }

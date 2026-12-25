@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.entity.*;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 
@@ -72,6 +73,7 @@ final class AbyssDragonRenderer extends EntityRenderer<AbyssDragon> {
     private void draw(AbyssDragon mob, float partial, float cycle, PoseStack pose, VertexConsumer out, int light, int overlay, float alpha) {
         float bend = turn(mob.yawAt(5, partial) - mob.yawAt(10, partial));
         float middle = turn(mob.yawAt(5, partial) + bend / 2);
+        int tint = FastColor.ARGB32.color(Mth.clamp(Math.round(alpha * 255F), 0, 255), 255, 255, 255);
         for (int end = 0; end < 2; end++) {
             boolean tail = end == 1;
             int pivot = tail ? 11 : 6;
@@ -86,7 +88,7 @@ final class AbyssDragonRenderer extends EntityRenderer<AbyssDragon> {
                 neck.yRot = (turn(direction - baseYaw) * 1.5F + (tail ? 180 : 0)) * Mth.DEG_TO_RAD;
                 neck.xRot = wave + (float)(mob.heightAt(frame, partial) - baseY) * Mth.DEG_TO_RAD * 7.5F;
                 neck.zRot = turn(direction - middle) * Mth.DEG_TO_RAD * (tail ? 1.5F : -1.5F);
-                neck.render(pose, out, light, overlay, 1, 1, 1, alpha);
+                neck.render(pose, out, light, overlay, tint);
                 float horizontal = Mth.cos(neck.xRot) * 10;
                 x -= Mth.sin(neck.yRot) * horizontal;
                 y += Mth.sin(neck.xRot) * 10;
@@ -96,14 +98,14 @@ final class AbyssDragonRenderer extends EntityRenderer<AbyssDragon> {
             head.setPos(x, y, z);
             head.yRot = turn(mob.yawAt(0, partial) - baseYaw) * Mth.DEG_TO_RAD;
             head.zRot = -turn(mob.yawAt(0, partial) - middle) * Mth.DEG_TO_RAD;
-            head.render(pose, out, light, overlay, 1, 1, 1, alpha);
+            head.render(pose, out, light, overlay, tint);
             pose.pushPose();
             pose.translate(0, 1, 0);
             pose.mulPose(Axis.ZP.rotationDegrees(-bend * 1.5F));
             pose.translate(0, -1, 0);
-            body.render(pose, out, light, overlay, 1, 1, 1, alpha);
-            left.draw(pose, out, light, overlay, alpha);
-            right.draw(pose, out, light, overlay, alpha);
+            body.render(pose, out, light, overlay, tint);
+            left.draw(pose, out, light, overlay, tint);
+            right.draw(pose, out, light, overlay, tint);
             pose.popPose();
         }
     }
@@ -132,10 +134,10 @@ final class AbyssDragonRenderer extends EntityRenderer<AbyssDragon> {
             fore.xRot = 1.3F + lift * .1F;
             foreLeg.xRot = -.5F - lift * .1F;
         }
-        void draw(PoseStack pose, VertexConsumer out, int light, int overlay, float alpha) {
-            wing.render(pose, out, light, overlay, 1, 1, 1, alpha);
-            fore.render(pose, out, light, overlay, 1, 1, 1, alpha);
-            hind.render(pose, out, light, overlay, 1, 1, 1, alpha);
+        void draw(PoseStack pose, VertexConsumer out, int light, int overlay, int tint) {
+            wing.render(pose, out, light, overlay, tint);
+            fore.render(pose, out, light, overlay, tint);
+            hind.render(pose, out, light, overlay, tint);
         }
     }
 }
