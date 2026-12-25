@@ -359,9 +359,22 @@ final class LegacyPack {
                     model.addProperty("parent", "minecraft:block/cube_bottom_top");
                 if (path.equals("models/block/energydepositioner.json") || path.equals("models/block/statetransformer.json") || path.equals("models/block/stonetablet.json"))
                     model.addProperty("render_type", "minecraft:cutout");
+                if (model.has("elements")) {
+                    for (var elem : model.getAsJsonArray("elements")) {
+                        var obj = elem.getAsJsonObject();
+                        if (!obj.has("faces")) continue;
+                        var faces = obj.getAsJsonObject("faces");
+                        faces.entrySet().removeIf(f -> {
+                            var face = f.getValue().getAsJsonObject();
+                            return face.has("texture") && face.get("texture").getAsString().equals("#-1");
+                        });
+                    }
+                }
                 if (model.has("textures")) {
                     var textures = model.getAsJsonObject("textures");
                     for (var tex : textures.entrySet()) tex.setValue(new JsonPrimitive(modern(tex.getValue().getAsString())));
+                    if (model.has("elements") && !textures.has("particle") && textures.has("0"))
+                        textures.addProperty("particle", textures.get("0").getAsString());
                 }
                 files.put(path, encode(model));
             }
@@ -676,6 +689,7 @@ final class LegacyPack {
             boolean chinese = path.startsWith("lang/zh_");
             if (!translations.has("subtitle.abyssalcraft.jzahar.shout"))
                 translations.addProperty("subtitle.abyssalcraft.jzahar.shout", chinese ? "加扎尔咆哮" : "J'zahar shouts");
+            translations.addProperty("block.abyssalcraft.fire", chinese ? "火焰" : "Fire");
             translations.addProperty("entity.abyssalcraft.coraliumarrow", chinese ? "珊瑚箭" : "Coralium Arrow");
             translations.addProperty("entity.abyssalcraft.blackhole", chinese ? "黑洞" : "Black Hole");
             translations.addProperty("entity.abyssalcraft.implosion", chinese ? "内爆" : "Implosion");
