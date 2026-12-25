@@ -8,7 +8,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.*;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.event.DefaultDataComponentsBoundEvent;
 
 final class MatterRecipes {
     record Recipe(ItemStack output, Map<Item, Integer> costs) {
@@ -27,7 +27,7 @@ final class MatterRecipes {
     private static final List<String> RULES = Catalog.lines("materialization");
 
     static void prepare() {
-        NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> {
+        NeoForge.EVENT_BUS.addListener((DefaultDataComponentsBoundEvent event) -> {
             if (event.shouldUpdateStaticData()) reload();
         });
     }

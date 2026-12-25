@@ -98,6 +98,8 @@ final class TomeScreen extends AbstractContainerScreen<Tome.Reader> {
             var diagram = state.diagram();
             var multiblock = Vegetation.block("multiblock").defaultBlockState();
             pose.pushPose();
+            // PictureInPictureRenderer 预乘了 (s, s, -s)，补乘 (1, -1, -1) 既翻转 Y 轴朝上又保持正行列式不反转面剔除。
+            pose.scale(1, -1, -1);
             pose.mulPose(Axis.XP.rotationDegrees(30));
             pose.mulPose(Axis.YP.rotationDegrees(state.rotation()));
             pose.translate(-diagram.w / 2.0, -diagram.h / 2.0, -diagram.d / 2.0);

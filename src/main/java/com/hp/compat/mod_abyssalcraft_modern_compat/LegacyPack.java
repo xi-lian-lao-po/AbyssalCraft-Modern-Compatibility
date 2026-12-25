@@ -202,7 +202,7 @@ final class LegacyPack {
             if (!raw.equals("minecraft:potion") || !nbt.contains("minecraft:water"))
                 throw new IllegalArgumentException("Unsupported legacy item_nbt ingredient: " + raw + " " + nbt);
             var component = new JsonObject();
-            component.addProperty("type", "neoforge:components");
+            component.addProperty("neoforge:ingredient_type", "neoforge:components");
             component.addProperty("items", "minecraft:potion");
             var components = new JsonObject();
             var potion = new JsonObject();
@@ -272,7 +272,9 @@ final class LegacyPack {
         model.addProperty("model", PREFIX + "models/item/" + name + ".obj");
         model.addProperty("flip_v", root.getAsJsonObject("defaults").getAsJsonObject("custom").get("flip-v").getAsBoolean());
         var textures = new JsonObject();
-        textures.addProperty("particle", PREFIX + "model/" + particle);
+        String texture = PREFIX + "model/" + particle;
+        textures.addProperty("particle", texture);
+        textures.addProperty(texture, texture);
         model.add("textures", textures);
         var transforms = root.getAsJsonObject("variants").getAsJsonArray("inventory").get(0)
                 .getAsJsonObject().getAsJsonObject("transform");
@@ -348,6 +350,7 @@ final class LegacyPack {
                     }
                 }
                 files.put(modern(path).replace("boss/j'zahar.png", "boss/jzahar.png"), texture);
+                if (path.equals("textures/items/curse_glint.png")) files.put("textures/block/curse_glint.png", texture);
             }
             if (path.endsWith(".obj") || path.endsWith(".mtl")) {
                 files.put(path, entry.getValue());
@@ -369,9 +372,24 @@ final class LegacyPack {
                     model.addProperty("parent", "minecraft:block/cube_bottom_top");
                 if (path.equals("models/block/energydepositioner.json") || path.equals("models/block/statetransformer.json") || path.equals("models/block/stonetablet.json"))
                     model.addProperty("render_type", "minecraft:cutout");
+                if (model.has("elements")) {
+                    for (var elem : model.getAsJsonArray("elements")) {
+                        var obj = elem.getAsJsonObject();
+                        if (!obj.has("faces")) continue;
+                        var faces = obj.getAsJsonObject("faces");
+                        faces.entrySet().removeIf(f -> {
+                            var face = f.getValue().getAsJsonObject();
+                            return face.has("texture") && face.get("texture").getAsString().equals("#-1");
+                        });
+                    }
+                }
                 if (model.has("textures")) {
                     var textures = model.getAsJsonObject("textures");
                     for (var tex : textures.entrySet()) tex.setValue(new JsonPrimitive(modern(tex.getValue().getAsString())));
+                    if (path.equals("models/item/stonetablet_cursed.json") && textures.has("1"))
+                        textures.addProperty("1", PREFIX + "block/curse_glint");
+                    if (model.has("elements") && !textures.has("particle") && textures.has("0"))
+                        textures.addProperty("particle", textures.get("0").getAsString());
                 }
                 files.put(path, encode(model));
             }
@@ -540,7 +558,9 @@ final class LegacyPack {
                 model.addProperty("model", PREFIX + "models/block/" + mesh + ".obj");
                 model.addProperty("flip_v", true);
                 var textures = new JsonObject();
-                textures.addProperty("particle", PREFIX + "model/blocks/" + (id.startsWith("dreadaltar") ? "dreadaltar" : mesh));
+                String texture = PREFIX + "model/blocks/" + (id.startsWith("dreadaltar") ? "dreadaltar" : mesh);
+                textures.addProperty("particle", texture);
+                textures.addProperty(texture, texture);
                 model.add("textures", textures);
                 files.put("models/block/" + id + ".json", encode(model));
                 files.put("models/item/" + id + ".json", encode(model));
@@ -678,6 +698,7 @@ final class LegacyPack {
             boolean chinese = path.startsWith("lang/zh_");
             if (!translations.has("subtitle.abyssalcraft.jzahar.shout"))
                 translations.addProperty("subtitle.abyssalcraft.jzahar.shout", chinese ? "加扎尔咆哮" : "J'zahar shouts");
+            translations.addProperty("block.abyssalcraft.fire", chinese ? "火焰" : "Fire");
             translations.addProperty("entity.abyssalcraft.coraliumarrow", chinese ? "珊瑚箭" : "Coralium Arrow");
             translations.addProperty("entity.abyssalcraft.blackhole", chinese ? "黑洞" : "Black Hole");
             translations.addProperty("entity.abyssalcraft.implosion", chinese ? "内爆" : "Implosion");

@@ -4,6 +4,7 @@ import java.util.*;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -36,10 +37,12 @@ final class Relics {
         return switch (id) {
             case "dreadhilt", "dreadkatana" -> {
                 boolean hilt = id.equals("dreadhilt");
-                // 26.1.2 移除 SwordItem，使用 ToolMaterial + Item.Properties.sword 保留原始耐久、伤害与附魔值。
+                // 26.1.2 的 Enchantable 要求附魔值为正数，dreadhilt 构造后清空 ENCHANTABLE 组件以保留不可附魔语义。
                 ToolMaterial blade = new ToolMaterial(BlockTags.INCORRECT_FOR_WOODEN_TOOL,
-                        hilt ? 200 : 1000, 1F, hilt ? 1F : 11F, hilt ? 0 : 14, DREADIUM_REPAIR);
-                yield new Item(Materials.itemProps().sword(blade, 3F, -2.4F));
+                        hilt ? 200 : 1000, 1F, hilt ? 1F : 11F, hilt ? 1 : 14, DREADIUM_REPAIR);
+                var props = Materials.itemProps().sword(blade, 3F, -2.4F);
+                if (hilt) props.component(DataComponents.ENCHANTABLE, null);
+                yield new Item(props);
             }
             case "cudgel" -> new Cudgel();
             case "soulreaper" -> new SoulReaper();

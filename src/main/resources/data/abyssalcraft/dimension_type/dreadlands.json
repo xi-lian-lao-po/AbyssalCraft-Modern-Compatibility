@@ -30,5 +30,5 @@
     "min_inclusive": 0,
     "max_inclusive": 7
   },
-  "skybox": "none"
+  "skybox": "end"
 }

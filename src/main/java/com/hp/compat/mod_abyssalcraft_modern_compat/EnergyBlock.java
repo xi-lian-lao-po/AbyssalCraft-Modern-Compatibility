@@ -118,7 +118,7 @@ class EnergyBlock extends BaseEntityBlock {
     static final class Portable extends BlockItem implements PotentialItem {
         private final Catalog.Potential spec;
         Portable(EnergyBlock block) {
-            super(block, Materials.itemProps());
+            super(block, Materials.itemProps().useBlockDescriptionPrefix());
             spec = block.spec;
         }
         @Override public int capacity(ItemStack stack) { return spec.capacity(); }

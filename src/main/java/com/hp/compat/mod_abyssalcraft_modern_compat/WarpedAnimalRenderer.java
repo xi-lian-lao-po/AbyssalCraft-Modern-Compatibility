@@ -51,10 +51,10 @@ final class WarpedAnimalRenderer extends MobRenderer<WarpedAnimal, WarpedAnimalR
         boolean demon = id.startsWith("demon");
         String name = id.substring(demon ? 5 : 4);
         String path = switch (name) {
-            case "pig" -> "pig/pig";
-            case "cow" -> "cow/cow";
+            case "pig" -> "pig/pig_temperate";
+            case "cow" -> "cow/cow_temperate";
             case "sheep" -> "sheep/sheep";
-            default -> "chicken/temperate_chicken";
+            default -> "chicken/chicken_temperate";
         };
         skin = demon ? Identifier.fromNamespaceAndPath(Catalog.NS, "textures/model/demon_" + name + ".png")
                 : Identifier.fromNamespaceAndPath("minecraft", "textures/entity/" + path + ".png");

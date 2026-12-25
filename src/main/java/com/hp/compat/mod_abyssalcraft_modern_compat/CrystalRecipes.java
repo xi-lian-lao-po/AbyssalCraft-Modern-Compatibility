@@ -9,7 +9,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.alchemy.*;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.event.DefaultDataComponentsBoundEvent;
 import net.neoforged.neoforge.event.furnace.FurnaceFuelBurnTimeEvent;
 
 final class CrystalRecipes {
@@ -20,7 +20,8 @@ final class CrystalRecipes {
         int extra() { return second.getCount(); }
     }
     private static final Map<Item, Integer> FUELS = new IdentityHashMap<>();
-    private static final Table MODERN = new Table(), CLASSIC = new Table();
+    private static final List<String> RULES = Catalog.lines("crystallization");
+    private static volatile Table modern = new Table(), classic = new Table();
     private static volatile Table extensions = new Table();
     private static final TagKey<Item> CRYSTALS = tag("abyssalcraft:bag_crystals");
 
@@ -36,22 +37,24 @@ final class CrystalRecipes {
             var v = line.split(" ");
             FUELS.put(item(v[0]), Integer.parseInt(v[1]));
         }
-        for (String line : Catalog.lines("crystallization")) {
+        NeoForge.EVENT_BUS.addListener((DefaultDataComponentsBoundEvent event) -> {
+            if (event.shouldUpdateStaticData()) refresh();
+        });
+    }
+    private static void refresh() {
+        Table nextModern = new Table(), nextClassic = new Table();
+        for (String line : RULES) {
             String[] v = line.split(" ");
             Products outputs = new Products(item(v[2]), Integer.parseInt(v[3]), item(v[4]),
                     Integer.parseInt(v[5]), Float.parseFloat(v[6]));
-            if (!v[0].equals("classic")) MODERN.add(v[1], outputs);
-            if (!v[0].equals("rework")) CLASSIC.add(v[1], outputs);
+            if (!v[0].equals("classic")) nextModern.add(v[1], outputs);
+            if (!v[0].equals("rework")) nextClassic.add(v[1], outputs);
         }
-        NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> {
-            if (event.shouldUpdateStaticData()) {
-                var extra = new Table();
-                CompatMessages.resolve(false,extra::add);
-                extensions = extra;
-                MODERN.resolved.clear();
-                CLASSIC.resolved.clear();
-            }
-        });
+        var extra = new Table();
+        CompatMessages.resolve(false, extra::add);
+        modern = nextModern;
+        classic = nextClassic;
+        extensions = extra;
     }
     static void classicFuel(FurnaceFuelBurnTimeEvent event) {
         if (!ModuleOption.enabled("crystalRework") && (event.getItemStack().is(CRYSTALS) || CompatMessages.crystals.contains(event.getItemStack().getItem()))) event.setBurnTime(1000);
@@ -62,7 +65,7 @@ final class CrystalRecipes {
         if (!ModuleOption.enabled("crystalRework") && (stack.is(CRYSTALS) || CompatMessages.crystals.contains(stack.getItem()))) return 1000;
         return FUELS.getOrDefault(stack.getItem(), 0);
     }
-    private static Table current() { return ModuleOption.enabled("crystalRework") ? MODERN : CLASSIC; }
+    private static Table current() { return ModuleOption.enabled("crystalRework") ? modern : classic; }
     static Set<Item> inputs() {
         var table = current();
         var inputs = new LinkedHashSet<>(table.direct.keySet());

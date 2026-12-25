@@ -48,10 +48,10 @@ final class AbyssDragonRenderer extends EntityRenderer<AbyssDragon, AbyssDragonR
         var mesh = context.bakeLayer(ModelLayers.ENDER_DRAGON);
         head = mesh.getChild("head");
         jaw = head.getChild("jaw");
-        neck = mesh.getChild("neck");
+        neck = mesh.getChild("neck0");
         body = mesh.getChild("body");
-        left = new Side(mesh, "left_", -1);
-        right = new Side(mesh, "right_", 1);
+        left = new Side(body, "left_", -1);
+        right = new Side(body, "right_", 1);
     }
     @Override public State createRenderState() { return new State(); }
     @Override public void extractRenderState(AbyssDragon mob, State state, float partial) {
@@ -151,8 +151,6 @@ final class AbyssDragonRenderer extends EntityRenderer<AbyssDragon, AbyssDragonR
             pose.mulPose(Axis.ZP.rotationDegrees(-bend * 1.5F));
             pose.translate(0, -1, 0);
             body.render(pose, out, light, overlay, tint);
-            left.draw(pose, out, light, overlay, tint);
-            right.draw(pose, out, light, overlay, tint);
             pose.popPose();
         }
     }
@@ -180,11 +178,6 @@ final class AbyssDragonRenderer extends EntityRenderer<AbyssDragon, AbyssDragonR
             hindFoot.xRot = foreFoot.xRot = .75F + lift * .1F;
             fore.xRot = 1.3F + lift * .1F;
             foreLeg.xRot = -.5F - lift * .1F;
-        }
-        void draw(PoseStack pose, VertexConsumer out, int light, int overlay, int tint) {
-            wing.render(pose, out, light, overlay, tint);
-            fore.render(pose, out, light, overlay, tint);
-            hind.render(pose, out, light, overlay, tint);
         }
     }
 }

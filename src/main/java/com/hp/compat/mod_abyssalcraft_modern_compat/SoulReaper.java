@@ -2,6 +2,7 @@ package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.util.function.Consumer;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -21,11 +22,12 @@ final class SoulReaper extends Item {
             2000,
             1,
             26,
-            0,
+            1,
             TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath(Catalog.NS, "repair/shadowgem")));
 
     SoulReaper() {
-        super(Materials.itemProps().sword(TIER, 3, -2.4F));
+        // 26.1.2 的 Enchantable 要求正值，构造后清空 ENCHANTABLE 组件以保留原版 0 附魔值语义。
+        super(Materials.itemProps().sword(TIER, 3, -2.4F).component(DataComponents.ENCHANTABLE, null));
     }
 
     @Override public boolean isFoil(ItemStack stack) { return super.isFoil(stack); }

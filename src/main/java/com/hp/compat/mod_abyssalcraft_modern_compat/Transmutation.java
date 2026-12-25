@@ -6,7 +6,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.*;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.event.DefaultDataComponentsBoundEvent;
 import net.neoforged.neoforge.fluids.FluidUtil;
 
 final class Transmutation {
@@ -25,7 +25,7 @@ final class Transmutation {
             String[] v = row.split(" ");
             FUELS.put(item(v[0]), Integer.parseInt(v[1]));
         }
-        NeoForge.EVENT_BUS.addListener((TagsUpdatedEvent event) -> {
+        NeoForge.EVENT_BUS.addListener((DefaultDataComponentsBoundEvent event) -> {
             if (event.shouldUpdateStaticData()) refresh();
         });
     }

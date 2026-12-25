@@ -22,7 +22,7 @@ import net.minecraft.world.item.ItemStack;
 final class SacthothRenderer extends MobRenderer<Sacthoth, SacthothRenderer.State, SacthothRenderer.Body> {
     private static final Identifier SKIN = Identifier.fromNamespaceAndPath(Catalog.NS, "textures/model/boss/sacthoth.png");
     private final ItemModelResolver items;
-    private final ItemStack blade;
+    private ItemStack blade;
 
     static final class State extends LivingEntityRenderState {
         final ItemStackRenderState sword = new ItemStackRenderState();
@@ -36,7 +36,6 @@ final class SacthothRenderer extends MobRenderer<Sacthoth, SacthothRenderer.Stat
     SacthothRenderer(EntityRendererProvider.Context ctx) {
         super(ctx, new Body(), 0);
         items = ctx.getItemModelResolver();
-        blade = new ItemStack(Materials.items.get("soulreaper").get());
         addLayer(new RenderLayer<>(this) {
             @Override public void submit(PoseStack pose, SubmitNodeCollector collector, int light, State state, float yaw, float pitch) {
                 if (!state.alive || state.isInvisible || state.sword.isEmpty()) return;
@@ -58,9 +57,10 @@ final class SacthothRenderer extends MobRenderer<Sacthoth, SacthothRenderer.Stat
         state.entityId = entity.getId();
         state.alive = entity.isAlive();
         state.riding = entity.isPassenger();
-        if (state.alive && !state.isInvisible)
+        if (state.alive && !state.isInvisible) {
+            if (blade == null) blade = new ItemStack(Materials.items.get("soulreaper").get());
             items.updateForLiving(state.sword, blade, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND, entity);
-        else state.sword.clear();
+        } else state.sword.clear();
     }
     @Override public Identifier getTextureLocation(State state) { return SKIN; }
     @Override protected int getModelTint(State state) {
