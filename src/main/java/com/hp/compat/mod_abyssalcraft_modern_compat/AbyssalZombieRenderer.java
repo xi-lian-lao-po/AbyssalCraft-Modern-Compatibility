@@ -1,8 +1,11 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import net.minecraft.client.model.AbstractZombieModel;
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
@@ -15,7 +18,8 @@ final class AbyssalZombieRenderer extends HumanoidMobRenderer<AbyssalZombie, Aby
     }
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Catalog.NS, "textures/model/abyssal_zombie.png");
     AbyssalZombieRenderer(EntityRendererProvider.Context ctx) {
-        super(ctx, new Model(ctx.bakeLayer(ModelLayers.ZOMBIE)), 0.5F);
+        // 原包 abyssal_zombie.png 为 64x32 旧版二比一布局，按 64x32 网格烘焙以避免四肢 UV 越界。
+        super(ctx, new Model(LayerDefinition.create(HumanoidModel.createMesh(CubeDeformation.NONE, 0), 64, 32).bakeRoot()), 0.5F);
         addLayer(new HumanoidArmorLayer<>(this, new Model(ctx.bakeLayer(ModelLayers.ZOMBIE_INNER_ARMOR)),
                 new Model(ctx.bakeLayer(ModelLayers.ZOMBIE_OUTER_ARMOR)), ctx.getModelManager()));
     }
