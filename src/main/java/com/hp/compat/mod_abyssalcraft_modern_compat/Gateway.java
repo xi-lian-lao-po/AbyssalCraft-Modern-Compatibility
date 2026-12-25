@@ -14,6 +14,7 @@ import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.PushReaction;
+import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
@@ -139,6 +140,19 @@ final class Gateway extends NetherPortalBlock {
         if (!world.getBlockState(pos).isFaceSturdy(world, pos, Direction.UP)) return;
         Entity spawned = mob.spawn(world, pos.above(), MobSpawnType.STRUCTURE);
         if (spawned != null) spawned.setPortalCooldown();
+    }
+    @Override public int getPortalTransitionTime(ServerLevel world, Entity entity) { return 0; }
+    @Override public Portal.Transition getLocalTransition() { return Portal.Transition.NONE; }
+    @Override public DimensionTransition getPortalDestination(ServerLevel world, Entity entity, BlockPos pos) {
+        if (!entity.isAlive() || entity.isPassenger() || entity.isVehicle()
+                || entity.getType() == EntityType.WITHER || entity.getType() == EntityType.ENDER_DRAGON
+                || entity.getBbWidth() > 2 || entity.getBbHeight() > 3) return null;
+        String destination = GatewayRoute.destination(type, world.dimension().location().toString());
+        var target = world.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(destination)));
+        if (target == null || !entity.canChangeDimensions(world, target)) return null;
+        BlockState state = world.getBlockState(pos);
+        Direction.Axis axis = state.hasProperty(AXIS) ? state.getValue(AXIS) : Direction.Axis.X;
+        return GatewayExit.find(target, entity, this, axis);
     }
     @Override public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         if (!(level instanceof ServerLevel world) || !entity.isAlive() || entity.isPassenger() || entity.isVehicle()

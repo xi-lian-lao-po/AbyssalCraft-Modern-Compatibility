@@ -674,6 +674,8 @@ final class LegacyPack {
                 if (key.startsWith("necronomicon.")) translations.addProperty(key, value.replace("\\n", "\n"));
             });
             boolean chinese = path.startsWith("lang/zh_");
+            if (!translations.has("subtitle.abyssalcraft.jzahar.shout"))
+                translations.addProperty("subtitle.abyssalcraft.jzahar.shout", chinese ? "加扎尔咆哮" : "J'zahar shouts");
             translations.addProperty("entity.abyssalcraft.coraliumarrow", chinese ? "珊瑚箭" : "Coralium Arrow");
             translations.addProperty("entity.abyssalcraft.blackhole", chinese ? "黑洞" : "Black Hole");
             translations.addProperty("entity.abyssalcraft.implosion", chinese ? "内爆" : "Implosion");
