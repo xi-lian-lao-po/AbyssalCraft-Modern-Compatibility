@@ -1,6 +1,5 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import com.hp.compat.mod_abyssalcraft_modern_compat.loader.OriginalArchive;
 import java.util.*;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.*;
@@ -35,7 +34,7 @@ final class HouseReader {
         return new IllegalArgumentException("Unsupported house layout in " + part + " at instruction " + index);
     }
 
-    static Houses parse(OriginalArchive.HouseData input) {
+    static Houses parse(ArchiveSnapshot.HouseData input) {
         ClassNode source = fields(input.building(), "common/structures/StructureHouse");
         var full = new StructureData();
         var plain = new StructureData();

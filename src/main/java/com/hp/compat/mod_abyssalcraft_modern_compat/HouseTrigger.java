@@ -1,6 +1,5 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import com.hp.compat.mod_abyssalcraft_modern_compat.loader.OriginalArchive;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -23,7 +22,7 @@ final class HouseTrigger extends Block {
     private static final VoxelShape SHAPE = box(3.2, 0, 3.2, 12.8, 12.8, 12.8);
     private static volatile HouseReader.Houses houses;
 
-    static void initialize(OriginalArchive.HouseData input) {
+    static void initialize(ArchiveSnapshot.HouseData input) {
         houses = HouseReader.parse(input);
         MonolithGoal.initialize(input.monolith());
         MineTemplates.initialize(input.mines());

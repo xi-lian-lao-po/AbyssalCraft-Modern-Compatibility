@@ -1,56 +1,18 @@
-package com.hp.compat.mod_abyssalcraft_modern_compat.loader;
+package com.hp.compat.mod_abyssalcraft_modern_compat;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.LinkOption;
-import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
-import java.util.HexFormat;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
+import org.hp.hpslib.archive.OriginalArchive;
 
-public final class OriginalArchive {
-    public static final String NAME = "AbyssalCraft-1.12.2-1.11.3.jar";
-    private static final int SIZE = 14474947;
-    private static final String SHA256 = "7fed24190f775a725ada14b2f9ade44e54f238fc03a957297173c53f5af2c9fd";
+final class ArchiveSnapshot {
+    record HouseData(byte[] building, byte[] trigger, byte[] monolith, Map<String, byte[]> mines, Map<String, byte[]> strongholds, Map<String, byte[]> ruins, Map<String, byte[]> sites) {}
 
-    // 校验和读取使用同一份快照，不在游戏运行期间持有原包文件句柄。
-    static byte[] verify(Path mods) throws IOException {
-        Path source = mods.resolve(NAME);
-        if (!Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS) || Files.size(source) != SIZE) {
-            throw new IOException("Missing or incorrect original file in mods/" + NAME);
-        }
-        byte[] snapshot;
-        try (var stream = Files.newInputStream(source, LinkOption.NOFOLLOW_LINKS)) {
-            snapshot = stream.readNBytes(SIZE + 1);
-        }
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(snapshot);
-            if (!SHA256.equals(HexFormat.of().formatHex(digest))) {
-                throw new IOException("Original file checksum mismatch: " + NAME);
-            }
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new AssertionError(impossible);
-        }
-
-        // 检查改名后重复安装的同一原包，其他候选包保持原样。
-        try (var files = Files.newDirectoryStream(mods)) {
-            for (Path file : files) {
-                if (file.equals(source) || !file.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".jar")
-                        || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) || Files.size(file) != SIZE) continue;
-                if (Files.mismatch(source, file) == -1L) throw new IOException("Duplicate original archive: " + file);
-            }
-        }
-        return snapshot;
-    }
-
-    public record HouseData(byte[] building, byte[] trigger, byte[] monolith, Map<String, byte[]> mines, Map<String, byte[]> strongholds, Map<String, byte[]> ruins, Map<String, byte[]> sites) {}
-
-    // 结构数据使用校验后的快照。结构类的字节只交给静态数据解析器，不进入资源包和游戏类路径。
+    // 结构数据使用 HPSlib 校验后的原包快照。结构类的字节只交给静态数据解析器，不进入资源包和游戏类路径。
     private static HouseData readHouse(byte[] snapshot) throws IOException {
         byte[] building = null, trigger = null, monolith = null;
         Map<String, byte[]> mines = new HashMap<>();
@@ -85,13 +47,13 @@ public final class OriginalArchive {
                 if (entry.getName().equals(wasteRoot + "Abyruin.class") || entry.getName().equals(wasteRoot + "Chains.class")) {
                     String name = entry.getName().substring(wasteRoot.length(), entry.getName().length() - 6);
                     byte[] bytes = zip.readNBytes(32769);
-                    if (bytes.length > 32768 || ruins.put(name,bytes) != null) throw new IOException("Invalid wasteland ruin " + name);
+                    if (bytes.length > 32768 || ruins.put(name, bytes) != null) throw new IOException("Invalid wasteland ruin " + name);
                 }
                 if (entry.getName().startsWith(ruinRoot) && entry.getName().endsWith(".class")) {
                     String name = entry.getName().substring(ruinRoot.length(), entry.getName().length() - 6);
                     if (names.contains(name)) {
                         byte[] bytes = zip.readNBytes(32769);
-                        if (bytes.length > 32768 || ruins.put(name,bytes) != null) throw new IOException("Invalid ruin " + name);
+                        if (bytes.length > 32768 || ruins.put(name, bytes) != null) throw new IOException("Invalid ruin " + name);
                     }
                 }
                 if (entry.getName().startsWith(vaultRoot) && entry.getName().endsWith(".class")) {
@@ -123,19 +85,23 @@ public final class OriginalArchive {
     }
 
     // 1.12.2 的配方也存放在 assets，下游仅接收本期明确列出的路径。
-    public static Map<String, byte[]> open(Path mods, java.util.Set<String> allowed) throws IOException {
-        return open(mods, allowed, null);
+    static Map<String, byte[]> open(java.util.Set<String> allowed) throws IOException {
+        return open(allowed, null);
     }
 
-    public static Map<String, byte[]> open(Path mods, java.util.Set<String> allowed,
+    static Map<String, byte[]> open(java.util.Set<String> allowed,
             java.util.function.Consumer<HouseData> houses) throws IOException {
-        return open(mods, allowed, houses, null, null);
+        return open(allowed, houses, null, null);
     }
 
-    public static Map<String, byte[]> open(Path mods, java.util.Set<String> allowed,
+    static Map<String, byte[]> open(java.util.Set<String> allowed,
             java.util.function.Consumer<HouseData> houses, java.util.function.Consumer<byte[]> dialogue,
             java.util.function.BiConsumer<String, byte[]> models) throws IOException {
-        byte[] snapshot = verify(mods);
+        // 统一通过 HPSlib 打开经发现阶段隔离校验的原包并一次性读入内存快照，不在游戏运行期间持有文件句柄。
+        byte[] snapshot;
+        try (var archive = OriginalArchive.open(Compat.MOD_ID, "abyssalcraft")) {
+            snapshot = Files.readAllBytes(archive.verifiedPath());
+        }
         boolean dialogueRead = false;
         // 仅客户端按精确名单提取几何参数和界面文本。类文件始终与资源包条目分开。
         var pending = new HashMap<String, String>();

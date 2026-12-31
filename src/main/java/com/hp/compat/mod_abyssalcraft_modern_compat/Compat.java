@@ -1,6 +1,5 @@
 package com.hp.compat.mod_abyssalcraft_modern_compat;
 
-import com.hp.compat.mod_abyssalcraft_modern_compat.loader.OriginalArchive;
 import java.io.IOException;
 import net.minecraft.server.packs.PackType;
 import net.minecraftforge.event.AddPackFindersEvent;
@@ -8,7 +7,6 @@ import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
-import net.minecraftforge.fml.loading.FMLPaths;
 
 @Mod(Compat.MOD_ID)
 public final class Compat {
@@ -18,11 +16,10 @@ public final class Compat {
         if (ModList.get().isLoaded("abyssalcraft")) {
             throw new IllegalStateException("Original mod already active: abyssalcraft");
         }
-        var mods = FMLPaths.MODSDIR.get();
         try {
             var bus = context.getModEventBus();
             boolean client = FMLEnvironment.dist.isClient();
-            var input = OriginalArchive.open(mods, LegacyParts.paths(client), HouseTrigger::initialize,
+            var input = ArchiveSnapshot.open(LegacyParts.paths(client), HouseTrigger::initialize,
                     RemnantData::initialize, client ? MobShape::initialize : null);
             var data = LegacyParts.server(input);
             var assets = client ? LegacyPack.client(input) : null;

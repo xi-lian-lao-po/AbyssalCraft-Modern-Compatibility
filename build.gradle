@@ -6,22 +6,21 @@ plugins {
 group = 'com.hp.compat.mod_abyssalcraft_modern_compat'
 version = project.mod_version
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
-minecraft { mappings channel: 'official', version: project.minecraft_version }
+
+minecraft {
+    mappings channel: 'official', version: project.minecraft_version
+}
+
 repositories {
     maven {
         url = 'https://maven.blamejared.com/'
         content { includeGroup 'mezz.jei' }
     }
 }
+
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     compileOnly "mezz.jei:jei-1.20.1-common-api:15.74.0.234"
-}
-
-// 定位器由服务层加载。游戏层只编译引用它，不打包第二份相同的类。
-sourceSets {
-    bootstrap { compileClasspath = configurations.compileClasspath }
-    main { compileClasspath += sourceSets.bootstrap.output }
 }
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
@@ -38,16 +37,24 @@ tasks.named('jar', Jar) {
     finalizedBy 'reobfJar'
 }
 
-// 必须通过实际服务发现入口加载。仅把内层模组加入开发类路径无法测试旧包排除。
-tasks.register('compatJar', Jar) {
-    dependsOn 'reobfJar', 'bootstrapClasses'
-    archiveBaseName = "${mod_id}-${minecraft_version}-forge"
-    manifest { attributes('Automatic-Module-Name': 'com.hp.compat.mod_abyssalcraft_modern_compat.loader') }
+// 附属仅生成发现入口及规则，原包排除与校验由玩家安装的 HPSlib 1.13.0+ 提供。
+def hpsSdk = file(providers.gradleProperty('hpslibDir').orElse('../../../../HPSlib/1201-forge-HPSlib').get())
+def hpsJar = file(findProperty('hpslibJar') ?: new File(hpsSdk, 'build/libs/hpslib-1.20.1-forge-1.13.0.jar'))
+if (!hpsJar.isFile()) throw new GradleException('请用 -PhpslibJar 指定 Forge 1.20.1 的 HPSlib 1.13.0 或兼容版本')
+dependencies { compileOnly files(hpsJar) }
+apply from: new File(hpsSdk, 'dependency-bootstrap.gradle')
+hpsModExclusion(
+        target: 'abyssalcraft',
+        legacy112: true,
+        marker: 'com/shinoow/abyssalcraft/AbyssalCraft.class',
+        displayName: 'AbyssalCraft',
+        requiredVersion: '1.12.2-1.11.3',
+        downloadUrl: 'https://www.curseforge.com/minecraft/mc-mods/abyssalcraft/files/7253998',
+        requiredFile: 'AbyssalCraft-1.12.2-1.11.3.jar',
+        sha256: '7fed24190f775a725ada14b2f9ade44e54f238fc03a957297173c53f5af2c9fd'
+)
+
+tasks.named('hpsCompatJar', Jar) {
     from(project.files('COPYING', 'COPYING.LESSER', 'NOTICE.txt')) { into 'META-INF' }
-    from sourceSets.bootstrap.output
-    from(tasks.named('jar').flatMap { it.archiveFile }) {
-        into 'META-INF/abyssalcraft_modern_compat'
-        rename { 'game.jar' }
-    }
 }
-tasks.named('assemble') { dependsOn 'compatJar' }
+tasks.register('compatJar') { dependsOn 'hpsCompatJar' }
